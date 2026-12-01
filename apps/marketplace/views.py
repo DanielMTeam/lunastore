@@ -439,7 +439,7 @@ def app_add(request):
             # this will go to JS for file upload handling (cdn_upload_url &
             # token_upload_url)
             "cdn_upload_url": f"{getattr(request, 'geo_domains', {}).get('SPIRE_URL', settings.LUNASPIRE_URL)}/cdn/upload",
-            "token_upload_url": "/method/user/getPublicUploadToken/",
+            "token_upload_url": reverse("web-public-upload-token"),
         },
     )
 
@@ -549,7 +549,7 @@ def application_edit_info(request, pk):
                                                 'geo_domains',
                                                 {}).get('SPIRE_URL',
                                                         settings.LUNASPIRE_URL)}/cdn/upload",
-                   "cdn_token_url": "/method/user/getPublicUploadToken/",
+                   "cdn_token_url": reverse("web-public-upload-token"),
                    },
                   )
 
@@ -1390,84 +1390,47 @@ def get_file_action(request, dist_pk):
         if not can_manage_app(app, request.user, "view"):
             raise PermissionDenied(_("ERROR_YOURE_NOT_OWNER_OF_APP"))
 
-    # track download analytics (first category for CH category filters)
-    first_cat_id = app.categories.values_list("id", flat=True).first()
-    track_app_download(
-        request,
-        app_id=app.pk,
-        distribution_id=dist.pk,
-        category_id=first_cat_id,
-    )
+    return serve_distribution_download(request, dist)
 
-    if dist.cdn_file_id:
-        payload = {
-            "type": "cdn-download",
-            "file_id": int(dist.cdn_file_id),
-            "exp": int(time.time()) + 600,
-            "app_id": int(app.id),
-        }
-        if request.user.is_authenticated:
-            payload["user_id"] = int(request.user.id)
-        try:
-            download_token = jwt.encode(
-                payload, settings.LUNASPIRE_SECRET_KEY, algorithm="HS256"
-            )
-        except Exception:
-            logger.exception("failed to encode cdn download jwt")
-            raise Http404("File not found")
 
-        user_agent = request.META.get("HTTP_USER_AGENT", "")
-        is_retro = any(
-            sig in user_agent for sig in [
-                "MSIE 5",
-                "MSIE 6",
-                "MSIE 7",
-                "MSIE 8"])
+def serve_distribution_download(request, dist):
+    from apps.marketplace.services.distributions import resolve_distribution_download
 
-        protocol = "http" if is_retro else "https"
+    target = resolve_distribution_download(request, dist, allow_http_cdn=True)
+    if target.is_cdn:
+        return redirect(target.url)
 
-        spire_url = getattr(
-            request, 'geo_domains', {}).get(
-            'SPIRE_URL', settings.LUNASPIRE_URL)
-        domain = spire_url.replace('https://', '').replace('http://', '')
-        cdn_url = f"{protocol}://{domain}/cdn/download?token={download_token}"
-        return redirect(cdn_url)
+    is_proxy_requested = request.GET.get('proxy') == '1'
+    # proxy through nginx if enabled
+    if is_proxy_requested and getattr(config, 'ENABLE_DISTRIBUTION_PROXY', False):
+        parsed_url = urllib.parse.urlparse(target.url)
+        path = parsed_url.path
+        filename_root, ext = os.path.splitext(path)
+        if not ext and parsed_url.fragment:
+            filename_root, ext = os.path.splitext(parsed_url.fragment)
 
-    if dist.url:
-        is_proxy_requested = request.GET.get('proxy') == '1'
-        # proxy through nginx if enabled
-        if is_proxy_requested and getattr(
-                config, 'ENABLE_DISTRIBUTION_PROXY', False):
-            parsed_url = urllib.parse.urlparse(dist.url)
-            path = parsed_url.path
-            filename_root, ext = os.path.splitext(path)
-            if not ext and parsed_url.fragment:
-                filename_root, ext = os.path.splitext(parsed_url.fragment)
+        # sanitize names
+        app_name = "".join([c for c in dist.app.title if c.isalnum() or c in (
+            " ", "-", "_")]).strip().replace(" ", "_")
+        version = "".join([c for c in dist.version if c.isalnum() or c in (
+            " ", "-", ".", "_")]).strip().replace(" ", "_")
 
-            # sanitize names
-            app_name = "".join([c for c in dist.app.title if c.isalnum() or c in (
-                " ", "-", "_")]).strip().replace(" ", "_")
-            version = "".join([c for c in dist.version if c.isalnum() or c in (
-                " ", "-", ".", "_")]).strip().replace(" ", "_")
-
-            # build filename
-            if ext:
-                if version:
-                    filename = f"{app_name}_{version}{ext}"
-                else:
-                    filename = f"{app_name}{ext}"
+        # build filename
+        if ext:
+            if version:
+                filename = f"{app_name}_{version}{ext}"
             else:
-                # fallback to basename
-                basename = os.path.basename(path)
-                filename = basename if basename else f"{app_name}.download"
+                filename = f"{app_name}{ext}"
+        else:
+            # fallback to basename
+            basename = os.path.basename(path)
+            filename = basename if basename else f"{app_name}.download"
 
-            # set proxy headers
-            response = HttpResponse()
-            response['X-Accel-Redirect'] = f'/_px/{dist.url}'
-            response['Content-Disposition'] = content_disposition_header(True, filename)
-            return response
+        # set proxy headers
+        response = HttpResponse()
+        response['X-Accel-Redirect'] = f'/_px/{target.url}'
+        response['Content-Disposition'] = content_disposition_header(True, filename)
+        return response
 
-        # fallback to direct download
-        return redirect(dist.url)
-
-    raise Http404("File not found")
+    # fallback to direct download
+    return redirect(target.url)
