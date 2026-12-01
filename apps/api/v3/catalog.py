@@ -2,7 +2,7 @@ from functools import partial
 
 from django.db.models import Count, Prefetch, Q
 from django.http import Http404
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.utils.cache import add_never_cache_headers
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers, viewsets
@@ -17,8 +17,8 @@ from apps.api.media import absolute_media_url
 from apps.core.search import SearchService, SearchUnavailableError
 from apps.core.search.service import is_query_too_short
 from apps.marketplace.models import Category, Collection, CollectionItem, Platform
+from apps.marketplace.services.distributions import resolve_distribution_download
 from apps.marketplace.services.visibility import public_app_filter
-from apps.marketplace.views import serve_distribution_download
 from apps.user.models import User
 
 from .contract import SearchUnavailable, V3ContractMixin
@@ -178,7 +178,8 @@ class DistributionViewSet(CatalogViewSet):
         distribution = self.get_object()
         if not distribution.has_download:
             raise Http404
-        response = serve_distribution_download(request, distribution, legacy_transport=False)
+        target = resolve_distribution_download(request, distribution)
+        response = redirect(target.url)
         add_never_cache_headers(response)
         return response
 

@@ -23,6 +23,7 @@ MAX_BATCH_BYTES = 64 * 1024
 MAX_BATCH_SEARCHES = 2
 BATCH_SECONDS = 8
 STATEMENT_TIMEOUT_MS = 1000
+SEARCH_TIMEOUT_SECONDS = 2
 
 
 class CatalogOperation(NamedTuple):
@@ -138,6 +139,13 @@ def check_deadline(deadline):
         raise BatchDeadlineExceeded()
 
 
+def remaining_budget(deadline):
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise BatchDeadlineExceeded()
+    return remaining
+
+
 def run_catalog_read(operation, request, lookup, deadline):
     view = operation.view()
     view.setup(request, **lookup)
@@ -149,15 +157,17 @@ def run_catalog_read(operation, request, lookup, deadline):
         return execute(sql, params, many, context)
 
     try:
-        check_deadline(deadline)
+        remaining = remaining_budget(deadline)
+        statement_timeout_ms = max(1, min(STATEMENT_TIMEOUT_MS, int(remaining * 1000)))
+        meili_timeout = max(0.01, min(SEARCH_TIMEOUT_SECONDS, remaining))
         nested = connection.in_atomic_block
         with transaction.atomic():
             with connection.cursor() as cursor:
                 cursor.execute("SELECT setting FROM pg_settings WHERE name = 'statement_timeout'")
                 previous = int(cursor.fetchone()[0])
-                timeout = min(previous or STATEMENT_TIMEOUT_MS, STATEMENT_TIMEOUT_MS)
+                timeout = min(previous or statement_timeout_ms, statement_timeout_ms)
                 cursor.execute("SELECT set_config('statement_timeout', %s, true)", [str(timeout)])
-            with connection.execute_wrapper(check_query), search_timeout(2):
+            with connection.execute_wrapper(check_query), search_timeout(meili_timeout):
                 view.check_permissions(request)
                 response = getattr(view, operation.action)(request, **lookup)
                 check_deadline(deadline)

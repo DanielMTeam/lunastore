@@ -1,7 +1,65 @@
 """Shared permissions and upload configuration for community distributions."""
 
+import logging
+import time
+from typing import NamedTuple
+
+import jwt
 from django.conf import settings
+from django.http import Http404
 from django.urls import reverse
+
+from apps.analytics.services import track_app_download
+
+logger = logging.getLogger(__name__)
+
+RETRO_IE_SIGNATURES = ("MSIE 5", "MSIE 6", "MSIE 7", "MSIE 8")
+
+
+class DownloadTarget(NamedTuple):
+    url: str
+    is_cdn: bool
+
+
+def resolve_distribution_download(request, dist, *, allow_http_cdn=False) -> DownloadTarget:
+    app = dist.app
+    # track download analytics (first category for CH category filters)
+    first_cat_id = app.categories.values_list("id", flat=True).first()
+    track_app_download(
+        request,
+        app_id=app.pk,
+        distribution_id=dist.pk,
+        category_id=first_cat_id,
+    )
+
+    if dist.cdn_file_id:
+        payload = {
+            "type": "cdn-download",
+            "file_id": int(dist.cdn_file_id),
+            "exp": int(time.time()) + 600,
+            "app_id": int(app.id),
+        }
+        if request.user.is_authenticated:
+            payload["user_id"] = int(request.user.id)
+        try:
+            download_token = jwt.encode(
+                payload, settings.LUNASPIRE_SECRET_KEY, algorithm="HS256"
+            )
+        except Exception:
+            logger.exception("failed to encode cdn download jwt")
+            raise Http404("File not found")
+
+        user_agent = request.META.get("HTTP_USER_AGENT", "")
+        is_retro = allow_http_cdn and any(sig in user_agent for sig in RETRO_IE_SIGNATURES)
+        protocol = "http" if is_retro else "https"
+        spire_url = getattr(request, "geo_domains", {}).get("SPIRE_URL", settings.LUNASPIRE_URL)
+        domain = spire_url.replace("https://", "").replace("http://", "").lstrip("/").rstrip("/")
+        return DownloadTarget(url=f"{protocol}://{domain}/cdn/download?token={download_token}", is_cdn=True)
+
+    if dist.url:
+        return DownloadTarget(url=dist.url, is_cdn=False)
+
+    raise Http404("File not found")
 
 
 def can_submit_community_distribution(app, user):

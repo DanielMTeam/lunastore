@@ -9,10 +9,12 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from apps.api.auth_serializers import (
+    CustomTokenObtainPairSerializer, CustomTokenRefreshSerializer, TokenPairSerializer,
+)
 from apps.api.authentication import CustomJWTAuthentication
 from apps.api.media import public_api_url
 from apps.api.token_sessions import revoke_tokens
-from apps.api.v2.serializers import CustomTokenObtainPairSerializer, CustomTokenRefreshSerializer, TokenPairSerializer
 from apps.core.notifications.services import NotificationService, NotificationsThrottled, NotificationsUnavailable
 
 from .catalog import validated_query

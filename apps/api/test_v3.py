@@ -175,6 +175,36 @@ class CatalogContractTests(APITestCase):
         self.assertEqual(item["body"]["code"], "batch_timeout")
         self.assertEqual(self.client.get("/v3/apps/").status_code, 200)
 
+    @patch("apps.api.v3.batch.monotonic")
+    def test_batch_caps_db_and_search_timeouts_to_remaining_budget(self, monotonic):
+        from apps.core.search.client import _timeout
+
+        current_time = 0.0
+        monotonic.side_effect = lambda: current_time
+        observed = {}
+
+        def search(query, *args, **kwargs):
+            nonlocal current_time
+            if query == "One":
+                current_time = 7.9
+                return [], 0
+            observed["search_timeout"] = _timeout.get()
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT setting FROM pg_settings WHERE name = 'statement_timeout'")
+                observed["statement_timeout_ms"] = int(cursor.fetchone()[0])
+            current_time = 8.05
+            return [], 0
+
+        with patch("apps.core.search.SearchService.search_application_ids", side_effect=search):
+            response = self.client.post("/v3/batch/", {"requests": [
+                {"id": "first", "operation": "v3_apps_list", "params": {"q": "One"}},
+                {"id": "second", "operation": "v3_apps_list", "params": {"q": "Two"}},
+            ]}, format="json")
+        self.assertEqual([item["status"] for item in response.data["results"]], [200, 503])
+        self.assertEqual(response.data["results"][1]["body"]["code"], "batch_timeout")
+        self.assertAlmostEqual(observed["search_timeout"], 0.1, places=4)
+        self.assertLessEqual(observed["statement_timeout_ms"], 100)
+
     @override_settings(LUNASPIRE_URL="spire.example.test", API_MEDIA_BASE_URL="https://store.example.test/")
     def test_uploaded_media_stays_on_spire_host(self):
         Application.objects.filter(pk=self.app.pk).update(icon_path="cdn/icon.png", screenshots=["cdn/shot.png"])
