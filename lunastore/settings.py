@@ -144,6 +144,15 @@ TELEGRAM_LOGGER_ENABLED = os.getenv(
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_LOG_CHAT_ID = os.getenv("TELEGRAM_LOG_CHAT_ID", "")
 TELEGRAM_LOG_TOPIC_ID = os.getenv("TELEGRAM_LOG_TOPIC_ID", "")
+TELEGRAM_LOG_LANGUAGE = os.getenv("TELEGRAM_LOG_LANGUAGE", "ru")
+TELEGRAM_ADMIN_BASE_URL = os.getenv(
+    "TELEGRAM_ADMIN_BASE_URL",
+    os.getenv("SITE_URL", "https://lunastore.app"),
+)
+TELEGRAM_SITE_BASE_URL = os.getenv(
+    "TELEGRAM_SITE_BASE_URL",
+    os.getenv("SITE_URL", "https://lunastore.app"),
+)
 
 LUNASPIRE_SECRET_KEY = os.getenv("LUNASPIRE_SECRET_KEY")
 LUNASPIRE_URL = os.getenv("LUNASPIRE_URL", "spire.lunastore.app")
@@ -350,6 +359,16 @@ CONSTANCE_ADDITIONAL_FIELDS = {
         {
             "widget": "unfold.widgets.UnfoldAdminTextareaWidget",
             "required": False,
+        },
+    ],
+    "telegram_log_language": [
+        "django.forms.ChoiceField",
+        {
+            "widget": "unfold.widgets.UnfoldAdminSelectWidget",
+            "choices": (
+                ("ru", "Русский (ru)"),
+                ("en", "English (en)"),
+            ),
         },
     ],
 }
@@ -631,28 +650,76 @@ CONSTANCE_CONFIG = {
     # -- telegram logger --
     "TELEGRAM_LOGGER_ENABLED": (
         os.getenv("TELEGRAM_LOGGER_ENABLED", "False") == "True",
-        "Включить Telegram-логгер (требует перезагрузки)",
+        "Включить Telegram-логгер",
         bool,
+    ),
+    "TELEGRAM_LOG_LANGUAGE": (
+        os.getenv("TELEGRAM_LOG_LANGUAGE", "ru"),
+        "Язык сообщений Telegram-логгера (ru / en)",
+        "telegram_log_language",
+    ),
+    "TELEGRAM_ADMIN_BASE_URL": (
+        os.getenv(
+            "TELEGRAM_ADMIN_BASE_URL",
+            os.getenv("SITE_URL", "https://lunastore.app"),
+        ),
+        "Базовый URL сайта/админки для ссылок в Telegram (например, https://lunastore.app)",
+        str,
     ),
     "TELEGRAM_LOG_CHAT_ID": (
         os.getenv("TELEGRAM_LOG_CHAT_ID", ""),
-        "Chat ID для логов (требует перезагрузки)",
+        "Chat ID для логов",
+        str,
+    ),
+    "TELEGRAM_LOG_TOPIC_ID": (
+        os.getenv("TELEGRAM_LOG_TOPIC_ID", ""),
+        "Topic ID для логов (для супергрупп с топиками)",
         str,
     ),
     "LOG_MODERATOR_LOGINS": (
         os.getenv("LOG_MODERATOR_LOGINS", "True") == "True",
-        "Логировать вход модераторов/админов в систему",
+        "Логировать вход модераторов/админов в журнал админки",
         bool,
     ),
     "TELEGRAM_NOTIFY_MODERATOR_LOGINS": (
         os.getenv("TELEGRAM_NOTIFY_MODERATOR_LOGINS", "False") == "True",
-        "Отправлять уведомления о входах в Telegram",
+        "Отправлять в Telegram входы и неудачные попытки входа персонала",
         bool,
     ),
-    "TELEGRAM_LOG_TOPIC_ID": (
-        os.getenv("TELEGRAM_LOG_TOPIC_ID", ""),
-        "Topic ID для логов (требует перезагрузки)",
-        str,
+    "TELEGRAM_NOTIFY_MODERATION": (
+        os.getenv("TELEGRAM_NOTIFY_MODERATION", "True") == "True",
+        "Отправлять в Telegram заявки на модерацию, одобрения и отклонения",
+        bool,
+    ),
+    "TELEGRAM_NOTIFY_REPORTS": (
+        os.getenv("TELEGRAM_NOTIFY_REPORTS", "True") == "True",
+        "Отправлять в Telegram жалобы на приложения и сообщения о проблемах",
+        bool,
+    ),
+    "TELEGRAM_NOTIFY_REVIEWS": (
+        os.getenv("TELEGRAM_NOTIFY_REVIEWS", "True") == "True",
+        "Отправлять в Telegram события по отзывам и ИИ-модерации",
+        bool,
+    ),
+    "TELEGRAM_NOTIFY_SECURITY": (
+        os.getenv("TELEGRAM_NOTIFY_SECURITY", "True") == "True",
+        "Отправлять в Telegram события безопасности (баны, 2FA, вход под аккаунтом, noSpam, права доступа)",
+        bool,
+    ),
+    "TELEGRAM_NOTIFY_ADMIN_ACTIONS": (
+        os.getenv("TELEGRAM_NOTIFY_ADMIN_ACTIONS", "True") == "True",
+        "Отправлять в Telegram прочие действия в админке и операции с корзиной",
+        bool,
+    ),
+    "TELEGRAM_NOTIFY_SYSTEM": (
+        os.getenv("TELEGRAM_NOTIFY_SYSTEM", "True") == "True",
+        "Отправлять в Telegram системные события (изменения настроек, рассылки)",
+        bool,
+    ),
+    "TELEGRAM_NOTIFY_REGISTRATIONS": (
+        os.getenv("TELEGRAM_NOTIFY_REGISTRATIONS", "False") == "True",
+        "Отправлять в Telegram уведомления о новых регистрациях пользователей",
+        bool,
     ),
     # -- sentry/glitchtip --
     "SENTRY_ENABLED": (
@@ -973,13 +1040,22 @@ CONSTANCE_CONFIG_FIELDSETS = {
         ],
         "collapse": True,
     },
-    "Telegram-логгер (требует перезагрузки)": {
+    "Telegram-логгер": {
         "fields": [
             "TELEGRAM_LOGGER_ENABLED",
+            "TELEGRAM_LOG_LANGUAGE",
+            "TELEGRAM_ADMIN_BASE_URL",
             "TELEGRAM_LOG_CHAT_ID",
             "TELEGRAM_LOG_TOPIC_ID",
             "LOG_MODERATOR_LOGINS",
             "TELEGRAM_NOTIFY_MODERATOR_LOGINS",
+            "TELEGRAM_NOTIFY_MODERATION",
+            "TELEGRAM_NOTIFY_REPORTS",
+            "TELEGRAM_NOTIFY_REVIEWS",
+            "TELEGRAM_NOTIFY_SECURITY",
+            "TELEGRAM_NOTIFY_ADMIN_ACTIONS",
+            "TELEGRAM_NOTIFY_SYSTEM",
+            "TELEGRAM_NOTIFY_REGISTRATIONS",
         ],
         "collapse": True,
     },
@@ -1350,6 +1426,13 @@ if "test" in sys.argv:
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     }
     CONSTANCE_BACKEND = "constance.backends.memory.MemoryBackend"
+    TELEGRAM_LOGGER_ENABLED = False
+    TELEGRAM_BOT_TOKEN = ""
+    CONSTANCE_CONFIG["TELEGRAM_LOGGER_ENABLED"] = (
+        False,
+        CONSTANCE_CONFIG["TELEGRAM_LOGGER_ENABLED"][1],
+        bool,
+    )
 
 PASSWORD_RESET_TIMEOUT = 3600
 

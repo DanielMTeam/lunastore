@@ -1,14 +1,18 @@
+import html
+import logging
+import re
 import time
 import requests
-import html
 from django.conf import settings
 from django.db import transaction
 from django.tasks import task
-import logging
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext as _
 from django.utils import translation
+from apps.core.logger.config import get_chat_id, get_topic_id
 from apps.core.notifications.services import NotificationService
+
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 logger = logging.getLogger('core')
 User = get_user_model()
@@ -23,8 +27,8 @@ def send_telegram_notification_task(
     disable_web_page_preview: bool = True,
 ) -> bool:
     bot_token = getattr(settings, "TELEGRAM_BOT_TOKEN", "")
-    chat_id = getattr(settings, "TELEGRAM_LOG_CHAT_ID", "")
-    topic_id = getattr(settings, "TELEGRAM_LOG_TOPIC_ID", None)
+    chat_id = get_chat_id()
+    topic_id = get_topic_id()
 
     if (
         not bot_token
@@ -76,15 +80,15 @@ def send_telegram_notification_task(
                     continue
                 return False
 
-            # Handle Bad Formatting (400) - Fall back to plain text
+            # Handle Bad Formatting (400) - Fall back to readable plain text
             if (
                 resp.status_code == 400
                 and "can't parse entities" in resp.text.lower()
             ):
                 logger.warning(
-                    "Telegram HTML parsing failed. Retrying with plain text escape..."
+                    "Telegram HTML parsing failed. Retrying as plain text..."
                 )
-                payload["text"] = html.escape(message)
+                payload["text"] = html.unescape(_HTML_TAG_RE.sub("", message))
                 payload.pop("parse_mode", None)
                 continue
 

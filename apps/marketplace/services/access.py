@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _, gettext_noop
 
 from apps.user.models import User
 from apps.user.services.bans import active_bans
+from apps.core.logger import TelegramLogger, suppress_log_entry_telegram
 from apps.core.tasks import send_notification
 from ..models import (
     Application, ApplicationAccess, AppEditRequests, DistributionCreateRequests, DistributionEditRequests,
@@ -92,10 +93,18 @@ def set_application_access(app_id, actor, user, role):
             model.objects.filter(**{field: app}, user=user, status="pending", request_origin__in=origins).update(
                 status="rejected",
             )
-    LogEntry.objects.create(
-        user=actor, content_type=ContentType.objects.get_for_model(app), object_id=str(app.pk),
-        object_repr=str(app), action_flag=CHANGE,
-        change_message=f"Application access: user #{user.pk}: {previous} -> {role}",
+    with suppress_log_entry_telegram():
+        LogEntry.objects.create(
+            user=actor, content_type=ContentType.objects.get_for_model(app), object_id=str(app.pk),
+            object_repr=str(app), action_flag=CHANGE,
+            change_message=f"Application access: user #{user.pk}: {previous} -> {role}",
+        )
+    TelegramLogger.app_access_changed(
+        app=app,
+        actor=actor,
+        target_user=user,
+        previous_role=previous,
+        new_role=role,
     )
     if role == "none":
         title_key = gettext_noop("NOTIF_APP_ACCESS_REVOKED_TITLE")

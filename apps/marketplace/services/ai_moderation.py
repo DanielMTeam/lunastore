@@ -17,7 +17,7 @@ from django.conf import settings
 from django.core.cache import cache
 import requests
 
-from apps.core.tasks import send_telegram_notification
+from apps.core.logger import TelegramLogger
 
 logger = logging.getLogger(__name__)
 
@@ -166,17 +166,11 @@ def notify_balance_or_api_error(status_code: int, error_details: str) -> None:
         return
 
     cache.set(BALANCE_ALERT_CACHE_KEY, True, timeout=BALANCE_ALERT_COOLDOWN)
-    message = (
-        "⚠️ <b>Внимание: Сбой OpenRouter при модерации отзывов!</b>\n\n"
-        f"Код HTTP: <code>{status_code}</code>\n"
-        f"Детали ошибки: <code>{error_details[:500]}</code>\n\n"
-        "💡 <i>Все входящие текстовые отзывы временно переведены в ручную очередь модерации (status: pending).</i>"
-    )
     logger.error("OpenRouter API/Balance error: %d - %s", status_code, error_details)
-    try:
-        send_telegram_notification(message)
-    except Exception as exc:
-        logger.warning("Failed to send Telegram notification about balance: %s", exc)
+    TelegramLogger.ai_moderation_error(
+        status_code=status_code,
+        error_details=error_details,
+    )
 
 
 def _call_openrouter_model(

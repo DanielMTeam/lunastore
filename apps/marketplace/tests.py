@@ -801,11 +801,11 @@ class TrustedAuthorAutoApprovalTest(TestCase):
             self._notification_titles(mock_send_notification))
 
     @override_settings(TELEGRAM_LOGGER_ENABLED=True)
-    @patch("apps.marketplace.services.moderation.send_telegram_notification")
+    @patch("apps.core.tasks.send_telegram_notification")
     @patch("apps.core.signals.send_telegram_notification")
     @patch("apps.marketplace.services.moderation.send_notification")
     def test_auto_approval_is_logged_and_sent_to_telegram(
-            self, mock_send_notification, mock_log_tg, mock_auto_tg):
+            self, mock_send_notification, mock_log_tg, mock_tg):
         req = self._app_create_request(self.trusted)
 
         auto_approve_request(req)
@@ -817,26 +817,24 @@ class TrustedAuthorAutoApprovalTest(TestCase):
         self.assertIn("status approved", log_entry.change_message)
         self.assertIn(AUTO_APPROVAL_MARKER, log_entry.change_message)
 
-        # admin log -> moderator telegram chat
-        self.assertEqual(mock_log_tg.call_count, 1)
-        log_message = mock_log_tg.call_args[0][0]
-        self.assertIn(AUTO_APPROVAL_MARKER, log_message)
-        self.assertIn("⚡️", log_message)
-
-        # dedicated telegram ping for the automatic approval
-        self.assertEqual(mock_auto_tg.call_count, 1)
-        auto_message = mock_auto_tg.call_args[0][0]
+        # Single deduplicated Telegram notification (no duplicate LogEntry echo)
+        self.assertEqual(mock_log_tg.call_count, 0)
+        self.assertEqual(mock_tg.call_count, 1)
+        auto_message = mock_tg.call_args[0][0]
+        self.assertIn("⚡", auto_message)
         self.assertIn("TrustedDev", auto_message)
         self.assertIn("AutoApp", auto_message)
-        self.assertIn("одобрена автоматически", auto_message)
+        self.assertIn("#auto_approved", auto_message)
+        self.assertNotIn("spire.lunastore.app", auto_message)
 
     @override_settings(TELEGRAM_LOGGER_ENABLED=True)
-    @patch("apps.marketplace.services.moderation.send_telegram_notification")
+    @patch("apps.core.tasks.send_telegram_notification")
     @patch("apps.core.signals.send_telegram_notification")
     @patch("apps.marketplace.services.moderation.send_notification")
     def test_manual_approval_is_logged_without_auto_marker(
-            self, mock_send_notification, mock_log_tg, mock_auto_tg):
+            self, mock_send_notification, mock_log_tg, mock_tg):
         req = self._app_create_request(self.regular)
+        mock_tg.reset_mock()
 
         created = approve_app_create_request(req, actor=self.moderator)
 
@@ -847,10 +845,13 @@ class TrustedAuthorAutoApprovalTest(TestCase):
         self.assertIn("status approved", log_entry.change_message)
         self.assertNotIn(AUTO_APPROVAL_MARKER, log_entry.change_message)
 
-        # moderators keep the regular log, but no automatic ping is sent
-        self.assertEqual(mock_log_tg.call_count, 1)
-        self.assertIn("✅", mock_log_tg.call_args[0][0])
-        self.assertFalse(mock_auto_tg.called)
+        # Single unified approval message with hashtags and without auto marker
+        self.assertEqual(mock_log_tg.call_count, 0)
+        self.assertEqual(mock_tg.call_count, 1)
+        msg = mock_tg.call_args[0][0]
+        self.assertIn("✅", msg)
+        self.assertIn("#approved", msg)
+        self.assertNotIn("#auto_approved", msg)
 
     @patch("apps.marketplace.services.moderation.send_notification")
     def test_already_approved_request_is_not_processed_twice(
@@ -1016,7 +1017,8 @@ class ReviewAndModerationTest(TestCase):
         self.assertEqual(result.decision, "pending")
         self.assertEqual(result.score, 0.55)
 
-    @patch("apps.marketplace.services.ai_moderation.send_telegram_notification")
+    @override_settings(TELEGRAM_LOGGER_ENABLED=True)
+    @patch("apps.core.tasks.send_telegram_notification")
     @patch("apps.marketplace.services.ai_moderation.requests.post")
     def test_ai_moderation_balance_depleted_alert(self, mock_post, mock_send_tg):
         """HTTP 402 sends a Telegram alert and routes review to pending."""
@@ -1039,6 +1041,7 @@ class ReviewAndModerationTest(TestCase):
         self.assertEqual(result.decision, "pending")
         self.assertEqual(mock_send_tg.call_count, 1)
         self.assertIn("Сбой OpenRouter", mock_send_tg.call_args[0][0])
+        self.assertIn("#ai_error", mock_send_tg.call_args[0][0])
 
         # Second call within cooldown should not resend Telegram alert
         with override_settings(OPENROUTER_API_KEY="dummy_key"):

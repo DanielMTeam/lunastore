@@ -1,5 +1,6 @@
 from .services.bans import active_bans
 from django.contrib import admin, messages
+from django.contrib.admin.models import CHANGE, DELETION
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import Group
 from django.db import models
@@ -11,6 +12,12 @@ from unfold.decorators import action
 from django.http import HttpResponseNotAllowed, HttpResponseRedirect
 from django.core.exceptions import PermissionDenied
 from django.urls import reverse
+from apps.core.logger import (
+    TelegramLogger,
+    record_admin_log,
+    record_admin_logs,
+    suppress_log_entry_telegram,
+)
 from apps.core.tasks import send_notification
 
 from lunastore.mixins import SafeDeleteAdmin
@@ -89,7 +96,15 @@ class UserAdmin(BaseUserAdmin, unfold_admin.ModelAdmin):
     @action(description="Принудительно отключить 2FA", icon="lock_open",
             attrs={"class": "bg-warning-600 text-white"})
     def disable_2fa(self, request, queryset):
+        targets = list(queryset.only("id", "username"))
         count = queryset.update(totp_enabled=False, totp_secret=None)
+        if targets:
+            record_admin_logs(request.user, targets, "2FA force-disabled", action_flag=CHANGE)
+            TelegramLogger.user_2fa_disabled(
+                actor=request.user,
+                usernames=[u.username for u in targets],
+                user_ids=[u.pk for u in targets],
+            )
         self.message_user(
             request,
             f"2FA успешно отключен для {count} пользователей.")
@@ -144,7 +159,9 @@ class UserAdmin(BaseUserAdmin, unfold_admin.ModelAdmin):
             return_url = f"//{host}{return_url}"
             frontend_url = f"//lunastore.app{frontend_url}"
 
-        self.log_change(request, user_to_impersonate, "Начата имперсонация")
+        with suppress_log_entry_telegram():
+            self.log_change(request, user_to_impersonate, "Вход под аккаунтом пользователя")
+        TelegramLogger.impersonation_started(request.user, user_to_impersonate)
 
         from django.contrib.auth import login
         login(
@@ -201,16 +218,24 @@ class UserBanAdmin(SafeDeleteAdmin):
 
     @admin.action(description="Разблокировать пользователей")
     def unban_selected_users(self, request, queryset):
-        users_unbanned_count = 0
-        for ban_entry in queryset:
+        bans = list(queryset.select_related("user"))
+        unbanned_names = [b.user.username for b in bans if b.user]
+        unbanned_ids = [b.user_id for b in bans if b.user]
+        for ban_entry in bans:
             ban_entry.delete()
-            users_unbanned_count += 1
-        if users_unbanned_count > 0:
+        if bans:
+            record_admin_logs(request.user, bans, "user unbanned", action_flag=DELETION)
+            TelegramLogger.users_unbanned(
+                actor=request.user,
+                usernames=unbanned_names,
+                user_ids=unbanned_ids,
+            )
             self.message_user(
-                request, f"Успешно разблокировано {users_unbanned_count} пользователей.")
+                request, f"Успешно разблокировано {len(bans)} пользователей.")
 
     @admin.action(description="Снять блокировку по IP (но, оставить бан аккаунта)")
     def remove_ip_ban_only(self, request, queryset):
+        ip_bans = list(queryset.filter(ban_by_ip=True).select_related("user"))
         updated_count = queryset.filter(
             ban_by_ip=True).update(
             ban_by_ip=False, ip=None)
@@ -219,6 +244,12 @@ class UserBanAdmin(SafeDeleteAdmin):
             from django.core.cache import cache
 
             cache.delete(CACHE_KEY)
+            record_admin_logs(request.user, ip_bans, "IP ban removed", action_flag=CHANGE)
+            TelegramLogger.ip_bans_removed(
+                actor=request.user,
+                count=updated_count,
+                usernames=[b.user.username for b in ip_bans if b.user],
+            )
             self.message_user(
                 request, f"Успешно снята блокировка по IP для {updated_count} записей")
         else:
@@ -309,7 +340,7 @@ class DevRequestsAdmin(SafeDeleteAdmin):
         group, created = Group.objects.get_or_create(name="Разработчики")
 
         success_count = 0
-        for dev_request in queryset:
+        for dev_request in queryset.select_related("user"):
             user = dev_request.user
             if user:
                 user.groups.add(group)
@@ -319,6 +350,12 @@ class DevRequestsAdmin(SafeDeleteAdmin):
                     title_key="NOTIF_DEVSTATUS_ACCEPTED_TITLE",
                     content_key="NOTIF_DEVSTATUS_ACCEPTED_DESCRIPTION",
                     meta={"icon": "help.png"}
+                )
+                record_admin_log(request.user, dev_request, "dev request approved", action_flag=CHANGE)
+                TelegramLogger.dev_request_decision(
+                    approved=True,
+                    target_user=user,
+                    actor=request.user,
                 )
                 dev_request.delete()
         self.message_user(
@@ -354,7 +391,7 @@ class DevRequestsAdmin(SafeDeleteAdmin):
             return HttpResponseRedirect(referer)
 
         count = queryset.count()
-        for dev_request in queryset:
+        for dev_request in queryset.select_related("user"):
             if dev_request.user:
                 send_notification.enqueue(
                     user_id=dev_request.user.id,
@@ -362,6 +399,13 @@ class DevRequestsAdmin(SafeDeleteAdmin):
                     content_key="NOTIF_DEVSTATUS_DECLINED_DESCRIPTION",
                     context={"reason": reason},
                     meta={"icon": "help.png"}
+                )
+                record_admin_log(request.user, dev_request, f"dev request rejected: {reason}", action_flag=CHANGE)
+                TelegramLogger.dev_request_decision(
+                    approved=False,
+                    target_user=dev_request.user,
+                    actor=request.user,
+                    reason=str(reason),
                 )
 
         queryset.delete()
@@ -503,14 +547,29 @@ class NoSpamRuleAdmin(unfold_admin.ModelAdmin):
         ),
     )
 
+    def _log_rules_toggle(self, request, rules, enabled: bool) -> None:
+        if not rules:
+            return
+        msg = "noSpam rule enabled" if enabled else "noSpam rule disabled"
+        record_admin_logs(request.user, rules, msg, action_flag=CHANGE)
+        TelegramLogger.nospam_rules_toggled(
+            actor=request.user,
+            enabled=enabled,
+            rule_names=[r.name for r in rules],
+        )
+
     @admin.action(description="Включить выбранные правила")
     def enable_rules(self, request, queryset):
+        rules = list(queryset.only("id", "name"))
         count = queryset.update(is_enabled=True)
+        self._log_rules_toggle(request, rules, enabled=True)
         self.message_user(request, f"Включено правил: {count}", level=messages.SUCCESS)
 
     @admin.action(description="Выключить выбранные правила")
     def disable_rules(self, request, queryset):
+        rules = list(queryset.only("id", "name"))
         count = queryset.update(is_enabled=False)
+        self._log_rules_toggle(request, rules, enabled=False)
         self.message_user(request, f"Выключено правил: {count}", level=messages.SUCCESS)
 
     @action(
@@ -525,6 +584,7 @@ class NoSpamRuleAdmin(unfold_admin.ModelAdmin):
             return redirect(reverse("admin:user_nospamrule_changelist"))
         rule.is_enabled = True
         rule.save(update_fields=["is_enabled"])
+        self._log_rules_toggle(request, [rule], enabled=True)
         self.message_user(request, f"Правило «{rule.name}» включено.", level=messages.SUCCESS)
         return redirect(reverse("admin:user_nospamrule_change", args=[object_id]))
 
@@ -540,6 +600,7 @@ class NoSpamRuleAdmin(unfold_admin.ModelAdmin):
             return redirect(reverse("admin:user_nospamrule_changelist"))
         rule.is_enabled = False
         rule.save(update_fields=["is_enabled"])
+        self._log_rules_toggle(request, [rule], enabled=False)
         self.message_user(request, f"Правило «{rule.name}» выключено.", level=messages.SUCCESS)
         return redirect(reverse("admin:user_nospamrule_change", args=[object_id]))
 

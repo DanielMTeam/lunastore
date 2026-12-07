@@ -343,6 +343,9 @@ def register(request):
             UserActivityLog.objects.create(
                 user=user, ip=get_client_ip(request), action="register_save_ip"
             )
+            from apps.core.logger import TelegramLogger
+
+            TelegramLogger.user_registered(user, source="site", ip=ip)
             user.backend = "django.contrib.auth.backends.ModelBackend"
             dj_login(request, user)
             from apps.user.views_passport import try_auto_bind_pending_after_login
@@ -994,7 +997,8 @@ def revert_impersonation(request):
             and admin_user.get_session_auth_hash() == request.session.get("impersonator_auth_hash")
             and not active_bans().filter(user=admin_user).exists()
         ):
-            logger.info("User %s ended impersonation of user %s", admin_user.pk, request.user.pk)
+            target_user = request.user
+            logger.info("User %s ended impersonation of user %s", admin_user.pk, target_user.pk)
             backend = request.session.pop("impersonator_backend", None)
             if backend not in settings.AUTHENTICATION_BACKENDS:
                 return HttpResponseForbidden()
@@ -1004,6 +1008,11 @@ def revert_impersonation(request):
                 request.session["oidc_identity_bound"] = True
             request.session.pop("impersonated_by", None)
             request.session.pop("impersonator_auth_hash", None)
+
+            from apps.core.logger import TelegramLogger, record_admin_log
+
+            record_admin_log(admin_user, target_user, "Выход из аккаунта пользователя")
+            TelegramLogger.impersonation_ended(admin_user, target_user)
 
             if return_url:
                 return redirect(return_url)

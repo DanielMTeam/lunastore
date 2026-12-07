@@ -1125,6 +1125,7 @@ def rate_app(request):
         ai_reason = ""
         ai_raw_response = None
         should_enqueue_async = False
+        should_notify_pending = False
 
         if review_text:
             ai_enabled = getattr(config, "AI_MODERATION_ENABLED", True)
@@ -1137,12 +1138,23 @@ def rate_app(request):
                     ai_reason = result.reason or "service_error"
                     if result.reason == "service_error":
                         should_enqueue_async = True
+                    else:
+                        should_notify_pending = True
                     messages.info(request, _("PAGE_APP_REVIEW_PENDING"))
                 elif result.decision == Review.STATUS_REJECTED:
                     logger.info(
                         "Review for app %s by user %s rejected by AI: flags=%s, score=%s, reason=%s",
                         obj.id, request.user.id, result.flags, result.score, result.reason,
                     )
+                    if "prompt_injection" in (result.flags or []):
+                        from apps.core.logger import TelegramLogger
+
+                        TelegramLogger.review_ai_security_block(
+                            app=obj,
+                            author=request.user,
+                            reason=result.reason or "prompt_injection",
+                            text=review_text,
+                        )
                     messages.error(request, _("PAGE_APP_REVIEW_REJECTED_GENERIC"))
                     return redirect(f"{reverse('app')}?id={app_id}")
                 elif result.decision == Review.STATUS_APPROVED:
@@ -1158,26 +1170,8 @@ def rate_app(request):
                     ai_flags = result.flags
                     ai_reason = result.reason
                     ai_raw_response = result.raw_response
+                    should_notify_pending = True
                     messages.info(request, _("PAGE_APP_REVIEW_PENDING"))
-
-                    # Alert moderators about borderline review in Telegram
-                    from apps.core.tasks import send_telegram_notification
-                    from django.utils.html import escape
-                    clean_preview = escape(review_text[:300])
-                    score_str = f"{result.score:.2f}" if result.score is not None else "N/A"
-                    flags_str = ", ".join(result.flags) if result.flags else "нет"
-                    tg_msg = (
-                        "📝 <b>Новый отзыв требует проверки модератором</b>\n\n"
-                        f"Приложение: <b>{escape(obj.title)}</b>\n"
-                        f"Автор: <b>{escape(request.user.username)}</b> (Оценка: {rating} ★)\n"
-                        f"AI Скор: <code>{score_str}</code> (Флаги: {escape(flags_str)})\n"
-                        f"Причина: <i>{escape(result.reason or 'ручная очередь')}</i>\n\n"
-                        f"Текст:\n<blockquote>{clean_preview}</blockquote>"
-                    )
-                    try:
-                        send_telegram_notification(tg_msg)
-                    except Exception as exc:
-                        logger.warning("Failed to send telegram notification for review: %s", exc)
             elif ai_enabled:
                 status = Review.STATUS_PENDING
                 should_enqueue_async = True
@@ -1185,6 +1179,7 @@ def rate_app(request):
             else:
                 status = Review.STATUS_PENDING
                 ai_reason = "ai_disabled"
+                should_notify_pending = True
                 messages.info(request, _("PAGE_APP_REVIEW_PENDING"))
         else:
             messages.success(request, _("PAGE_APP_RATING_SUCCESS"))
@@ -1203,6 +1198,20 @@ def rate_app(request):
                 'ai_raw_response': ai_raw_response,
             }
         )
+
+        if should_notify_pending:
+            from apps.core.logger import TelegramLogger
+
+            TelegramLogger.review_pending(
+                app=obj,
+                author=request.user,
+                rating=rating,
+                text=review_text,
+                review_id=review.id,
+                ai_score=ai_score,
+                ai_flags=ai_flags,
+                ai_reason=ai_reason,
+            )
 
         if should_enqueue_async:
             moderate_review_task.enqueue(review.id)
