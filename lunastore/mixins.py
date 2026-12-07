@@ -1,8 +1,11 @@
 from django.contrib import admin
+from django.contrib.admin.models import CHANGE, DELETION
 from django.core.exceptions import PermissionDenied
 from safedelete.models import HARD_DELETE
 from unfold.admin import ModelAdmin
 from unfold.decorators import action, display
+
+from apps.core.logger import TelegramLogger, record_admin_logs
 
 
 class TrashFilter(admin.SimpleListFilter):
@@ -63,20 +66,35 @@ class SafeDeleteAdmin(ModelAdmin):
     def restore_objects(self, request, queryset):
         if not self.has_change_permission(request):
             raise PermissionDenied
-        count = 0
+        restored = []
         for obj in queryset:
             if hasattr(obj, "undelete") and self.has_change_permission(request, obj):
                 obj.undelete()
-                count += 1
-        self.message_user(request, f"Восстановлено объектов: {count}.")
+                restored.append(obj)
+        if restored:
+            record_admin_logs(request.user, restored, "restored from trash", action_flag=CHANGE)
+            TelegramLogger.trash_action(
+                restored=True,
+                actor=request.user,
+                model=self.model,
+                items=[str(o) for o in restored],
+            )
+        self.message_user(request, f"Восстановлено объектов: {len(restored)}.")
 
     @action(description="Удалить навсегда (Очистить из БД)", permissions=["delete"])
     def hard_delete_objects(self, request, queryset):
         if not self.has_delete_permission(request):
             raise PermissionDenied
-        count = 0
-        for obj in queryset:
-            if self.has_delete_permission(request, obj):
+        to_delete = [obj for obj in queryset if self.has_delete_permission(request, obj)]
+        if to_delete:
+            record_admin_logs(request.user, to_delete, "permanently deleted", action_flag=DELETION)
+            labels = [str(o) for o in to_delete]
+            for obj in to_delete:
                 obj.delete(force_policy=HARD_DELETE)
-                count += 1
-        self.message_user(request, f"Окончательно удалено из БД объектов: {count}.")
+            TelegramLogger.trash_action(
+                restored=False,
+                actor=request.user,
+                model=self.model,
+                items=labels,
+            )
+        self.message_user(request, f"Окончательно удалено из БД объектов: {len(to_delete)}.")

@@ -245,11 +245,15 @@ def _create_user_from_passport(request, profile: passport.PassportProfile) -> Us
     except Group.DoesNotExist:
         logger.warning("Group Пользователи not found during Passport register")
 
+    client_ip = get_client_ip(request)
     UserActivityLog.objects.create(
         user=user,
-        ip=get_client_ip(request),
+        ip=client_ip,
         action="register_passport",
     )
+    from apps.core.logger import TelegramLogger
+
+    TelegramLogger.user_registered(user, source="lunapassport", ip=client_ip)
     send_notification.enqueue(
         user_id=user.id,
         title_key="NOTIF_WELCOME_TITLE",

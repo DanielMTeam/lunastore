@@ -17,15 +17,17 @@ Every approval - manual or automatic - keeps the usual audit trail:
 from django.conf import settings
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
-from django.urls import reverse
 from django.db import transaction
-from django.utils.html import escape
 from safedelete.models import HARD_DELETE
 
 import logging
 
-from apps.core.logger.services import AUTO_APPROVAL_MARKER
-from apps.core.tasks import send_notification, send_telegram_notification
+from apps.core.logger import (
+    AUTO_APPROVAL_MARKER,
+    TelegramLogger,
+    suppress_log_entry_telegram,
+)
+from apps.core.tasks import send_notification
 from .distributions import community_request_is_current
 
 from ..models import (
@@ -63,6 +65,24 @@ def is_trusted_user(user) -> bool:
     return bool(getattr(user, "is_trusted", False))
 
 
+def is_eligible_for_auto_approval(req) -> bool:
+    if getattr(req, "status", None) != STATUS_PENDING:
+        return False
+    if isinstance(req, AppEditRequests):
+        target = getattr(req, "target_application", None)
+        if target is None:
+            return False
+        if req.user_id != target.user_id and req.request_origin not in ("admin", "editor"):
+            return False
+    elif isinstance(req, (DistributionCreateRequests, DistributionEditRequests)):
+        app = getattr(req, "app", None)
+        if app is None:
+            return False
+        if req.user_id != app.user_id and req.request_origin != "admin":
+            return False
+    return is_trusted_user(getattr(req, "user", None))
+
+
 def _copy_app_translations(source, target) -> None:
     for field in APP_TRANS_FIELDS:
         for lang_code, _ in settings.LANGUAGES:
@@ -94,12 +114,7 @@ def _push_user_notification(req, title_key, content_key, context) -> None:
 
 
 def _log_approval(req, actor=None, auto=False) -> LogEntry:
-    """Write the admin log entry that gets mirrored to Telegram.
-
-    ``actor`` is the moderator for manual approvals and the author themselves
-    for automatic ones. ``auto`` appends a marker so the Telegram log can
-    distinguish the two.
-    """
+    # write LogEntry for admin history; tg message is sent once via TelegramLogger
     change_message = APPROVAL_LOG_MESSAGES.get(
         type(req),
         DEFAULT_APPROVAL_LOG_MESSAGE)
@@ -107,56 +122,15 @@ def _log_approval(req, actor=None, auto=False) -> LogEntry:
     if auto:
         change_message = f"{change_message} ({AUTO_APPROVAL_MARKER}: доверенный автор)"
 
-    return LogEntry.objects.create(
-        user_id=actor.id if actor is not None else None,
-        content_type_id=ContentType.objects.get_for_model(req).pk,
-        object_id=str(req.id),
-        object_repr=str(req),
-        action_flag=CHANGE,
-        change_message=change_message,
-    )
-
-
-def _admin_change_link(obj) -> str:
-    if obj is None or obj.pk is None:
-        return ""
-
-    try:
-        url_path = reverse(
-            f"admin:{obj._meta.app_label}_{obj._meta.model}_change",
-            args=[obj.pk])
-    except Exception:
-        return ""
-
-    base_domain = getattr(
-        settings,
-        "LUNASPIRE_URL_WITHOUT_PROTO",
-        "lunastore.app")
-    return f"https://{base_domain}{url_path}"
-
-
-def _notify_auto_approval(req, auto, subject, details, target=None) -> None:
-    """Explicit Telegram ping for approvals made without a moderator."""
-    if not auto:
-        return
-
-    if not getattr(settings, "TELEGRAM_LOGGER_ENABLED", False):
-        return
-
-    username = escape(str(req.user.username)) if req.user else "Неизвестно"
-    message = (
-        f"⚡️ <b>{subject}</b>\n\n"
-        f"👤 <b>Автор:</b> {username}\n"
-        f"{details}\n"
-        f"🤖 <b>Причина:</b> автор доверенный (is_trusted), заявка одобрена автоматически"
-    )
-
-    link = _admin_change_link(target)
-    if link:
-        message = (f"{message}\n"
-                   f"🔗 <b>Ссылка:</b> <a href='{link}'>Перейти в админку</a>")
-
-    send_telegram_notification(message)
+    with suppress_log_entry_telegram():
+        return LogEntry.objects.create(
+            user_id=actor.id if actor is not None else None,
+            content_type_id=ContentType.objects.get_for_model(req).pk,
+            object_id=str(req.id),
+            object_repr=str(req),
+            action_flag=CHANGE,
+            change_message=change_message,
+        )
 
 
 def approve_app_create_request(req, actor=None, auto=False):
@@ -194,12 +168,14 @@ def approve_app_create_request(req, actor=None, auto=False):
         {"app_name": app.title},
     )
     _log_approval(req, actor=actor, auto=auto)
-    _notify_auto_approval(
-        req,
-        auto,
-        subject="Автоодобрена заявка на публикацию приложения",
-        details=f"📱 <b>Приложение:</b> {escape(str(app.title))}",
-        target=app,
+    TelegramLogger.request_approved(
+        kind="app_create",
+        author=req.user,
+        actor=actor,
+        app_title=str(app.title),
+        app_id=app.pk,
+        target_obj=app,
+        auto=auto,
     )
 
     req.delete()
@@ -257,12 +233,14 @@ def approve_app_edit_request(req, actor=None, auto=False):
         {"app_name": req.title},
     )
     _log_approval(req, actor=actor, auto=auto)
-    _notify_auto_approval(
-        req,
-        auto,
-        subject="Автоодобрена заявка на изменение приложения",
-        details=f"📱 <b>Приложение:</b> {escape(str(req.title))}",
-        target=app,
+    TelegramLogger.request_approved(
+        kind="app_edit",
+        author=req.user,
+        actor=actor,
+        app_title=str(req.title or app.title),
+        app_id=app.pk,
+        target_obj=app,
+        auto=auto,
     )
 
     req.delete()
@@ -310,14 +288,15 @@ def approve_dist_create_request(req, actor=None, auto=False):
         {"app_name": req.app.title, "version": req.version},
     )
     _log_approval(req, actor=actor, auto=auto)
-    _notify_auto_approval(
-        req,
-        auto,
-        subject="Автоодобрена заявка на публикацию дистрибуции",
-        details=(
-            f"📱 <b>Приложение:</b> {escape(str(req.app.title))} "
-            f"(v{escape(str(req.version))})"),
-        target=dist,
+    TelegramLogger.request_approved(
+        kind="dist_create",
+        author=req.user,
+        actor=actor,
+        app_title=str(req.app.title),
+        app_id=req.app_id,
+        version=str(req.version),
+        target_obj=dist,
+        auto=auto,
     )
 
     req.delete(force_policy=HARD_DELETE)
@@ -365,14 +344,15 @@ def approve_dist_edit_request(req, actor=None, auto=False):
         {"app_name": req.app.title, "version": req.version},
     )
     _log_approval(req, actor=actor, auto=auto)
-    _notify_auto_approval(
-        req,
-        auto,
-        subject="Автоодобрена заявка на изменение дистрибуции",
-        details=(
-            f"📱 <b>Приложение:</b> {escape(str(req.app.title))} "
-            f"(v{escape(str(req.version))})"),
-        target=dist,
+    TelegramLogger.request_approved(
+        kind="dist_edit",
+        author=req.user,
+        actor=actor,
+        app_title=str(req.app.title),
+        app_id=req.app_id,
+        version=str(req.version),
+        target_obj=dist,
+        auto=auto,
     )
 
     req.delete(force_policy=HARD_DELETE)
@@ -387,6 +367,17 @@ APPROVERS = {
 }
 
 
+def _notify_manual_fallback(req) -> None:
+    notifier = {
+        AppCreateRequests: TelegramLogger.app_create_request,
+        AppEditRequests: TelegramLogger.app_edit_request,
+        DistributionCreateRequests: TelegramLogger.dist_create_request,
+        DistributionEditRequests: TelegramLogger.dist_edit_request,
+    }.get(type(req))
+    if notifier is not None:
+        notifier(req)
+
+
 def auto_approve_request(req):
     """Approve ``req`` right away when its author is a trusted one.
 
@@ -394,15 +385,7 @@ def auto_approve_request(req):
     ``None`` when the request has to wait for a human moderator. Never raises:
     a failure to auto-approve must not break the submit form.
     """
-    if getattr(req, "status", None) != STATUS_PENDING:
-        return None
-
-    if isinstance(req, AppEditRequests) and req.user_id != req.target_application.user_id and req.request_origin not in ("admin", "editor"):
-        return None
-    if isinstance(req, (DistributionCreateRequests, DistributionEditRequests)) and req.user_id != req.app.user_id and req.request_origin != "admin":
-        return None
-
-    if not is_trusted_user(getattr(req, "user", None)):
+    if not is_eligible_for_auto_approval(req):
         return None
 
     approver = APPROVERS.get(type(req))
@@ -410,7 +393,10 @@ def auto_approve_request(req):
         return None
 
     try:
-        return approver(req, actor=req.user, auto=True)
+        result = approver(req, actor=req.user, auto=True)
+        if result is None:
+            _notify_manual_fallback(req)
+        return result
     except Exception:
         logger.exception(
             "Auto approval of %s #%s failed, "
@@ -418,4 +404,5 @@ def auto_approve_request(req):
             type(req).__name__,
             req.pk,
         )
+        _notify_manual_fallback(req)
         return None

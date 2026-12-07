@@ -3633,3 +3633,576 @@ msgstr "clicking the donation button will open a new tab"
 
 msgid "PAGE_FAQ_DONATE_USAGE"
 msgstr "All financial support received by LunaStore goes directly towards developing the project (hosting, coffee for developers, and much more); supporters receive a corresponding badge on their profile."
+
+msgid "TG_LOG_ACCESS_ROLE_ADMIN"
+msgstr "Admin"
+
+msgid "TG_LOG_ACCESS_ROLE_EDITOR"
+msgstr "Editor"
+
+msgid "TG_LOG_ACCESS_ROLE_NONE"
+msgstr "No access"
+
+msgid "TG_LOG_ACCESS_ROLE_OWNER"
+msgstr "Owner"
+
+msgid "TG_LOG_COMMON_ALL_ACTIVE_USERS"
+msgstr "All active users"
+
+msgid "TG_LOG_COMMON_DELETED_APP"
+msgstr "Deleted application"
+
+msgid "TG_LOG_COMMON_NO"
+msgstr "No"
+
+msgid "TG_LOG_COMMON_NONE"
+msgstr "none"
+
+msgid "TG_LOG_COMMON_NOT_SPECIFIED"
+msgstr "Not specified"
+
+msgid "TG_LOG_COMMON_NO_DETAILS"
+msgstr "No details"
+
+msgid "TG_LOG_COMMON_PERMANENT"
+msgstr "Permanent"
+
+msgid "TG_LOG_COMMON_SYSTEM"
+msgstr "System"
+
+msgid "TG_LOG_COMMON_UNKNOWN"
+msgstr "Unknown"
+
+#, python-format
+msgid "TG_LOG_COMMON_UNTIL"
+msgstr "until %(dt)s"
+
+msgid "TG_LOG_COMMON_YES"
+msgstr "Yes"
+
+msgid "TG_LOG_DIFF_ADDED"
+msgstr "Added"
+
+#, python-format
+msgid "TG_LOG_DIFF_ADDED_OBJ"
+msgstr "Added: %(name)s (%(obj)s)"
+
+#, python-format
+msgid "TG_LOG_DIFF_CHANGED_FIELDS"
+msgstr "Changed fields: %(fields)s"
+
+#, python-format
+msgid "TG_LOG_DIFF_CHANGED_OBJ"
+msgstr "Changed %(name)s (%(obj)s): %(fields)s"
+
+#, python-format
+msgid "TG_LOG_DIFF_DELETED_OBJ"
+msgstr "Deleted: %(name)s (%(obj)s)"
+
+msgid "TG_LOG_EVENT_ADMIN_ACTION"
+msgstr "Admin action"
+
+msgid "TG_LOG_EVENT_ADMIN_CREATED"
+msgstr "Admin create"
+
+msgid "TG_LOG_EVENT_ADMIN_DELETED"
+msgstr "Admin delete"
+
+msgid "TG_LOG_EVENT_ADMIN_UPDATED"
+msgstr "Admin update"
+
+msgid "TG_LOG_EVENT_AI_MODERATION_ERROR"
+msgstr "OpenRouter error during review moderation"
+
+msgid "TG_LOG_EVENT_APP_ACCESS_CHANGED"
+msgstr "Application access updated"
+
+msgid "TG_LOG_EVENT_APP_CREATE_REQUEST"
+msgstr "New request: publish application"
+
+msgid "TG_LOG_EVENT_APP_EDIT_REQUEST"
+msgstr "New request: edit application"
+
+msgid "TG_LOG_EVENT_APP_REPORT_CREATED"
+msgstr "New application report"
+
+msgid "TG_LOG_EVENT_APP_REPORT_DISMISSED"
+msgstr "Application report dismissed (false)"
+
+msgid "TG_LOG_EVENT_APP_REPORT_RESOLVED"
+msgstr "Application report resolved"
+
+msgid "TG_LOG_EVENT_BROADCAST_SENT"
+msgstr "Notification broadcast sent"
+
+msgid "TG_LOG_EVENT_DEV_REQUEST_APPROVED"
+msgstr "Developer request approved"
+
+msgid "TG_LOG_EVENT_DEV_REQUEST_CREATED"
+msgstr "New developer status request"
+
+msgid "TG_LOG_EVENT_DEV_REQUEST_REJECTED"
+msgstr "Developer request rejected"
+
+msgid "TG_LOG_EVENT_DIST_CREATE_REQUEST"
+msgstr "New request: new release"
+
+msgid "TG_LOG_EVENT_DIST_EDIT_REQUEST"
+msgstr "New request: edit release"
+
+msgid "TG_LOG_EVENT_IMPERSONATION_ENDED"
+msgstr "Returned from user account"
+
+msgid "TG_LOG_EVENT_IMPERSONATION_STARTED"
+msgstr "Signed in as user"
+
+#, python-format
+msgid "TG_LOG_EVENT_IP_BANS_REMOVED"
+msgstr "IP ban lifted (account ban kept): %(count)s"
+
+msgid "TG_LOG_EVENT_NOSPAM_MASS_SCAN"
+msgstr "noSpam mass scan applied"
+
+#, python-format
+msgid "TG_LOG_EVENT_NOSPAM_RULES_DISABLED"
+msgstr "noSpam rules disabled: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_NOSPAM_RULES_ENABLED"
+msgstr "noSpam rules enabled: %(count)s"
+
+msgid "TG_LOG_EVENT_NOSPAM_RULE_ACTION"
+msgstr "noSpam rule triggered"
+
+msgid "TG_LOG_EVENT_NOSPAM_SHIELD_TRIGGERED"
+msgstr "noSpam Shield mode activated"
+
+msgid "TG_LOG_EVENT_PROBLEM_REPORT_CREATED"
+msgstr "New problem report"
+
+msgid "TG_LOG_EVENT_PROBLEM_REPORT_DISMISSED"
+msgstr "Problem report dismissed (false)"
+
+msgid "TG_LOG_EVENT_PROBLEM_REPORT_RESOLVED"
+msgstr "Problem report resolved"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_APP_CREATE"
+msgstr "Application publication approved"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_APP_EDIT"
+msgstr "Application edit approved"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_DIST_CREATE"
+msgstr "New release approved"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_DIST_EDIT"
+msgstr "Release edit approved"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_APP_CREATE"
+msgstr "Auto-approved: publish application"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_APP_EDIT"
+msgstr "Auto-approved: edit application"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_DIST_CREATE"
+msgstr "Auto-approved: new release"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_DIST_EDIT"
+msgstr "Auto-approved: edit release"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_APP_CREATE"
+msgstr "Application publication rejected"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_APP_EDIT"
+msgstr "Application edit rejected"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_DIST_CREATE"
+msgstr "New release rejected"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_DIST_EDIT"
+msgstr "Release edit rejected"
+
+#, python-format
+msgid "TG_LOG_EVENT_REVIEWS_APPROVED"
+msgstr "Reviews approved: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_REVIEWS_REJECTED"
+msgstr "Reviews rejected and deleted: %(count)s"
+
+msgid "TG_LOG_EVENT_REVIEW_AI_SECURITY_BLOCK"
+msgstr "AI filter blocked prompt injection in review"
+
+msgid "TG_LOG_EVENT_REVIEW_APPROVED"
+msgstr "Review approved"
+
+msgid "TG_LOG_EVENT_REVIEW_PENDING"
+msgstr "Review queued for moderation"
+
+msgid "TG_LOG_EVENT_REVIEW_REJECTED"
+msgstr "Review rejected and deleted"
+
+msgid "TG_LOG_EVENT_SETTING_CHANGED"
+msgstr "Site setting changed"
+
+msgid "TG_LOG_EVENT_STAFF_LOGIN_FAILED"
+msgstr "Failed staff sign-in attempt"
+
+msgid "TG_LOG_EVENT_STAFF_LOGIN_SUCCESS"
+msgstr "Staff sign-in"
+
+msgid "TG_LOG_EVENT_TEST_MESSAGE"
+msgstr "Telegram logger test message"
+
+#, python-format
+msgid "TG_LOG_EVENT_TRASH_HARD_DELETED"
+msgstr "Permanently deleted from DB: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_TRASH_RESTORED"
+msgstr "Restored from trash: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_USERS_UNBANNED"
+msgstr "Users unbanned: %(count)s"
+
+msgid "TG_LOG_EVENT_USER_2FA_DISABLED"
+msgstr "2FA force-disabled"
+
+msgid "TG_LOG_EVENT_USER_BANNED"
+msgstr "User banned"
+
+msgid "TG_LOG_EVENT_USER_REGISTERED"
+msgstr "New user registered"
+
+msgid "TG_LOG_FIELD_ABOUT"
+msgstr "About"
+
+msgid "TG_LOG_FIELD_ACCOUNT"
+msgstr "Account"
+
+msgid "TG_LOG_FIELD_ACTION"
+msgstr "Action"
+
+msgid "TG_LOG_FIELD_ACTOR"
+msgstr "Staff"
+
+msgid "TG_LOG_FIELD_ADMIN_URL"
+msgstr "Admin URL"
+
+msgid "TG_LOG_FIELD_AI_SCORE"
+msgstr "AI score"
+
+msgid "TG_LOG_FIELD_APP"
+msgstr "Application"
+
+msgid "TG_LOG_FIELD_AUTHOR"
+msgstr "Author"
+
+msgid "TG_LOG_FIELD_COUNT"
+msgstr "Count"
+
+msgid "TG_LOG_FIELD_DESCRIPTION"
+msgstr "Description"
+
+msgid "TG_LOG_FIELD_DETAILS"
+msgstr "Details"
+
+msgid "TG_LOG_FIELD_DURATION"
+msgstr "Duration"
+
+msgid "TG_LOG_FIELD_EMAIL"
+msgstr "Email"
+
+msgid "TG_LOG_FIELD_ENTRYPOINT"
+msgstr "Entrypoint"
+
+msgid "TG_LOG_FIELD_ERROR"
+msgstr "Error"
+
+msgid "TG_LOG_FIELD_FILTER"
+msgstr "Filter"
+
+msgid "TG_LOG_FIELD_FLAGS"
+msgstr "Flags"
+
+msgid "TG_LOG_FIELD_GITHUB"
+msgstr "GitHub"
+
+msgid "TG_LOG_FIELD_HTTP_CODE"
+msgstr "HTTP code"
+
+msgid "TG_LOG_FIELD_IP"
+msgstr "IP address"
+
+msgid "TG_LOG_FIELD_IP_BAN"
+msgstr "IP ban"
+
+msgid "TG_LOG_FIELD_ISSUED_BY"
+msgstr "Issued by"
+
+msgid "TG_LOG_FIELD_LANGUAGE"
+msgstr "Language"
+
+msgid "TG_LOG_FIELD_LEVEL"
+msgstr "Type"
+
+msgid "TG_LOG_FIELD_MATCHED"
+msgstr "Matched"
+
+msgid "TG_LOG_FIELD_MESSAGE"
+msgstr "Message"
+
+msgid "TG_LOG_FIELD_MODERATOR"
+msgstr "Moderator"
+
+msgid "TG_LOG_FIELD_NEW_VALUE"
+msgstr "After"
+
+msgid "TG_LOG_FIELD_NOTE"
+msgstr "Note"
+
+msgid "TG_LOG_FIELD_OBJECT"
+msgstr "Object"
+
+msgid "TG_LOG_FIELD_OLD_VALUE"
+msgstr "Before"
+
+msgid "TG_LOG_FIELD_ORIGIN"
+msgstr "Origin"
+
+msgid "TG_LOG_FIELD_PLATFORMS"
+msgstr "Platforms"
+
+msgid "TG_LOG_FIELD_RATING"
+msgstr "Rating"
+
+msgid "TG_LOG_FIELD_REASON"
+msgstr "Reason"
+
+msgid "TG_LOG_FIELD_RECIPIENTS"
+msgstr "Recipients"
+
+msgid "TG_LOG_FIELD_REPORTER"
+msgstr "Reporter"
+
+msgid "TG_LOG_FIELD_RESULT"
+msgstr "Result"
+
+msgid "TG_LOG_FIELD_REVIEW_TEXT"
+msgstr "Review text"
+
+msgid "TG_LOG_FIELD_ROLE"
+msgstr "Role"
+
+msgid "TG_LOG_FIELD_RULE"
+msgstr "Rule"
+
+msgid "TG_LOG_FIELD_SECTION"
+msgstr "Section"
+
+msgid "TG_LOG_FIELD_SETTING"
+msgstr "Setting"
+
+msgid "TG_LOG_FIELD_SOURCE"
+msgstr "Source"
+
+msgid "TG_LOG_FIELD_STATUS"
+msgstr "Status"
+
+msgid "TG_LOG_FIELD_TARGET_USER"
+msgstr "Target user"
+
+msgid "TG_LOG_FIELD_TITLE"
+msgstr "Title"
+
+msgid "TG_LOG_FIELD_TRIGGER"
+msgstr "Trigger"
+
+msgid "TG_LOG_FIELD_USER"
+msgstr "User"
+
+msgid "TG_LOG_FIELD_VERSION"
+msgstr "Version"
+
+msgid "TG_LOG_LINK_OPEN_ADMIN"
+msgstr "Open in Admin"
+
+msgid "TG_LOG_LINK_OPEN_BAN"
+msgstr "Open ban in Admin"
+
+msgid "TG_LOG_LINK_OPEN_LIST"
+msgstr "Open section in Admin"
+
+msgid "TG_LOG_LINK_OPEN_REPORT"
+msgstr "Open report in Admin"
+
+msgid "TG_LOG_LINK_OPEN_REQUEST"
+msgstr "Open request in Admin"
+
+msgid "TG_LOG_LINK_OPEN_REVIEW"
+msgstr "Review in Admin"
+
+msgid "TG_LOG_LINK_OPEN_SITE"
+msgstr "View on site"
+
+msgid "TG_LOG_LINK_OPEN_USER"
+msgstr "Open user in Admin"
+
+msgid "TG_LOG_MODEL_APPCREATEREQUESTS"
+msgstr "App publish request"
+
+msgid "TG_LOG_MODEL_APPEDITREQUESTS"
+msgstr "App edit request"
+
+msgid "TG_LOG_MODEL_APPLICATION"
+msgstr "Application"
+
+msgid "TG_LOG_MODEL_APPLICATIONACCESS"
+msgstr "Application access"
+
+msgid "TG_LOG_MODEL_APPREPORTREQUESTS"
+msgstr "App report"
+
+msgid "TG_LOG_MODEL_BADGE"
+msgstr "Badge"
+
+msgid "TG_LOG_MODEL_BANNER"
+msgstr "Banner"
+
+msgid "TG_LOG_MODEL_BLACKLISTEDUSERNAME"
+msgstr "Blacklisted username"
+
+msgid "TG_LOG_MODEL_CATEGORY"
+msgstr "Category"
+
+msgid "TG_LOG_MODEL_COLLECTION"
+msgstr "Collection"
+
+msgid "TG_LOG_MODEL_COLLECTIONFAVORITE"
+msgstr "Favorite collection"
+
+msgid "TG_LOG_MODEL_DEVREQUESTSMODEL"
+msgstr "Developer request"
+
+msgid "TG_LOG_MODEL_DISTRIBUTION"
+msgstr "Distribution"
+
+msgid "TG_LOG_MODEL_DISTRIBUTIONCREATEREQUESTS"
+msgstr "Release publish request"
+
+msgid "TG_LOG_MODEL_DISTRIBUTIONEDITREQUESTS"
+msgstr "Release edit request"
+
+msgid "TG_LOG_MODEL_GROUP"
+msgstr "Permission group"
+
+msgid "TG_LOG_MODEL_HOMECATEGORYBLOCK"
+msgstr "Home category block"
+
+msgid "TG_LOG_MODEL_INVITETOKEN"
+msgstr "Invite token"
+
+msgid "TG_LOG_MODEL_LEGALDOCUMENT"
+msgstr "Legal document"
+
+msgid "TG_LOG_MODEL_LUNAPASSPORTLINK"
+msgstr "LunaPassport link"
+
+msgid "TG_LOG_MODEL_NOSPAMEVENT"
+msgstr "noSpam event"
+
+msgid "TG_LOG_MODEL_NOSPAMRULE"
+msgstr "noSpam rule"
+
+msgid "TG_LOG_MODEL_OIDCIDENTITY"
+msgstr "OIDC identity"
+
+msgid "TG_LOG_MODEL_PENDINGREVIEW"
+msgstr "Pending review"
+
+msgid "TG_LOG_MODEL_PLATFORM"
+msgstr "Platform"
+
+msgid "TG_LOG_MODEL_PROBLEMREPORTREQUESTS"
+msgstr "Problem report"
+
+msgid "TG_LOG_MODEL_REVIEW"
+msgstr "Review"
+
+msgid "TG_LOG_MODEL_USER"
+msgstr "User"
+
+msgid "TG_LOG_MODEL_USERACTIVITYLOG"
+msgstr "Activity log"
+
+msgid "TG_LOG_MODEL_USERBAN"
+msgstr "User ban"
+
+msgid "TG_LOG_NOSPAM_ACTION_BAN"
+msgstr "Ban"
+
+msgid "TG_LOG_NOSPAM_ACTION_DELETE"
+msgstr "Delete"
+
+msgid "TG_LOG_NOSPAM_ACTION_LOG"
+msgstr "Log only"
+
+msgid "TG_LOG_NOTE_AI_FALLBACK_PENDING"
+msgstr "Incoming text reviews are temporarily routed to manual moderation"
+
+#, python-format
+msgid "TG_LOG_NOTE_MASS_SCAN_STATS"
+msgstr "processed: %(processed)s, banned: %(banned)s, deleted: %(deleted)s, logged: %(logged)s"
+
+msgid "TG_LOG_NOTE_REVIEW_AI_DISABLED"
+msgstr "AI moderation is disabled"
+
+msgid "TG_LOG_NOTE_REVIEW_MANUAL_QUEUE"
+msgstr "Manual moderation queue"
+
+#, python-format
+msgid "TG_LOG_NOTE_SHIELD_DURATION"
+msgstr "Blocked for %(minutes)s min"
+
+msgid "TG_LOG_NOTE_TEST_OK"
+msgstr "Delivery works; links and translations are configured properly."
+
+msgid "TG_LOG_NOTE_TRUSTED_AUTO_APPROVED"
+msgstr "Trusted author — published without manual review"
+
+msgid "TG_LOG_REG_SOURCE_LUNAPASSPORT"
+msgstr "LunaPassport OAuth"
+
+msgid "TG_LOG_REG_SOURCE_SITE"
+msgstr "Website sign-up"
+
+msgid "TG_LOG_REPORT_REASON_1"
+msgstr "Malware"
+
+msgid "TG_LOG_REPORT_REASON_2"
+msgstr "Incorrect info or broken"
+
+msgid "TG_LOG_REPORT_REASON_3"
+msgstr "Other"
+
+msgid "TG_LOG_REQUEST_ORIGIN_ADMIN"
+msgstr "app admin"
+
+msgid "TG_LOG_REQUEST_ORIGIN_COMMUNITY"
+msgstr "community"
+
+msgid "TG_LOG_REQUEST_ORIGIN_EDITOR"
+msgstr "app editor"
+
+msgid "TG_LOG_REQUEST_ORIGIN_OWNER"
+msgstr "owner"
+
+msgid "TG_LOG_SHIELD_TRIGGER_EMAIL_DOMAIN"
+msgstr "Email domain burst"
+
+msgid "TG_LOG_SHIELD_TRIGGER_IP"
+msgstr "IP burst"
+
+msgid "TG_LOG_SHIELD_TRIGGER_USER_AGENT"
+msgstr "Repeated User-Agent"

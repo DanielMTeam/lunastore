@@ -3,6 +3,8 @@ from unfold.widgets import UnfoldAdminColorInputWidget
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
+from django.contrib.admin.models import CHANGE, DELETION
+from apps.core.logger import TelegramLogger, record_admin_log, record_admin_logs
 from django.core.exceptions import ImproperlyConfigured
 from django.http import JsonResponse
 from django.shortcuts import redirect
@@ -601,6 +603,21 @@ class DistributionCreateAdmin(
                 "reason": reason},
             meta={
                 "icon": "help.png"})
+        record_admin_log(
+            request.user,
+            req,
+            f"status rejected: {reason}",
+            action_flag=CHANGE,
+        )
+        TelegramLogger.request_rejected(
+            kind="dist_create",
+            author=req.user,
+            actor=request.user,
+            app_title=str(req.app.title) if req.app else "",
+            app_id=req.app_id,
+            version=str(req.version),
+            reason=str(reason or ""),
+        )
         req.delete(force_policy=HARD_DELETE)
         self.message_user(
             request,
@@ -702,6 +719,21 @@ class DistributionEditRequestAdmin(
                 "reason": reason},
             meta={
                 "icon": "help.png"})
+        record_admin_log(
+            request.user,
+            req,
+            f"status rejected: {reason}",
+            action_flag=CHANGE,
+        )
+        TelegramLogger.request_rejected(
+            kind="dist_edit",
+            author=req.user,
+            actor=request.user,
+            app_title=str(req.app.title) if req.app else "",
+            app_id=req.app_id,
+            version=str(req.version),
+            reason=str(reason or ""),
+        )
         req.delete(force_policy=HARD_DELETE)
         self.message_user(request, "Правки отклонены", messages.INFO)
         return redirect(
@@ -1006,6 +1038,19 @@ class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
             context={"app_name": req.title, "reason": reason},
             meta={"icon": "help.png"}
         )
+        record_admin_log(
+            request.user,
+            req,
+            f"status rejected: {reason or ''}",
+            action_flag=CHANGE,
+        )
+        TelegramLogger.request_rejected(
+            kind="app_create",
+            author=req.user,
+            actor=request.user,
+            app_title=str(req.title or ""),
+            reason=str(reason or ""),
+        )
         req.delete()
         self.message_user(request, "Заявка отклонена", messages.INFO)
         return redirect(
@@ -1178,6 +1223,20 @@ class AppEditRequestsAdmin(RequestComparisonMixin, SafeDeleteAdmin, TabbedTransl
             context={"app_name": req.title, "reason": reason},
             meta={"icon": "help.png"}
         )
+        record_admin_log(
+            request.user,
+            req,
+            f"status rejected: {reason or ''}",
+            action_flag=CHANGE,
+        )
+        TelegramLogger.request_rejected(
+            kind="app_edit",
+            author=req.user,
+            actor=request.user,
+            app_title=str(req.title or (req.target_application.title if req.target_application else "")),
+            app_id=req.target_application_id,
+            reason=str(reason or ""),
+        )
         req.delete()
         self.message_user(request, "Заявка отклонена", messages.INFO)
         return redirect(
@@ -1235,19 +1294,33 @@ class AppReportRequestsAdmin(SafeDeleteAdmin):
 
     @action(description="Пометить как решенное и удалить", icon="done_all")
     def resolve_report_detail(self, request, object_id):
-        self._delete_report(request, object_id, "Жалоба обработана и удалена")
+        self._delete_report(request, object_id, "Жалоба обработана и удалена", resolved=True)
         return redirect(
             reverse("admin:marketplace_appreportrequests_changelist"))
 
     @action(description="Ложная жалоба (удалить)", icon="close")
     def dismiss_report_detail(self, request, object_id):
-        self._delete_report(request, object_id, "Запись удалена")
+        self._delete_report(request, object_id, "Запись удалена", resolved=False)
         return redirect(
             reverse("admin:marketplace_appreportrequests_changelist"))
 
-    def _delete_report(self, request, object_id, message):
-        obj = AppReportRequests.objects.filter(id=object_id).first()
+    def _delete_report(self, request, object_id, message, resolved=True):
+        obj = AppReportRequests.objects.select_related("app", "user").filter(id=object_id).first()
         if obj:
+            record_admin_log(
+                request.user,
+                obj,
+                "report resolved" if resolved else "report dismissed",
+                action_flag=DELETION,
+            )
+            TelegramLogger.report_handled(
+                report_kind="app_report",
+                resolved=resolved,
+                actor=request.user,
+                reporter=obj.user,
+                app=obj.app,
+                description=obj.description,
+            )
             obj.delete(force_policy=HARD_DELETE)
             self.message_user(request, message, messages.SUCCESS)
 
@@ -1377,19 +1450,32 @@ class ProblemReportRequestsAdmin(SafeDeleteAdmin):
 
     @action(description="Пометить как решенное и удалить", icon="done_all")
     def resolve_report_detail(self, request, object_id):
-        self._delete_report(request, object_id, "Жалоба обработана и удалена")
+        self._delete_report(request, object_id, "Жалоба обработана и удалена", resolved=True)
         return redirect(
             reverse("admin:marketplace_problemreportrequests_changelist"))
 
     @action(description="Ложная жалоба (удалить)", icon="close")
     def dismiss_report_detail(self, request, object_id):
-        self._delete_report(request, object_id, "Запись удалена")
+        self._delete_report(request, object_id, "Запись удалена", resolved=False)
         return redirect(
             reverse("admin:marketplace_problemreportrequests_changelist"))
 
-    def _delete_report(self, request, object_id, message):
-        obj = ProblemReportRequests.objects.filter(id=object_id).first()
+    def _delete_report(self, request, object_id, message, resolved=True):
+        obj = ProblemReportRequests.objects.select_related("user").filter(id=object_id).first()
         if obj:
+            record_admin_log(
+                request.user,
+                obj,
+                "problem report resolved" if resolved else "problem report dismissed",
+                action_flag=DELETION,
+            )
+            TelegramLogger.report_handled(
+                report_kind="problem_report",
+                resolved=resolved,
+                actor=request.user,
+                reporter=obj.user,
+                description=obj.description,
+            )
             obj.delete(force_policy=HARD_DELETE)
             self.message_user(request, message, messages.SUCCESS)
 
@@ -1631,12 +1717,28 @@ class ReviewAdmin(unfold_admin.ModelAdmin):
 
     @action(description=_("PAGE_ADMIN_PANEL_APPROVE_SELECTED_REVIEWS"), icon="check_circle")
     def approve_reviews(self, request, queryset):
+        reviews_list = list(queryset.select_related("application", "user"))
         count = self._apply_review_status(queryset, Review.STATUS_APPROVED, request.user)
+        record_admin_logs(request.user, reviews_list, "review approved", action_flag=CHANGE)
+        TelegramLogger.reviews_moderated(
+            approved=True,
+            actor=request.user,
+            count=count,
+            review=reviews_list[0] if len(reviews_list) == 1 else None,
+        )
         self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEWS_APPROVED_MESSAGE %(count)s") % {"count": count}, messages.SUCCESS)
 
     @action(description=_("PAGE_ADMIN_PANEL_REJECT_SELECTED_REVIEWS"), icon="cancel")
     def reject_reviews(self, request, queryset):
+        reviews_list = list(queryset.select_related("application", "user"))
+        record_admin_logs(request.user, reviews_list, "review rejected", action_flag=DELETION)
         count = self._delete_reviews(queryset)
+        TelegramLogger.reviews_moderated(
+            approved=False,
+            actor=request.user,
+            count=count,
+            review=reviews_list[0] if len(reviews_list) == 1 else None,
+        )
         self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEWS_REJECTED_MESSAGE %(count)s") % {"count": count}, messages.WARNING)
 
     @action(description=_("PAGE_ADMIN_PANEL_RECHECK_WITH_AI"), icon="refresh")
@@ -1648,22 +1750,37 @@ class ReviewAdmin(unfold_admin.ModelAdmin):
 
     @action(description=_("PAGE_ADMIN_PANEL_APPROVE_REVIEW"), icon="check")
     def approve_detail(self, request, object_id):
-        rev = Review.objects.filter(id=object_id).first()
+        rev = Review.objects.select_related("application", "user").filter(id=object_id).first()
         changelist_url = self.get_changelist_url()
         if rev and rev.status == Review.STATUS_APPROVED:
             self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEW_IS_ALREADY_APPROVED"), messages.INFO)
             return redirect(changelist_url)
-        self._apply_review_status([object_id], Review.STATUS_APPROVED, request.user)
+        count = self._apply_review_status([object_id], Review.STATUS_APPROVED, request.user)
+        if rev and count:
+            record_admin_log(request.user, rev, "review approved", action_flag=CHANGE)
+            TelegramLogger.reviews_moderated(
+                approved=True,
+                actor=request.user,
+                count=1,
+                review=rev,
+            )
         self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEW_APPROVED"), messages.SUCCESS)
         return redirect(changelist_url)
 
     @action(description=_("PAGE_ADMIN_PANEL_REJECT_REVIEW"), icon="close")
     def reject_detail(self, request, object_id):
-        rev = Review.objects.filter(id=object_id).first()
+        rev = Review.objects.select_related("application", "user").filter(id=object_id).first()
         changelist_url = self.get_changelist_url()
         if not rev:
             self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEW_NOT_FOUND"), messages.INFO)
             return redirect(changelist_url)
+        record_admin_log(request.user, rev, "review rejected", action_flag=DELETION)
+        TelegramLogger.reviews_moderated(
+            approved=False,
+            actor=request.user,
+            count=1,
+            review=rev,
+        )
         self._delete_reviews([object_id])
         self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEW_REJECTED_AND_DELETED"), messages.WARNING)
         return redirect(changelist_url)

@@ -1,14 +1,26 @@
+import html
+import logging
+import re
 import time
 import requests
-import html
 from django.conf import settings
 from django.db import transaction
 from django.tasks import task
-import logging
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext as _
 from django.utils import translation
+from apps.core.logger.config import get_chat_id, get_topic_id
 from apps.core.notifications.services import NotificationService
+
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_MAX_RETRY_AFTER_SECONDS = 15
+
+
+def _redact_token(text: str, token: str) -> str:
+    if token and token in text:
+        return text.replace(token, "***")
+    return text
+
 
 logger = logging.getLogger('core')
 User = get_user_model()
@@ -23,8 +35,8 @@ def send_telegram_notification_task(
     disable_web_page_preview: bool = True,
 ) -> bool:
     bot_token = getattr(settings, "TELEGRAM_BOT_TOKEN", "")
-    chat_id = getattr(settings, "TELEGRAM_LOG_CHAT_ID", "")
-    topic_id = getattr(settings, "TELEGRAM_LOG_TOPIC_ID", None)
+    chat_id = get_chat_id()
+    topic_id = get_topic_id()
 
     if (
         not bot_token
@@ -67,6 +79,7 @@ def send_telegram_notification_task(
                     wait_seconds = int(params.get("retry_after", 5))
                 except Exception:
                     pass
+                wait_seconds = max(1, min(wait_seconds, _MAX_RETRY_AFTER_SECONDS))
 
                 logger.warning(
                     f"Telegram rate limited (429). Attempt {attempt}/{max_retries}, waiting {wait_seconds}s..."
@@ -76,22 +89,22 @@ def send_telegram_notification_task(
                     continue
                 return False
 
-            # Handle Bad Formatting (400) - Fall back to plain text
+            # Handle Bad Formatting (400) - Fall back to readable plain text
             if (
                 resp.status_code == 400
                 and "can't parse entities" in resp.text.lower()
             ):
                 logger.warning(
-                    "Telegram HTML parsing failed. Retrying with plain text escape..."
+                    "Telegram HTML parsing failed. Retrying as plain text..."
                 )
-                payload["text"] = html.escape(message)
+                payload["text"] = html.unescape(_HTML_TAG_RE.sub("", message))
                 payload.pop("parse_mode", None)
                 continue
 
             # Log other status code failures
             logger.warning(
                 f"Telegram sendMessage returned HTTP {resp.status_code} "
-                f"(attempt {attempt}/{max_retries}): {resp.text}"
+                f"(attempt {attempt}/{max_retries}): {_redact_token(resp.text, bot_token)}"
             )
 
             # Retry on 5xx server errors or transient network failures
@@ -103,7 +116,8 @@ def send_telegram_notification_task(
 
         except requests.RequestException as exc:
             logger.warning(
-                f"Telegram network exception (attempt {attempt}/{max_retries}): {exc}"
+                f"Telegram network exception (attempt {attempt}/{max_retries}): "
+                f"{_redact_token(str(exc), bot_token)}"
             )
             if attempt < max_retries:
                 time.sleep(retry_delay * (2 ** (attempt - 1)))

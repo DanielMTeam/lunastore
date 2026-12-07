@@ -283,26 +283,36 @@ def create_groups(sender: AppConfig, **kwargs: Any) -> None:
         log.info("users group created")
 
 
+@receiver(post_save, sender=DevRequestsModel)
+def notify_dev_request_created(sender, instance, created, **kwargs):
+    if created:
+        from apps.core.logger import TelegramLogger
+
+        TelegramLogger.dev_request_created(instance)
+
+
 @receiver(user_logged_in)
 def log_moderator_login(sender, request, user, **kwargs):
     try:
         from constance import config
-        if not getattr(config, 'LOG_MODERATOR_LOGINS', False):
-            return
+        from apps.core.logger import TelegramLogger, suppress_log_entry_telegram
 
         if user.is_superuser or user.is_staff or user.groups.filter(
                 name='Модераторы').exists():
             from apps.core.utils import get_client_ip
             ip_address = get_client_ip(request) if request else 'Unknown IP'
 
-            LogEntry.objects.create(
-                user_id=user.id,
-                content_type_id=ContentType.objects.get_for_model(user).pk,
-                object_id=str(user.id),
-                object_repr=str(user),
-                action_flag=CHANGE,
-                change_message=f"Вход в систему (IP: {ip_address})"
-            )
+            if getattr(config, 'LOG_MODERATOR_LOGINS', False):
+                with suppress_log_entry_telegram():
+                    LogEntry.objects.create(
+                        user_id=user.id,
+                        content_type_id=ContentType.objects.get_for_model(user).pk,
+                        object_id=str(user.id),
+                        object_repr=str(user),
+                        action_flag=CHANGE,
+                        change_message=f"Вход в систему (IP: {ip_address})"
+                    )
+                TelegramLogger.staff_login(success=True, user=user, ip=ip_address)
     except Exception as e:
         log.error(f"Failed to log moderator login: {e}")
 
@@ -311,6 +321,8 @@ def log_moderator_login(sender, request, user, **kwargs):
 def log_failed_login(sender, credentials, request, **kwargs):
     try:
         from constance import config
+        from apps.core.logger import TelegramLogger, suppress_log_entry_telegram
+
         if not getattr(config, 'LOG_MODERATOR_LOGINS', False):
             return
 
@@ -328,13 +340,15 @@ def log_failed_login(sender, credentials, request, **kwargs):
             from apps.core.utils import get_client_ip
             ip_address = get_client_ip(request) if request else 'Unknown IP'
 
-            LogEntry.objects.create(
-                user_id=user.id,
-                content_type_id=ContentType.objects.get_for_model(user).pk,
-                object_id=str(user.id),
-                object_repr=str(user),
-                action_flag=CHANGE,
-                change_message=f"Неудачная попытка входа (IP: {ip_address})"
-            )
+            with suppress_log_entry_telegram():
+                LogEntry.objects.create(
+                    user_id=user.id,
+                    content_type_id=ContentType.objects.get_for_model(user).pk,
+                    object_id=str(user.id),
+                    object_repr=str(user),
+                    action_flag=CHANGE,
+                    change_message=f"Неудачная попытка входа (IP: {ip_address})"
+                )
+            TelegramLogger.staff_login(success=False, user=user, ip=ip_address)
     except Exception as e:
         log.error(f"Failed to log failed login: {e}")

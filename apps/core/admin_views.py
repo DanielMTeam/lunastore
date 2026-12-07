@@ -5,6 +5,7 @@ from .forms import BroadcastNotificationForm
 from django.contrib.auth import get_user_model
 from django.contrib import admin
 from .tasks import broadcast_notification_task
+from apps.core.logger import TelegramLogger
 
 User = get_user_model()
 
@@ -44,6 +45,14 @@ def admin_broadcast_notification(request):
                     title=title,
                     content=content,
                     meta=meta_data,
+                )
+                TelegramLogger.broadcast_sent(
+                    actor=request.user,
+                    title=title,
+                    content=content,
+                    level=level,
+                    recipient_count=len(user_ids),
+                    target_user_id=target_user_id,
                 )
                 if target_user_id:
                     messages.success(
