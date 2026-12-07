@@ -5,8 +5,13 @@ from __future__ import annotations
 import re
 
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
+from django.utils.translation import gettext_noop
 
-from .events import TelegramLogger
+from .events import (
+    TelegramLogger,
+    _REQUEST_APPROVED_KEYS,
+    _REQUEST_AUTO_APPROVED_KEYS,
+)
 from .formatting import Field, Link, build_message
 from .translations import (
     ACCESS_ROLES,
@@ -70,9 +75,9 @@ _MODEL_DOMAIN_TAGS: dict[str, list[str]] = {
 }
 
 _ACTION_META: dict[int, tuple[str, str, str]] = {
-    ADDITION: ("🟢", "event.admin_created", "created"),
-    CHANGE: ("🟡", "event.admin_updated", "updated"),
-    DELETION: ("🔴", "event.admin_deleted", "deleted"),
+    ADDITION: ("🟢", gettext_noop("TG_LOG_EVENT_ADMIN_CREATED"), "created"),
+    CHANGE: ("🟡", gettext_noop("TG_LOG_EVENT_ADMIN_UPDATED"), "updated"),
+    DELETION: ("🔴", gettext_noop("TG_LOG_EVENT_ADMIN_DELETED"), "deleted"),
 }
 
 
@@ -174,22 +179,25 @@ class LoggerService:
             links: list[Link] = []
             if app_label and model_slug and log_entry.object_id:
                 links.append(Link(
-                    t("link.open_admin", active_lang),
+                    t(gettext_noop("TG_LOG_LINK_OPEN_ADMIN"), active_lang),
                     build_admin_change_url(app_label, model_slug, log_entry.object_id),
                 ))
             return build_message(
                 icon="🔑",
-                title=t("event.app_access_changed", active_lang),
+                title=t(gettext_noop("TG_LOG_EVENT_APP_ACCESS_CHANGED"), active_lang),
                 fields=[
                     Field(
-                        t("field.app", active_lang),
+                        t(gettext_noop("TG_LOG_FIELD_APP"), active_lang),
                         f"{log_entry.object_repr} (#{log_entry.object_id})"
                         if log_entry.object_id
                         else str(log_entry.object_repr),
                     ),
-                    Field(t("field.actor", active_lang), str(log_entry.user or t("common.system", active_lang))),
-                    Field(t("field.target_user", active_lang), f"User #{target_uid}", monospace=True),
-                    Field(t("field.role", active_lang), f"{prev_label} → {next_label}"),
+                    Field(
+                        t(gettext_noop("TG_LOG_FIELD_ACTOR"), active_lang),
+                        str(log_entry.user or t(gettext_noop("TG_LOG_COMMON_SYSTEM"), active_lang)),
+                    ),
+                    Field(t(gettext_noop("TG_LOG_FIELD_TARGET_USER"), active_lang), f"User #{target_uid}", monospace=True),
+                    Field(t(gettext_noop("TG_LOG_FIELD_ROLE"), active_lang), f"{prev_label} → {next_label}"),
                 ],
                 links=links,
                 hashtags=[
@@ -212,22 +220,30 @@ class LoggerService:
                 "distributioneditrequests": "dist_edit",
             }
             kind = kind_map.get(model_slug, "app_create")
-            title_key = (
-                f"event.request_auto_approved_{kind}" if is_auto else f"event.request_approved_{kind}"
-            )
+            title_map = _REQUEST_AUTO_APPROVED_KEYS if is_auto else _REQUEST_APPROVED_KEYS
+            title_key = title_map[kind]
             icon = "⚡" if is_auto else "✅"
+            actor_field = (
+                gettext_noop("TG_LOG_FIELD_AUTHOR") if is_auto else gettext_noop("TG_LOG_FIELD_MODERATOR")
+            )
             fields = [
-                Field(t("field.moderator" if not is_auto else "field.author", active_lang), str(log_entry.user or t("common.system", active_lang))),
-                Field(t("field.section", active_lang), model_display),
                 Field(
-                    t("field.object", active_lang),
+                    t(actor_field, active_lang),
+                    str(log_entry.user or t(gettext_noop("TG_LOG_COMMON_SYSTEM"), active_lang)),
+                ),
+                Field(t(gettext_noop("TG_LOG_FIELD_SECTION"), active_lang), model_display),
+                Field(
+                    t(gettext_noop("TG_LOG_FIELD_OBJECT"), active_lang),
                     f"{log_entry.object_repr} (#{log_entry.object_id})"
                     if log_entry.object_id
                     else str(log_entry.object_repr),
                 ),
             ]
             if is_auto:
-                fields.append(Field(t("field.note", active_lang), t("note.trusted_auto_approved", active_lang)))
+                fields.append(Field(
+                    t(gettext_noop("TG_LOG_FIELD_NOTE"), active_lang),
+                    t(gettext_noop("TG_LOG_NOTE_TRUSTED_AUTO_APPROVED"), active_lang),
+                ))
             return build_message(
                 icon=icon,
                 title=t(title_key, active_lang),
@@ -238,32 +254,34 @@ class LoggerService:
         # generic django admin crud
         icon, title_key, action_tag = _ACTION_META.get(
             log_entry.action_flag,
-            ("🛠️", "event.admin_action", "action"),
+            ("🛠️", gettext_noop("TG_LOG_EVENT_ADMIN_ACTION"), "action"),
         )
         details = humanize_change_message(raw_message, active_lang)
-        actor_display = str(log_entry.user) if log_entry.user else t("common.system", active_lang)
+        actor_display = (
+            str(log_entry.user) if log_entry.user else t(gettext_noop("TG_LOG_COMMON_SYSTEM"), active_lang)
+        )
         if log_entry.user_id:
             actor_display = f"{actor_display} (#{log_entry.user_id})"
 
-        obj_display = str(log_entry.object_repr or t("common.unknown", active_lang))
+        obj_display = str(log_entry.object_repr or t(gettext_noop("TG_LOG_COMMON_UNKNOWN"), active_lang))
         if log_entry.object_id:
             obj_display = f"{obj_display} (#{log_entry.object_id})"
 
         fields = [
-            Field(t("field.actor", active_lang), actor_display),
-            Field(t("field.section", active_lang), model_display),
-            Field(t("field.object", active_lang), obj_display),
-            Field(t("field.details", active_lang), details),
+            Field(t(gettext_noop("TG_LOG_FIELD_ACTOR"), active_lang), actor_display),
+            Field(t(gettext_noop("TG_LOG_FIELD_SECTION"), active_lang), model_display),
+            Field(t(gettext_noop("TG_LOG_FIELD_OBJECT"), active_lang), obj_display),
+            Field(t(gettext_noop("TG_LOG_FIELD_DETAILS"), active_lang), details),
         ]
 
         links: list[Link] = []
         if content_type and log_entry.object_id and log_entry.action_flag != DELETION:
             change_url = build_admin_change_url(app_label, model_slug, log_entry.object_id)
             if change_url:
-                links.append(Link(t("link.open_admin", active_lang), change_url))
+                links.append(Link(t(gettext_noop("TG_LOG_LINK_OPEN_ADMIN"), active_lang), change_url))
             if model_slug == "application":
                 links.append(Link(
-                    t("link.open_site", active_lang),
+                    t(gettext_noop("TG_LOG_LINK_OPEN_SITE"), active_lang),
                     build_site_url(f"/app.php?id={log_entry.object_id}"),
                 ))
 

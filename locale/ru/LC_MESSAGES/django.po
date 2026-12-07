@@ -3641,3 +3641,576 @@ msgstr "нажатие на кнопку доната откроет новую 
 
 msgid "PAGE_FAQ_DONATE_USAGE"
 msgstr "Все деньги, полученные с финансовой поддержки LunaStore, пойдут на непосредственное развитие самого проекта (оплата хостинга, кофе для разработчиков и многое другое); а отправители получат соответствующий бейдж в профиле."
+
+msgid "TG_LOG_ACCESS_ROLE_ADMIN"
+msgstr "Администратор"
+
+msgid "TG_LOG_ACCESS_ROLE_EDITOR"
+msgstr "Редактор"
+
+msgid "TG_LOG_ACCESS_ROLE_NONE"
+msgstr "Нет доступа"
+
+msgid "TG_LOG_ACCESS_ROLE_OWNER"
+msgstr "Владелец"
+
+msgid "TG_LOG_COMMON_ALL_ACTIVE_USERS"
+msgstr "Все активные пользователи"
+
+msgid "TG_LOG_COMMON_DELETED_APP"
+msgstr "Удалённое приложение"
+
+msgid "TG_LOG_COMMON_NO"
+msgstr "Нет"
+
+msgid "TG_LOG_COMMON_NONE"
+msgstr "нет"
+
+msgid "TG_LOG_COMMON_NOT_SPECIFIED"
+msgstr "Не указана"
+
+msgid "TG_LOG_COMMON_NO_DETAILS"
+msgstr "Без подробностей"
+
+msgid "TG_LOG_COMMON_PERMANENT"
+msgstr "Навсегда"
+
+msgid "TG_LOG_COMMON_SYSTEM"
+msgstr "Система"
+
+msgid "TG_LOG_COMMON_UNKNOWN"
+msgstr "Неизвестно"
+
+#, python-format
+msgid "TG_LOG_COMMON_UNTIL"
+msgstr "до %(dt)s"
+
+msgid "TG_LOG_COMMON_YES"
+msgstr "Да"
+
+msgid "TG_LOG_DIFF_ADDED"
+msgstr "Добавлено"
+
+#, python-format
+msgid "TG_LOG_DIFF_ADDED_OBJ"
+msgstr "Добавлено: %(name)s (%(obj)s)"
+
+#, python-format
+msgid "TG_LOG_DIFF_CHANGED_FIELDS"
+msgstr "Изменены поля: %(fields)s"
+
+#, python-format
+msgid "TG_LOG_DIFF_CHANGED_OBJ"
+msgstr "Изменено %(name)s (%(obj)s): %(fields)s"
+
+#, python-format
+msgid "TG_LOG_DIFF_DELETED_OBJ"
+msgstr "Удалено: %(name)s (%(obj)s)"
+
+msgid "TG_LOG_EVENT_ADMIN_ACTION"
+msgstr "Действие в админке"
+
+msgid "TG_LOG_EVENT_ADMIN_CREATED"
+msgstr "Создание в админке"
+
+msgid "TG_LOG_EVENT_ADMIN_DELETED"
+msgstr "Удаление в админке"
+
+msgid "TG_LOG_EVENT_ADMIN_UPDATED"
+msgstr "Изменение в админке"
+
+msgid "TG_LOG_EVENT_AI_MODERATION_ERROR"
+msgstr "Сбой OpenRouter при модерации отзывов"
+
+msgid "TG_LOG_EVENT_APP_ACCESS_CHANGED"
+msgstr "Изменены права доступа к приложению"
+
+msgid "TG_LOG_EVENT_APP_CREATE_REQUEST"
+msgstr "Новая заявка: публикация приложения"
+
+msgid "TG_LOG_EVENT_APP_EDIT_REQUEST"
+msgstr "Новая заявка: правка приложения"
+
+msgid "TG_LOG_EVENT_APP_REPORT_CREATED"
+msgstr "Новая жалоба на приложение"
+
+msgid "TG_LOG_EVENT_APP_REPORT_DISMISSED"
+msgstr "Жалоба на приложение отклонена (ложная)"
+
+msgid "TG_LOG_EVENT_APP_REPORT_RESOLVED"
+msgstr "Жалоба на приложение обработана"
+
+msgid "TG_LOG_EVENT_BROADCAST_SENT"
+msgstr "Отправлена рассылка уведомлений"
+
+msgid "TG_LOG_EVENT_DEV_REQUEST_APPROVED"
+msgstr "Одобрена заявка на разработчика"
+
+msgid "TG_LOG_EVENT_DEV_REQUEST_CREATED"
+msgstr "Новая заявка на статус разработчика"
+
+msgid "TG_LOG_EVENT_DEV_REQUEST_REJECTED"
+msgstr "Отклонена заявка на разработчика"
+
+msgid "TG_LOG_EVENT_DIST_CREATE_REQUEST"
+msgstr "Новая заявка: новая версия"
+
+msgid "TG_LOG_EVENT_DIST_EDIT_REQUEST"
+msgstr "Новая заявка: правка версии"
+
+msgid "TG_LOG_EVENT_IMPERSONATION_ENDED"
+msgstr "Выход из аккаунта пользователя"
+
+msgid "TG_LOG_EVENT_IMPERSONATION_STARTED"
+msgstr "Вход под аккаунтом пользователя"
+
+#, python-format
+msgid "TG_LOG_EVENT_IP_BANS_REMOVED"
+msgstr "Снят бан по IP (бан аккаунта сохранён): %(count)s"
+
+msgid "TG_LOG_EVENT_NOSPAM_MASS_SCAN"
+msgstr "Выполнено массовое сканирование noSpam"
+
+#, python-format
+msgid "TG_LOG_EVENT_NOSPAM_RULES_DISABLED"
+msgstr "Отключены правила noSpam: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_NOSPAM_RULES_ENABLED"
+msgstr "Включены правила noSpam: %(count)s"
+
+msgid "TG_LOG_EVENT_NOSPAM_RULE_ACTION"
+msgstr "Сработало правило noSpam"
+
+msgid "TG_LOG_EVENT_NOSPAM_SHIELD_TRIGGERED"
+msgstr "Активирован режим защиты noSpam (Shield)"
+
+msgid "TG_LOG_EVENT_PROBLEM_REPORT_CREATED"
+msgstr "Новое сообщение о проблеме"
+
+msgid "TG_LOG_EVENT_PROBLEM_REPORT_DISMISSED"
+msgstr "Сообщение о проблеме отклонено (ложное)"
+
+msgid "TG_LOG_EVENT_PROBLEM_REPORT_RESOLVED"
+msgstr "Сообщение о проблеме закрыто"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_APP_CREATE"
+msgstr "Одобрена публикация приложения"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_APP_EDIT"
+msgstr "Одобрена правка приложения"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_DIST_CREATE"
+msgstr "Одобрена новая версия"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_DIST_EDIT"
+msgstr "Одобрена правка версии"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_APP_CREATE"
+msgstr "Автоодобрение: публикация приложения"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_APP_EDIT"
+msgstr "Автоодобрение: правка приложения"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_DIST_CREATE"
+msgstr "Автоодобрение: новая версия"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_DIST_EDIT"
+msgstr "Автоодобрение: правка версии"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_APP_CREATE"
+msgstr "Отклонена публикация приложения"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_APP_EDIT"
+msgstr "Отклонена правка приложения"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_DIST_CREATE"
+msgstr "Отклонена новая версия"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_DIST_EDIT"
+msgstr "Отклонена правка версии"
+
+#, python-format
+msgid "TG_LOG_EVENT_REVIEWS_APPROVED"
+msgstr "Одобрено отзывов: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_REVIEWS_REJECTED"
+msgstr "Отклонено и удалено отзывов: %(count)s"
+
+msgid "TG_LOG_EVENT_REVIEW_AI_SECURITY_BLOCK"
+msgstr "ИИ-фильтр заблокировал попытку инъекции в отзыве"
+
+msgid "TG_LOG_EVENT_REVIEW_APPROVED"
+msgstr "Отзыв одобрен"
+
+msgid "TG_LOG_EVENT_REVIEW_PENDING"
+msgstr "Отзыв отправлен на проверку"
+
+msgid "TG_LOG_EVENT_REVIEW_REJECTED"
+msgstr "Отзыв отклонён и удалён"
+
+msgid "TG_LOG_EVENT_SETTING_CHANGED"
+msgstr "Изменена настройка сайта"
+
+msgid "TG_LOG_EVENT_STAFF_LOGIN_FAILED"
+msgstr "Неудачная попытка входа сотрудника"
+
+msgid "TG_LOG_EVENT_STAFF_LOGIN_SUCCESS"
+msgstr "Вход сотрудника в систему"
+
+msgid "TG_LOG_EVENT_TEST_MESSAGE"
+msgstr "Тестовое сообщение Telegram-логгера"
+
+#, python-format
+msgid "TG_LOG_EVENT_TRASH_HARD_DELETED"
+msgstr "Окончательно удалено из БД: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_TRASH_RESTORED"
+msgstr "Восстановлено из корзины: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_USERS_UNBANNED"
+msgstr "Снята блокировка с пользователей: %(count)s"
+
+msgid "TG_LOG_EVENT_USER_2FA_DISABLED"
+msgstr "Принудительно отключена 2FA"
+
+msgid "TG_LOG_EVENT_USER_BANNED"
+msgstr "Пользователь заблокирован"
+
+msgid "TG_LOG_EVENT_USER_REGISTERED"
+msgstr "Новый пользователь зарегистрировался"
+
+msgid "TG_LOG_FIELD_ABOUT"
+msgstr "О себе"
+
+msgid "TG_LOG_FIELD_ACCOUNT"
+msgstr "Аккаунт"
+
+msgid "TG_LOG_FIELD_ACTION"
+msgstr "Действие"
+
+msgid "TG_LOG_FIELD_ACTOR"
+msgstr "Сотрудник"
+
+msgid "TG_LOG_FIELD_ADMIN_URL"
+msgstr "URL админки"
+
+msgid "TG_LOG_FIELD_AI_SCORE"
+msgstr "ИИ-оценка"
+
+msgid "TG_LOG_FIELD_APP"
+msgstr "Приложение"
+
+msgid "TG_LOG_FIELD_AUTHOR"
+msgstr "Автор"
+
+msgid "TG_LOG_FIELD_COUNT"
+msgstr "Количество"
+
+msgid "TG_LOG_FIELD_DESCRIPTION"
+msgstr "Описание"
+
+msgid "TG_LOG_FIELD_DETAILS"
+msgstr "Детали"
+
+msgid "TG_LOG_FIELD_DURATION"
+msgstr "Срок"
+
+msgid "TG_LOG_FIELD_EMAIL"
+msgstr "Email"
+
+msgid "TG_LOG_FIELD_ENTRYPOINT"
+msgstr "Точка входа"
+
+msgid "TG_LOG_FIELD_ERROR"
+msgstr "Ошибка"
+
+msgid "TG_LOG_FIELD_FILTER"
+msgstr "Фильтр"
+
+msgid "TG_LOG_FIELD_FLAGS"
+msgstr "Флаги"
+
+msgid "TG_LOG_FIELD_GITHUB"
+msgstr "GitHub"
+
+msgid "TG_LOG_FIELD_HTTP_CODE"
+msgstr "Код HTTP"
+
+msgid "TG_LOG_FIELD_IP"
+msgstr "IP-адрес"
+
+msgid "TG_LOG_FIELD_IP_BAN"
+msgstr "Бан по IP"
+
+msgid "TG_LOG_FIELD_ISSUED_BY"
+msgstr "Выдал"
+
+msgid "TG_LOG_FIELD_LANGUAGE"
+msgstr "Язык"
+
+msgid "TG_LOG_FIELD_LEVEL"
+msgstr "Тип"
+
+msgid "TG_LOG_FIELD_MATCHED"
+msgstr "Совпадение"
+
+msgid "TG_LOG_FIELD_MESSAGE"
+msgstr "Сообщение"
+
+msgid "TG_LOG_FIELD_MODERATOR"
+msgstr "Модератор"
+
+msgid "TG_LOG_FIELD_NEW_VALUE"
+msgstr "Стало"
+
+msgid "TG_LOG_FIELD_NOTE"
+msgstr "Примечание"
+
+msgid "TG_LOG_FIELD_OBJECT"
+msgstr "Объект"
+
+msgid "TG_LOG_FIELD_OLD_VALUE"
+msgstr "Было"
+
+msgid "TG_LOG_FIELD_ORIGIN"
+msgstr "Источник"
+
+msgid "TG_LOG_FIELD_PLATFORMS"
+msgstr "Платформы"
+
+msgid "TG_LOG_FIELD_RATING"
+msgstr "Оценка"
+
+msgid "TG_LOG_FIELD_REASON"
+msgstr "Причина"
+
+msgid "TG_LOG_FIELD_RECIPIENTS"
+msgstr "Получатели"
+
+msgid "TG_LOG_FIELD_REPORTER"
+msgstr "Отправитель"
+
+msgid "TG_LOG_FIELD_RESULT"
+msgstr "Итог"
+
+msgid "TG_LOG_FIELD_REVIEW_TEXT"
+msgstr "Текст отзыва"
+
+msgid "TG_LOG_FIELD_ROLE"
+msgstr "Роль"
+
+msgid "TG_LOG_FIELD_RULE"
+msgstr "Правило"
+
+msgid "TG_LOG_FIELD_SECTION"
+msgstr "Раздел"
+
+msgid "TG_LOG_FIELD_SETTING"
+msgstr "Параметр"
+
+msgid "TG_LOG_FIELD_SOURCE"
+msgstr "Способ"
+
+msgid "TG_LOG_FIELD_STATUS"
+msgstr "Статус"
+
+msgid "TG_LOG_FIELD_TARGET_USER"
+msgstr "Кому"
+
+msgid "TG_LOG_FIELD_TITLE"
+msgstr "Название"
+
+msgid "TG_LOG_FIELD_TRIGGER"
+msgstr "Триггер"
+
+msgid "TG_LOG_FIELD_USER"
+msgstr "Пользователь"
+
+msgid "TG_LOG_FIELD_VERSION"
+msgstr "Версия"
+
+msgid "TG_LOG_LINK_OPEN_ADMIN"
+msgstr "Открыть в админке"
+
+msgid "TG_LOG_LINK_OPEN_BAN"
+msgstr "Открыть бан в админке"
+
+msgid "TG_LOG_LINK_OPEN_LIST"
+msgstr "Открыть раздел в админке"
+
+msgid "TG_LOG_LINK_OPEN_REPORT"
+msgstr "Открыть жалобу в админке"
+
+msgid "TG_LOG_LINK_OPEN_REQUEST"
+msgstr "Открыть заявку в админке"
+
+msgid "TG_LOG_LINK_OPEN_REVIEW"
+msgstr "Проверить отзыв в админке"
+
+msgid "TG_LOG_LINK_OPEN_SITE"
+msgstr "На сайте"
+
+msgid "TG_LOG_LINK_OPEN_USER"
+msgstr "Открыть пользователя в админке"
+
+msgid "TG_LOG_MODEL_APPCREATEREQUESTS"
+msgstr "Заявка на приложение"
+
+msgid "TG_LOG_MODEL_APPEDITREQUESTS"
+msgstr "Заявка на правку приложения"
+
+msgid "TG_LOG_MODEL_APPLICATION"
+msgstr "Приложение"
+
+msgid "TG_LOG_MODEL_APPLICATIONACCESS"
+msgstr "Права доступа к приложению"
+
+msgid "TG_LOG_MODEL_APPREPORTREQUESTS"
+msgstr "Жалоба на приложение"
+
+msgid "TG_LOG_MODEL_BADGE"
+msgstr "Бейдж"
+
+msgid "TG_LOG_MODEL_BANNER"
+msgstr "Баннер"
+
+msgid "TG_LOG_MODEL_BLACKLISTEDUSERNAME"
+msgstr "Запрещённый ник"
+
+msgid "TG_LOG_MODEL_CATEGORY"
+msgstr "Категория"
+
+msgid "TG_LOG_MODEL_COLLECTION"
+msgstr "Коллекция"
+
+msgid "TG_LOG_MODEL_COLLECTIONFAVORITE"
+msgstr "Избранная коллекция"
+
+msgid "TG_LOG_MODEL_DEVREQUESTSMODEL"
+msgstr "Заявка на разработчика"
+
+msgid "TG_LOG_MODEL_DISTRIBUTION"
+msgstr "Дистрибуция"
+
+msgid "TG_LOG_MODEL_DISTRIBUTIONCREATEREQUESTS"
+msgstr "Заявка на дистрибуцию"
+
+msgid "TG_LOG_MODEL_DISTRIBUTIONEDITREQUESTS"
+msgstr "Заявка на правку дистрибуции"
+
+msgid "TG_LOG_MODEL_GROUP"
+msgstr "Группа прав"
+
+msgid "TG_LOG_MODEL_HOMECATEGORYBLOCK"
+msgstr "Блок категории на главной"
+
+msgid "TG_LOG_MODEL_INVITETOKEN"
+msgstr "Инвайт-токен"
+
+msgid "TG_LOG_MODEL_LEGALDOCUMENT"
+msgstr "Правовой документ"
+
+msgid "TG_LOG_MODEL_LUNAPASSPORTLINK"
+msgstr "Привязка LunaPassport"
+
+msgid "TG_LOG_MODEL_NOSPAMEVENT"
+msgstr "Событие noSpam"
+
+msgid "TG_LOG_MODEL_NOSPAMRULE"
+msgstr "Правило noSpam"
+
+msgid "TG_LOG_MODEL_OIDCIDENTITY"
+msgstr "OIDC-профиль"
+
+msgid "TG_LOG_MODEL_PENDINGREVIEW"
+msgstr "Отзыв на проверке"
+
+msgid "TG_LOG_MODEL_PLATFORM"
+msgstr "Платформа"
+
+msgid "TG_LOG_MODEL_PROBLEMREPORTREQUESTS"
+msgstr "Сообщение о проблеме"
+
+msgid "TG_LOG_MODEL_REVIEW"
+msgstr "Отзыв"
+
+msgid "TG_LOG_MODEL_USER"
+msgstr "Пользователь"
+
+msgid "TG_LOG_MODEL_USERACTIVITYLOG"
+msgstr "Журнал активности"
+
+msgid "TG_LOG_MODEL_USERBAN"
+msgstr "Блокировка пользователя"
+
+msgid "TG_LOG_NOSPAM_ACTION_BAN"
+msgstr "Бан"
+
+msgid "TG_LOG_NOSPAM_ACTION_DELETE"
+msgstr "Удаление"
+
+msgid "TG_LOG_NOSPAM_ACTION_LOG"
+msgstr "Только лог"
+
+msgid "TG_LOG_NOTE_AI_FALLBACK_PENDING"
+msgstr "Новые текстовые отзывы временно направляются в ручную очередь"
+
+#, python-format
+msgid "TG_LOG_NOTE_MASS_SCAN_STATS"
+msgstr "обработано: %(processed)s, забанено: %(banned)s, удалено: %(deleted)s, в лог: %(logged)s"
+
+msgid "TG_LOG_NOTE_REVIEW_AI_DISABLED"
+msgstr "ИИ-модерация отключена"
+
+msgid "TG_LOG_NOTE_REVIEW_MANUAL_QUEUE"
+msgstr "Ручная очередь модерации"
+
+#, python-format
+msgid "TG_LOG_NOTE_SHIELD_DURATION"
+msgstr "Блокировка на %(minutes)s мин."
+
+msgid "TG_LOG_NOTE_TEST_OK"
+msgstr "Доставка работает, ссылки и перевод настроены корректно."
+
+msgid "TG_LOG_NOTE_TRUSTED_AUTO_APPROVED"
+msgstr "Доверенный автор — опубликовано без ручной проверки"
+
+msgid "TG_LOG_REG_SOURCE_LUNAPASSPORT"
+msgstr "LunaPassport OAuth"
+
+msgid "TG_LOG_REG_SOURCE_SITE"
+msgstr "Регистрация на сайте"
+
+msgid "TG_LOG_REPORT_REASON_1"
+msgstr "Вредоносное ПО"
+
+msgid "TG_LOG_REPORT_REASON_2"
+msgstr "Неверные данные или не работает"
+
+msgid "TG_LOG_REPORT_REASON_3"
+msgstr "Другое"
+
+msgid "TG_LOG_REQUEST_ORIGIN_ADMIN"
+msgstr "администратор приложения"
+
+msgid "TG_LOG_REQUEST_ORIGIN_COMMUNITY"
+msgstr "сообщество"
+
+msgid "TG_LOG_REQUEST_ORIGIN_EDITOR"
+msgstr "редактор приложения"
+
+msgid "TG_LOG_REQUEST_ORIGIN_OWNER"
+msgstr "владелец"
+
+msgid "TG_LOG_SHIELD_TRIGGER_EMAIL_DOMAIN"
+msgstr "Флуд по домену email"
+
+msgid "TG_LOG_SHIELD_TRIGGER_IP"
+msgstr "Флуд с IP"
+
+msgid "TG_LOG_SHIELD_TRIGGER_USER_AGENT"
+msgstr "Повторяющийся User-Agent"

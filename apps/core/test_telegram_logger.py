@@ -5,28 +5,22 @@ from __future__ import annotations
 import json
 import re
 from io import StringIO
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from constance.test import override_config
+from django.conf import settings
 from django.contrib.admin.models import ADDITION, CHANGE, DELETION, LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import translation
+from django.utils.translation import gettext
 
 from apps.core.logger import LoggerService, TelegramLogger, suppress_log_entry_telegram
 from apps.core.logger.formatting import Field, Link, TELEGRAM_MAX_LENGTH, build_message, format_hashtags
-from apps.core.logger.translations import (
-    ACCESS_ROLES,
-    APP_REPORT_REASONS,
-    MODEL_NAMES,
-    NOSPAM_ACTIONS,
-    REGISTRATION_SOURCES,
-    REQUEST_ORIGINS,
-    SHIELD_TRIGGERS,
-    TRANSLATIONS,
-    humanize_change_message,
-)
+from apps.core.logger.translations import humanize_change_message
 from apps.core.logger.urls import build_admin_change_url, build_admin_index_url, normalize_base_url
 from apps.marketplace.models import (
     AppReportRequests,
@@ -36,30 +30,31 @@ from apps.marketplace.models import (
 from apps.user.models import DevRequestsModel, NoSpamRule, User, UserBan
 from apps.user.services.antispam import AntiSpamService, NoSpamContext
 
-_PLACEHOLDER_RE = re.compile(r"\{[a-zA-Z0-9_]+\}")
+_PLACEHOLDER_RE = re.compile(r"%\([a-zA-Z0-9_]+\)s")
+_TG_KEY_RE = re.compile(r'"(TG_LOG_[A-Z0-9_]+)"')
 
 
 class TelegramLoggerTranslationsAndFormattingTest(SimpleTestCase):
-    def test_ru_and_en_translation_catalogs_have_identical_keys_and_placeholders(self):
-        ru_keys = set(TRANSLATIONS["ru"].keys())
-        en_keys = set(TRANSLATIONS["en"].keys())
-        self.assertEqual(ru_keys, en_keys)
+    def test_ru_and_en_po_catalogs_translate_all_tg_log_keys_with_matching_placeholders(self):
+        logger_dir = Path(settings.BASE_DIR) / "apps" / "core" / "logger"
+        used_keys: set[str] = set()
+        for py_file in logger_dir.glob("*.py"):
+            used_keys.update(_TG_KEY_RE.findall(py_file.read_text(encoding="utf-8")))
 
-        for key in ru_keys:
-            ru_ph = set(_PLACEHOLDER_RE.findall(TRANSLATIONS["ru"][key]))
-            en_ph = set(_PLACEHOLDER_RE.findall(TRANSLATIONS["en"][key]))
-            self.assertEqual(ru_ph, en_ph, f"Placeholder mismatch for key {key}")
+        self.assertGreaterEqual(len(used_keys), 150)
 
-        for mapping in (
-            MODEL_NAMES,
-            APP_REPORT_REASONS,
-            ACCESS_ROLES,
-            REQUEST_ORIGINS,
-            NOSPAM_ACTIONS,
-            SHIELD_TRIGGERS,
-            REGISTRATION_SOURCES,
-        ):
-            self.assertEqual(set(mapping["ru"].keys()), set(mapping["en"].keys()))
+        for key in sorted(used_keys):
+            with translation.override("ru"):
+                ru_val = gettext(key)
+            with translation.override("en"):
+                en_val = gettext(key)
+            self.assertNotEqual(ru_val, key, f"Missing RU translation in django.po/.mo for {key}")
+            self.assertNotEqual(en_val, key, f"Missing EN translation in django.po/.mo for {key}")
+            self.assertEqual(
+                set(_PLACEHOLDER_RE.findall(ru_val)),
+                set(_PLACEHOLDER_RE.findall(en_val)),
+                f"Placeholder mismatch for {key}",
+            )
 
     def test_hashtags_are_universal_lowercase_ascii_and_deduplicated(self):
         result = format_hashtags(["Moderation", "#apps", "APPS", "App-42", "", "  #user_7  "])
