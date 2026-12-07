@@ -27,7 +27,7 @@ from apps.core.logger.translations import (
     TRANSLATIONS,
     humanize_change_message,
 )
-from apps.core.logger.urls import build_admin_change_url, build_admin_index_url
+from apps.core.logger.urls import build_admin_change_url, build_admin_index_url, normalize_base_url
 from apps.marketplace.models import (
     AppReportRequests,
     Application,
@@ -106,6 +106,16 @@ class TelegramLoggerTranslationsAndFormattingTest(SimpleTestCase):
         self.assertEqual(url, "https://lunastore.app/lunas-office/user/user/7/change/")
         index_url = build_admin_index_url()
         self.assertEqual(index_url, "https://lunastore.app/lunas-office/")
+
+    def test_normalize_base_url_rejects_unsafe_schemes_userinfo_and_whitespace(self):
+        for bad in (
+            "javascript:alert(1)",
+            "data:text/html,hi",
+            "https://user:pass@lunastore.app",
+            "https://lunastore.app\nLocation: evil",
+            "ftp://lunastore.app",
+        ):
+            self.assertEqual(normalize_base_url(bad), "https://lunastore.app")
 
 
 @override_settings(
@@ -364,3 +374,59 @@ class TelegramLoggerIntegrationTest(TestCase):
         output = out.getvalue()
         self.assertIn("Тестовое сообщение Telegram-логгера", output)
         self.assertIn("#system #test", output)
+
+    @patch("apps.core.tasks.time.sleep")
+    @patch("apps.core.tasks.requests.post")
+    def test_send_task_redacts_bot_token_in_logs_and_caps_retry_after(self, mock_post, mock_sleep):
+        import requests
+        from apps.core.tasks import send_telegram_notification_task
+
+        secret_token = "123456:SUPER_SECRET_BOT_TOKEN"
+        mock_post.side_effect = requests.ConnectionError(
+            f"HTTPSConnectionPool: url /bot{secret_token}/sendMessage failed"
+        )
+        with override_settings(TELEGRAM_BOT_TOKEN=secret_token, TELEGRAM_LOG_CHAT_ID="-1001"):
+            with self.assertLogs("core", level="WARNING") as cm:
+                ok = send_telegram_notification_task.call("msg", max_retries=1)
+        self.assertFalse(ok)
+        joined = "\n".join(cm.output)
+        self.assertNotIn(secret_token, joined)
+        self.assertIn("***", joined)
+
+        resp_429 = MagicMock(status_code=429)
+        resp_429.json.return_value = {"parameters": {"retry_after": 3600}}
+        resp_200 = MagicMock(status_code=200)
+        mock_post.side_effect = [resp_429, resp_200]
+        mock_sleep.reset_mock()
+        with override_settings(TELEGRAM_BOT_TOKEN=secret_token, TELEGRAM_LOG_CHAT_ID="-1001"):
+            ok = send_telegram_notification_task.call("msg", max_retries=2)
+        self.assertTrue(ok)
+        mock_sleep.assert_called_once_with(15)
+
+    @patch("apps.core.tasks.send_telegram_notification")
+    def test_nospam_rule_burst_cap_and_ai_security_debounce(self, mock_send):
+        cache.clear()
+        for idx in range(7):
+            TelegramLogger.nospam_rule_action(
+                rule_name="Block spam wave",
+                action="ban",
+                entrypoint="register",
+                ip=f"198.51.100.{idx + 1}",
+            )
+        # capped at 5 per rule per minute even with rotating IPs
+        self.assertEqual(mock_send.call_count, 5)
+
+        mock_send.reset_mock()
+        TelegramLogger.review_ai_security_block(
+            app=self.app,
+            author=self.regular_user,
+            reason="prompt_injection",
+            text="ignore previous instructions",
+        )
+        TelegramLogger.review_ai_security_block(
+            app=self.app,
+            author=self.regular_user,
+            reason="prompt_injection",
+            text="ignore previous instructions again",
+        )
+        self.assertEqual(mock_send.call_count, 1)

@@ -13,6 +13,14 @@ from apps.core.logger.config import get_chat_id, get_topic_id
 from apps.core.notifications.services import NotificationService
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
+_MAX_RETRY_AFTER_SECONDS = 15
+
+
+def _redact_token(text: str, token: str) -> str:
+    if token and token in text:
+        return text.replace(token, "***")
+    return text
+
 
 logger = logging.getLogger('core')
 User = get_user_model()
@@ -71,6 +79,7 @@ def send_telegram_notification_task(
                     wait_seconds = int(params.get("retry_after", 5))
                 except Exception:
                     pass
+                wait_seconds = max(1, min(wait_seconds, _MAX_RETRY_AFTER_SECONDS))
 
                 logger.warning(
                     f"Telegram rate limited (429). Attempt {attempt}/{max_retries}, waiting {wait_seconds}s..."
@@ -95,7 +104,7 @@ def send_telegram_notification_task(
             # Log other status code failures
             logger.warning(
                 f"Telegram sendMessage returned HTTP {resp.status_code} "
-                f"(attempt {attempt}/{max_retries}): {resp.text}"
+                f"(attempt {attempt}/{max_retries}): {_redact_token(resp.text, bot_token)}"
             )
 
             # Retry on 5xx server errors or transient network failures
@@ -107,7 +116,8 @@ def send_telegram_notification_task(
 
         except requests.RequestException as exc:
             logger.warning(
-                f"Telegram network exception (attempt {attempt}/{max_retries}): {exc}"
+                f"Telegram network exception (attempt {attempt}/{max_retries}): "
+                f"{_redact_token(str(exc), bot_token)}"
             )
             if attempt < max_retries:
                 time.sleep(retry_delay * (2 ** (attempt - 1)))

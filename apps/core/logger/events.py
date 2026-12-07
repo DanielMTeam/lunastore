@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import logging
 from contextlib import contextmanager
 from typing import Any, Iterable
@@ -117,6 +118,23 @@ def record_admin_logs(
 def _join_preview(items: list[str], limit: int = 15) -> str:
     shown = ", ".join(items[:limit])
     return f"{shown}…" if len(items) > limit else shown
+
+
+def _cache_key(prefix: str, *parts: Any) -> str:
+    raw = "|".join(str(p) for p in parts).encode("utf-8", errors="replace")
+    return f"{prefix}_{hashlib.sha256(raw).hexdigest()[:16]}"
+
+
+def _bump_rate_bucket(key: str, limit: int, ttl: int) -> bool:
+    # returns true if within budget, false once limit is exceeded
+    if cache.add(key, 1, timeout=ttl):
+        return True
+    try:
+        count = int(cache.incr(key))
+    except Exception:
+        cache.set(key, 1, timeout=ttl)
+        return True
+    return count <= limit
 
 
 def _username(user: Any, lang: str) -> str:
@@ -694,6 +712,13 @@ class TelegramLogger:
     ) -> bool:
         if not is_category_enabled("security"):
             return False
+        dedupe_key = _cache_key(
+            "tg_ai_sec",
+            getattr(author, "pk", None) or "anon",
+            getattr(app, "pk", None) or "none",
+        )
+        if not cache.add(dedupe_key, True, timeout=60):
+            return False
         active_lang = resolve_lang(lang)
         fields = [
             Field(t("field.app", active_lang), _app_label_with_id(app, active_lang)),
@@ -988,10 +1013,9 @@ class TelegramLogger:
         if not is_category_enabled("security"):
             return False
         # debounce shield alerts so bursts don't flood tg
-        debounce_key = f"tg_nospam_shield_alert_{trigger_type}"
-        if cache.get(debounce_key):
+        debounce_key = _cache_key("tg_nospam_shield", trigger_type)
+        if not cache.add(debounce_key, True, timeout=max(60, int(minutes) * 60)):
             return False
-        cache.set(debounce_key, True, timeout=max(60, int(minutes) * 60))
 
         active_lang = resolve_lang(lang)
         fields = [
@@ -1023,11 +1047,13 @@ class TelegramLogger:
     ) -> bool:
         if not is_category_enabled("security"):
             return False
-        # throttle identical rule+ip alerts (60s) during raids
-        throttle_key = f"tg_nospam_rule_{rule_name}_{ip or username or 'anon'}"
-        if cache.get(throttle_key):
+        # throttle identical rule+ip alerts and cap per-rule burst across rotating IPs
+        pair_key = _cache_key("tg_nospam_pair", rule_name, ip or username or "anon")
+        if not cache.add(pair_key, True, timeout=60):
             return False
-        cache.set(throttle_key, True, timeout=60)
+        rule_bucket_key = _cache_key("tg_nospam_rule_burst", rule_name)
+        if not _bump_rate_bucket(rule_bucket_key, limit=5, ttl=60):
+            return False
 
         active_lang = resolve_lang(lang)
         fields = [

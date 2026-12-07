@@ -18,13 +18,30 @@ from .config import (
 ADMIN_URLCONF = "lunastore.urls_private"
 
 
+_FORBIDDEN_SCHEMES = ("javascript:", "data:", "vbscript:", "file:")
+
+
 def normalize_base_url(raw_url: str, fallback: str = DEFAULT_SITE_URL) -> str:
     cleaned = str(raw_url or "").strip().strip("'\"")
-    if not cleaned or cleaned in ("...", "None"):
+    if (
+        not cleaned
+        or cleaned in ("...", "None")
+        or any(ch.isspace() for ch in cleaned)
+        or cleaned.lower().startswith(_FORBIDDEN_SCHEMES)
+    ):
         cleaned = fallback
 
-    if not cleaned.startswith(("http://", "https://")):
+    if "://" not in cleaned:
         cleaned = f"https://{cleaned.lstrip('/')}"
+
+    parsed = urlparse(cleaned)
+    if (
+        parsed.scheme not in ("http", "https")
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
+        return fallback.rstrip("/")
 
     return cleaned.rstrip("/")
 
