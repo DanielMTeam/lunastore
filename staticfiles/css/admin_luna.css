@@ -764,6 +764,8 @@ body.luna-admin #changelist-filter ul {
     padding: 0;
     border-bottom: 0;
     list-style: none;
+    max-height: 220px;
+    overflow-y: auto;
 }
 
 body.luna-admin #changelist-filter li {

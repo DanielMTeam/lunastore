@@ -282,9 +282,7 @@ class DevRequestsAdmin(SafeDeleteAdmin):
 
     list_display = ("id", "user", "github", "mail")
     search_fields = ["github", "mail"]
-    list_filter = SafeDeleteAdmin.list_filter + [
-        "id",
-    ]
+    list_filter = SafeDeleteAdmin.list_filter
     actions = ["approve_request", "reject_request"]
     actions_detail = ["approve_request", "reject_request"]
     readonly_fields = (
