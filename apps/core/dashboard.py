@@ -12,14 +12,14 @@ from apps.user.models import DevRequestsModel, User
 
 
 QUEUES = (
-    (AppCreateRequests, _("PAGE_ADMIN_PANEL_NEW_APPLICATIONS"), "add_box", "title"),
-    (AppEditRequests, _("PAGE_ADMIN_PANEL_APPLICATION_CHANGES"), "edit", "title"),
-    (DistributionCreateRequests, _("PAGE_ADMIN_PANEL_NEW_DISTRIBUTIONS"), "publish", "version"),
-    (DistributionEditRequests, _("PAGE_ADMIN_PANEL_DISTRIBUTION_CHANGES"), "edit", "version"),
-    (PendingReview, _("PAGE_ADMIN_PANEL_REVIEWS_AWAITING_MODERATION"), "rate_review", "text"),
-    (AppReportRequests, _("PAGE_ADMIN_PANEL_APPLICATION_REPORTS"), "report", "description"),
-    (ProblemReportRequests, _("PAGE_ADMIN_PANEL_PROBLEM_REPORTS"), "flag", "description"),
-    (DevRequestsModel, _("PAGE_ADMIN_PANEL_DEVELOPER_REQUESTS"), "code", "github"),
+    (AppCreateRequests, _("PAGE_ADMIN_PANEL_NEW_APPLICATIONS"), "updates", "title"),
+    (AppEditRequests, _("PAGE_ADMIN_PANEL_APPLICATION_CHANGES"), "editapp", "title"),
+    (DistributionCreateRequests, _("PAGE_ADMIN_PANEL_NEW_DISTRIBUTIONS"), "setup", "version"),
+    (DistributionEditRequests, _("PAGE_ADMIN_PANEL_DISTRIBUTION_CHANGES"), "editapp", "version"),
+    (PendingReview, _("PAGE_ADMIN_PANEL_REVIEWS_AWAITING_MODERATION"), "review", "text"),
+    (AppReportRequests, _("PAGE_ADMIN_PANEL_APPLICATION_REPORTS"), "alert", "description"),
+    (ProblemReportRequests, _("PAGE_ADMIN_PANEL_PROBLEM_REPORTS"), "alert", "description"),
+    (DevRequestsModel, _("PAGE_ADMIN_PANEL_DEVELOPER_REQUESTS"), "newbie", "github"),
 )
 
 

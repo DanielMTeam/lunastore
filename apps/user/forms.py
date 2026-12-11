@@ -36,12 +36,6 @@ from django.core.mail import EmailMultiAlternatives
 from django.core.mail.backends.smtp import EmailBackend
 from constance import config
 from django.template import loader
-from unfold.widgets import (
-    UnfoldAdminIntegerFieldWidget,
-    UnfoldAdminSelectWidget,
-    UnfoldAdminTextInputWidget,
-    UnfoldBooleanWidget,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -741,50 +735,50 @@ class NoSpamMassScanForm(forms.Form):
             if choice[0] != NoSpamRule.MatchType.REQUEST_RATE_SIGNAL
         ],
         help_text="По какому признаку искать уже существующих пользователей.",
-        widget=UnfoldAdminSelectWidget(),
+        widget=forms.Select(),
     )
     pattern = forms.CharField(
         label="Паттерн",
         max_length=255,
         help_text="Домен, regex, CIDR, код страны или диапазон ID (100:500).",
-        widget=UnfoldAdminTextInputWidget(),
+        widget=forms.TextInput(attrs={"class": "input-text"}),
     )
     action = forms.ChoiceField(
         label="Действие",
         choices=NoSpamRule.RuleAction.choices,
         initial=NoSpamRule.RuleAction.LOG,
         help_text="Сначала рекомендуется «Только лог», затем бан или удаление.",
-        widget=UnfoldAdminSelectWidget(),
+        widget=forms.Select(),
     )
     reason = forms.CharField(
         label="Причина",
         max_length=255,
         initial="mass noSpam scan",
         help_text="Попадёт в журнал noSpam и в причину бана.",
-        widget=UnfoldAdminTextInputWidget(),
+        widget=forms.TextInput(attrs={"class": "input-text"}),
     )
     ban_by_ip = forms.BooleanField(
         label="Банить также по последнему IP",
         required=False,
-        widget=UnfoldBooleanWidget(),
+        widget=forms.CheckboxInput(attrs={"class": "checkbox-element"}),
     )
     is_permanent = forms.BooleanField(
         label="Перманентный бан",
         required=False,
-        widget=UnfoldBooleanWidget(),
+        widget=forms.CheckboxInput(attrs={"class": "checkbox-element"}),
     )
     ban_duration_minutes = forms.IntegerField(
         label="Длительность бана (мин)",
         min_value=1,
         initial=60,
         required=False,
-        widget=UnfoldAdminIntegerFieldWidget(),
+        widget=forms.NumberInput(attrs={"class": "input-text"}),
     )
     confirm = forms.BooleanField(
         label="Подтверждаю массовое действие",
         required=False,
         help_text="Обязательно для применения бана или удаления.",
-        widget=UnfoldBooleanWidget(),
+        widget=forms.CheckboxInput(attrs={"class": "checkbox-element"}),
     )
 
     def __init__(self, *args, **kwargs):

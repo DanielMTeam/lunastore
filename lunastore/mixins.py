@@ -2,10 +2,9 @@ from django.contrib import admin
 from django.contrib.admin.models import CHANGE, DELETION
 from django.core.exceptions import PermissionDenied
 from safedelete.models import HARD_DELETE
-from unfold.admin import ModelAdmin
-from unfold.decorators import action, display
 
 from apps.core.logger import TelegramLogger, record_admin_logs
+from lunastore.admin_site import LunaModelAdmin, action
 
 
 class TrashFilter(admin.SimpleListFilter):
@@ -29,7 +28,7 @@ class TrashFilter(admin.SimpleListFilter):
         return queryset.filter(deleted__isnull=True)
 
 
-class SafeDeleteAdmin(ModelAdmin):
+class SafeDeleteAdmin(LunaModelAdmin):
     list_filter = [TrashFilter]
     actions = ['restore_objects', 'hard_delete_objects']
 
@@ -40,7 +39,7 @@ class SafeDeleteAdmin(ModelAdmin):
             return self.model.objects.all_with_deleted()
         return super().get_queryset(request)
 
-    @display(description="В корзине", boolean=True)
+    @admin.display(description="В корзине", boolean=True)
     def is_in_trash(self, obj):
         return hasattr(obj, 'deleted') and bool(obj.deleted)
 

@@ -1,13 +1,13 @@
 from django.contrib import admin
 from django.utils.html import format_html
 from django.contrib.admin.models import LogEntry
-from unfold.admin import ModelAdmin
+from lunastore.admin_site import LunaModelAdmin
 
 from .models import Banner
 
 
 @admin.register(Banner)
-class BannerAdmin(ModelAdmin):
+class BannerAdmin(LunaModelAdmin):
     list_display = ("title", "display_image", "is_active", "url")
     list_filter = ("is_active",)
 
@@ -23,7 +23,7 @@ class BannerAdmin(ModelAdmin):
 
 
 @admin.register(LogEntry)
-class LoggerAdmin(ModelAdmin):
+class LoggerAdmin(LunaModelAdmin):
     list_display = (
         "action_time",
         "user",

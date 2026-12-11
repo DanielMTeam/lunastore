@@ -1,17 +1,28 @@
 {% extends "admin/base_site.html" %}
-{% load i18n unfold %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+<div class="luna-breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+    &rsaquo; <a href="{{ change_url }}">{{ target_user.get_username }}</a>
+    &rsaquo; <b>Войти от имени пользователя</b>
+</div>
+{% endblock %}
 
 {% block content %}
-    <form method="post" class="flex flex-col gap-4 items-start">
-        {% csrf_token %}
-        <p>Войти от имени пользователя <strong>{{ target_user.get_username }}</strong>?</p>
-        <div class="flex flex-wrap gap-3">
-            {% component "unfold/components/button.html" with variant="default" href=change_url %}
-                {% trans "Cancel" %}
-            {% endcomponent %}
-            {% component "unfold/components/button.html" with submit=1 %}
-                Войти от имени пользователя
-            {% endcomponent %}
+<div class="home_block" style="margin-top: 0;">Подтверждение входа от имени пользователя</div>
+<div class="home_block_content">
+    <div class="alert_splash">
+        <div class="warning_icon_small"></div>
+        <div class="splash_text">
+            Войти от имени пользователя <strong>{{ target_user.get_username }}</strong>? Действие будет записано в журнал аудита.
         </div>
+    </div>
+
+    <form method="post" class="luna-btn-row">
+        {% csrf_token %}
+        <a href="{{ change_url }}" class="action_button action_button_secondary">{% trans "Cancel" %}</a>
+        <button type="submit" class="action_button luna-btn-warning">Войти от имени пользователя</button>
     </form>
+</div>
 {% endblock %}

@@ -1,50 +1,96 @@
 {% extends "admin/base_site.html" %}
 {% load i18n %}
+
 {% block breadcrumbs %}{% endblock %}
+{% block page_header %}{% endblock %}
+
 {% block content %}
-<div class="luna-dashboard">
-    <header class="luna-page-heading">
-        <h1>{% trans "PAGE_ADMIN_PANEL_MODERATOR_DASHBOARD" %}</h1>
-        <p>{% trans "PAGE_ADMIN_PANEL_DASHBOARD_DESCRIPTION" %}</p>
-    </header>
+<div class="home_block" style="margin-top: 0;">
+    {% trans "PAGE_ADMIN_PANEL_MODERATOR_DASHBOARD" %}
+</div>
+<div class="home_block_content">
+    <p class="luna-muted" style="margin: 0 0 10px;">{% trans "PAGE_ADMIN_PANEL_DASHBOARD_DESCRIPTION" %}</p>
+
     {% if moderation_queues %}
-    <section aria-labelledby="queue-heading">
-        <h2 id="queue-heading">{% trans "PAGE_ADMIN_PANEL_AWAITING_REVIEW" %} <span class="luna-badge luna-badge-pending">{{ pending_total }}</span></h2>
+    <div style="margin-bottom: 14px;">
+        <h2 style="margin: 0 0 8px; font-size: 13px;">
+            {% trans "PAGE_ADMIN_PANEL_AWAITING_REVIEW" %}
+            <span class="luna-badge {% if pending_total %}luna-badge-pending{% else %}luna-badge-approved{% endif %}">{{ pending_total }}</span>
+        </h2>
         <div class="luna-card-grid">
             {% for queue in moderation_queues %}
-            <a class="luna-card luna-queue" href="{{ queue.url }}">
-                <span class="luna-card-label"><span class="material-symbols-outlined" aria-hidden="true">{{ queue.icon }}</span>{{ queue.title }}</span>
-                <strong class="luna-card-value">{{ queue.count }}</strong>
-                <span class="luna-muted">{% if queue.oldest %}{% trans "PAGE_ADMIN_PANEL_OLDEST_REQUEST" %} {{ queue.oldest|date:"SHORT_DATETIME_FORMAT" }}{% elif queue.count %}{% trans "PAGE_ADMIN_PANEL_OPEN_QUEUE" %}{% else %}{% trans "PAGE_ADMIN_PANEL_ALL_REQUESTS_PROCESSED" %}{% endif %}</span>
+            <a class="luna-queue-card{% if queue.count %} has-pending{% endif %}" href="{{ queue.url }}">
+                <span><b>{{ queue.title }}</b></span>
+                <span class="luna-queue-value">{{ queue.count }}</span>
+                <span class="luna-muted">
+                    {% if queue.oldest %}
+                        {% trans "PAGE_ADMIN_PANEL_OLDEST_REQUEST" %} {{ queue.oldest|date:"SHORT_DATETIME_FORMAT" }}
+                    {% elif queue.count %}
+                        {% trans "PAGE_ADMIN_PANEL_OPEN_QUEUE" %}
+                    {% else %}
+                        {% trans "PAGE_ADMIN_PANEL_ALL_REQUESTS_PROCESSED" %}
+                    {% endif %}
+                </span>
             </a>
             {% endfor %}
         </div>
-    </section>
+    </div>
     {% endif %}
+
     {% if oldest_requests %}
-    <section aria-labelledby="oldest-heading">
-        <h2 id="oldest-heading">{% trans "PAGE_ADMIN_PANEL_START_WITH_THE_OLDEST_REQUESTS" %}</h2>
-        <div class="luna-card luna-request-list">
-            {% for item in oldest_requests %}
-            <a class="luna-request-row" href="{{ item.url }}">
-                <span><strong>{{ item.queue }}</strong><span class="luna-request-preview">{{ item.preview|truncatechars:120 }}</span></span>
-                <time class="luna-muted">{% if item.created_at %}{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}{% trans "PAGE_ADMIN_PANEL_NO_DATE_PROVIDED" %}{% endif %}</time>
-            </a>
+    <div style="margin-bottom: 14px;">
+        <h2 style="margin: 0 0 8px; font-size: 13px;">{% trans "PAGE_ADMIN_PANEL_START_WITH_THE_OLDEST_REQUESTS" %}</h2>
+        <table class="app_version_table">
+            <thead>
+                <tr>
+                    <th style="width: 220px;">{% trans "PAGE_ADMIN_PANEL_MODERATION" %}</th>
+                    <th>{% trans "PAGE_ADMIN_PANEL_OVERVIEW" %}</th>
+                    <th style="width: 150px;">Дата</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in oldest_requests %}
+                <tr>
+                    <td><a class="luna-object-link" href="{{ item.url }}">{{ item.queue }}</a></td>
+                    <td><a href="{{ item.url }}" style="color: inherit; text-decoration: none;">{{ item.preview|truncatechars:120 }}</a></td>
+                    <td class="luna-muted">
+                        {% if item.created_at %}
+                            {{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}
+                        {% else %}
+                            {% trans "PAGE_ADMIN_PANEL_NO_DATE_PROVIDED" %}
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% elif moderation_queues %}
+    <div class="good_splash">
+        <div class="good_icon_small"></div>
+        <div class="splash_text">
+            <b>{% trans "PAGE_ADMIN_PANEL_ALL_REQUESTS_PROCESSED" %}</b><br>
+            {% trans "PAGE_ADMIN_PANEL_QUEUES_EMPTY_DESCRIPTION" %}
+        </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <span>{% trans "PAGE_ADMIN_PANEL_CHOOSE_SECTION" %}</span>
+    </div>
+    {% endif %}
+
+    {% if statistics %}
+    <div>
+        <h2 style="margin: 0 0 8px; font-size: 13px;">{% trans "PAGE_ADMIN_PANEL_STATISTICS" %}</h2>
+        <div class="luna-card-grid">
+            {% for item in statistics %}
+            <div class="luna-queue-card">
+                <span class="luna-muted">{{ item.title }}</span>
+                <span class="luna-queue-value">{{ item.value }}</span>
+            </div>
             {% endfor %}
         </div>
-    </section>
-    {% elif moderation_queues %}
-    <div class="luna-card luna-empty"><h2>{% trans "PAGE_ADMIN_PANEL_ALL_REQUESTS_PROCESSED" %}</h2><p class="luna-muted">{% trans "PAGE_ADMIN_PANEL_QUEUES_EMPTY_DESCRIPTION" %}</p></div>
-    {% else %}
-    <div class="luna-card luna-empty"><p>{% trans "PAGE_ADMIN_PANEL_CHOOSE_SECTION" %}</p></div>
-    {% endif %}
-    {% if statistics %}
-    <section aria-labelledby="statistics-heading">
-        <h2 id="statistics-heading">{% trans "PAGE_ADMIN_PANEL_STATISTICS" %}</h2>
-        <div class="luna-card-grid">
-            {% for item in statistics %}<div class="luna-card"><span class="luna-muted">{{ item.title }}</span><strong class="luna-card-value">{{ item.value }}</strong></div>{% endfor %}
-        </div>
-    </section>
+    </div>
     {% endif %}
 </div>
 {% endblock %}

@@ -6,9 +6,7 @@ from django.contrib.auth.models import Group
 from django.db import models
 from django.shortcuts import redirect, render
 from django.utils.html import format_html
-from unfold import admin as unfold_admin
-from unfold.contrib.forms.widgets import WysiwygWidget
-from unfold.decorators import action
+from lunastore.admin_site import LunaModelAdmin, action
 from django.http import HttpResponseNotAllowed, HttpResponseRedirect
 from django.core.exceptions import PermissionDenied
 from django.urls import reverse
@@ -39,7 +37,7 @@ from .tasks import CACHE_KEY
 
 
 @admin.register(User)
-class UserAdmin(BaseUserAdmin, unfold_admin.ModelAdmin):
+class UserAdmin(BaseUserAdmin, LunaModelAdmin):
     fieldsets = (("Основная информация",
                   {"fields": ("username",
                               "email",
@@ -263,7 +261,7 @@ class UserBanAdmin(SafeDeleteAdmin):
 admin.site.unregister(Group)
 
 
-class GroupAdmin(unfold_admin.ModelAdmin):
+class GroupAdmin(LunaModelAdmin):
     form = AddToGroupForm
     filter_horizontal = ["permissions",]
 
@@ -443,13 +441,13 @@ class BlacklistedUsernameAdmin(SafeDeleteAdmin):
 
 
 @admin.register(InviteToken)
-class InviteTokenAdmin(unfold_admin.ModelAdmin):
+class InviteTokenAdmin(LunaModelAdmin):
     list_display = ("owner", "code", "created_at")
     list_filter = ("created_at",)
 
 
 @admin.register(NoSpamRule)
-class NoSpamRuleAdmin(unfold_admin.ModelAdmin):
+class NoSpamRuleAdmin(LunaModelAdmin):
     list_display = (
         "name",
         "is_enabled",
@@ -463,7 +461,6 @@ class NoSpamRuleAdmin(unfold_admin.ModelAdmin):
     list_filter = ("is_enabled", "action", "match_type", "is_permanent", "ban_by_ip")
     actions = ("enable_rules", "disable_rules")
     actions_detail = ("enable_rule_detail", "disable_rule_detail")
-    list_filter_submit = True
     fieldsets = (
         (
             "Как работать",
@@ -606,7 +603,7 @@ class NoSpamRuleAdmin(unfold_admin.ModelAdmin):
 
 
 @admin.register(NoSpamEvent)
-class NoSpamEventAdmin(unfold_admin.ModelAdmin):
+class NoSpamEventAdmin(LunaModelAdmin):
     list_display = ("created_at", "entrypoint", "action", "ip", "user", "rule", "reason")
     search_fields = ("entrypoint", "reason", "ip", "matched_value")
     list_filter = ("entrypoint", "action", "created_at")
@@ -658,7 +655,7 @@ class LunaPassportLinkAdmin(SafeDeleteAdmin):
 
 
 @admin.register(OIDCIdentity)
-class OIDCIdentityAdmin(unfold_admin.ModelAdmin):
+class OIDCIdentityAdmin(LunaModelAdmin):
     list_display = ("user", "issuer", "subject")
     autocomplete_fields = ("user",)
 

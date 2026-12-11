@@ -8,44 +8,51 @@
     - confirm_text: text on the confirmation button
 {% endcomment %}
 
+<div id="modal-{{ target_action }}"
+     class="luna-modal-root hidden"
+     data-action-modal
+     data-action="{{ target_action }}"
+     data-input-name="{{ input_name }}"
+     aria-labelledby="modal-title-{{ target_action }}"
+     aria-describedby="modal-text-{{ target_action }}"
+     role="dialog"
+     aria-modal="true">
 
-<div id="modal-{{ target_action }}" class="fixed inset-0 hidden overflow-y-auto" style="z-index: 99999;" data-action-modal data-action="{{ target_action }}" data-input-name="{{ input_name }}" aria-labelledby="modal-title-{{ target_action }}" aria-describedby="modal-text-{{ target_action }}" role="dialog" aria-modal="true">
+    <div data-modal-backdrop class="luna-modal-backdrop"></div>
 
-    <div data-modal-backdrop class="fixed inset-0 luna-modal-backdrop"></div>
-
-    <div data-modal-layout class="flex min-h-screen items-center justify-center p-4 text-center sm:p-0">
-
-        <div class="relative transform overflow-hidden rounded-xl bg-white unfold-modal-panel text-left shadow-2xl transition-all w-full flex flex-col border border-gray-200" style="max-width: 500px;">
-
-            <div class="px-6 py-4 border-b border-gray-200 unfold-modal-header">
-                <h3 class="text-lg font-semibold text-gray-900 unfold-modal-title" id="modal-title-{{ target_action }}">
-                    {{ modal_title }}
-                </h3>
+    <div data-modal-layout class="luna-modal-layout">
+        <div class="luna-modal-window">
+            <div class="delete_account_block" id="modal-title-{{ target_action }}">
+                {{ modal_title }}
             </div>
-
-            <div class="px-6 py-5 bg-white unfold-modal-panel">
-                <p id="modal-text-{{ target_action }}" class="text-sm text-gray-500 unfold-modal-text mb-4">
+            <div class="delete_account_content">
+                <p id="modal-text-{{ target_action }}" class="luna-muted" style="margin: 0 0 8px;">
                     {{ modal_text }}
                 </p>
                 <textarea
                     id="modal-input-{{ target_action }}"
                     rows="4"
-                    class="block w-full rounded-md border border-gray-300 unfold-modal-input bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:border-primary-600 focus:ring-primary-600 focus:ring-1 outline-none transition-colors"
-                    aria-label="{{ modal_title }}" aria-required="true" aria-describedby="modal-error-{{ target_action }}"
+                    class="input-text"
+                    style="width: 100%; resize: vertical;"
+                    aria-label="{{ modal_title }}"
+                    aria-required="true"
+                    aria-describedby="modal-error-{{ target_action }}"
                     placeholder="{% trans 'PAGE_ADMIN_PANEL_REJECTION_REASON_PLACEHOLDER' %}"
                 ></textarea>
-                <p id="modal-error-{{ target_action }}" data-modal-error role="alert" class="luna-modal-error text-red-600 text-xs mt-2 hidden">{% trans "PAGE_ADMIN_PANEL_REJECTION_REASON_REQUIRED" %}</p>
-            </div>
+                <div id="modal-error-{{ target_action }}" data-modal-error role="alert" class="error_splash hidden" style="margin: 8px 0 0;">
+                    <div class="error_icon_small"></div>
+                    <div class="splash_text">{% trans "PAGE_ADMIN_PANEL_REJECTION_REASON_REQUIRED" %}</div>
+                </div>
 
-            <div class="px-6 py-4 border-t border-gray-200 bg-gray-50 unfold-modal-footer flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
-                <button type="button" id="cancel-btn-{{ target_action }}" data-modal-cancel class="inline-flex w-full justify-center rounded-md border border-gray-300 bg-white unfold-modal-cancel px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none transition-colors sm:w-auto">
-                    {% trans "PAGE_ADMIN_PANEL_CANCEL" %}
-                </button>
-                <button type="button" id="confirm-btn-{{ target_action }}" data-modal-confirm class="inline-flex w-full justify-center rounded-md px-4 py-2 text-sm font-medium text-white shadow-sm focus:outline-none transition-colors sm:w-auto luna-modal-confirm">
-                    {{ confirm_text }}
-                </button>
+                <div class="luna-btn-row" style="justify-content: flex-end; margin-top: 12px;">
+                    <button type="button" id="cancel-btn-{{ target_action }}" data-modal-cancel class="action_button action_button_secondary">
+                        {% trans "PAGE_ADMIN_PANEL_CANCEL" %}
+                    </button>
+                    <button type="button" id="confirm-btn-{{ target_action }}" data-modal-confirm class="action_button luna-btn-danger">
+                        {{ confirm_text }}
+                    </button>
+                </div>
             </div>
-
         </div>
     </div>
 </div>

@@ -1,5 +1,3 @@
-from unfold.contrib.forms.widgets import UnfoldAdminTextInputWidget
-from unfold.widgets import UnfoldAdminColorInputWidget
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
@@ -13,8 +11,7 @@ from django.utils.html import format_html, format_html_join
 from urllib.parse import unquote
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
-from unfold import admin as unfold_admin
-from unfold.decorators import action
+from lunastore.admin_site import LunaModelAdmin, LunaTabularInline, action
 from apps.core.tasks import send_notification
 from safedelete.models import HARD_DELETE
 from lunastore.mixins import SafeDeleteAdmin
@@ -28,7 +25,7 @@ from .forms import (
     LUNABOX_PATH_REQUIRED_TYPES,
     LUNABOX_TYPE_CHOICES,
 )
-from .widgets import UnfoldMarkdownTextareaWidget
+from .widgets import LunaMarkdownTextareaWidget
 from .models import *
 from .services.moderation import (
     approve_app_create_request,
@@ -47,7 +44,7 @@ logger = logging.getLogger(__name__)
 
 
 @admin.register(Platform)
-class PlatformAdmin(admin.ModelAdmin):
+class PlatformAdmin(LunaModelAdmin):
     list_display = ("name", "code")
     search_fields = ("name", "code")
     readonly_fields = ("code",)
@@ -99,19 +96,20 @@ def _build_direct_cdn_download_url(obj) -> str | None:
 
 def _render_distribution_security_check(obj, refresh_url: str | None = None) -> str:
     if not obj.cdn_hash:
-        return '<span class="text-gray-500 font-medium">Файл не загружался (только внешняя ссылка).</span>'
+        return '<div class="info_splash_noicon">Файл не загружался (только внешняя ссылка).</div>'
 
     if obj.virustotal_url:
         vt_link = format_html(
-            '<a href="{url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center rounded-md border border-blue-500/40 px-3 py-2 text-sm font-semibold text-blue-600 hover:text-blue-500 hover:border-blue-500/60 transition-colors">Перейти к отчету VirusTotal</a>',
+            '<a href="{url}" target="_blank" rel="noopener noreferrer" class="action_button">'
+            'Перейти к отчету VirusTotal</a>',
             url=obj.virustotal_url,
         )
         vt_link_text = format_html(
-            '<div class="mt-2 break-all text-xs text-gray-500 dark:text-gray-400">{url}</div>',
+            '<div class="luna-sec-url">{url}</div>',
             url=obj.virustotal_url,
         )
     else:
-        vt_link = '<span class="text-red-600 dark:text-red-400 font-bold">Ссылка VirusTotal не указана.</span>'
+        vt_link = '<div class="error_splash"><div class="error_icon_small"></div><div class="splash_text"><b>Ссылка VirusTotal не указана.</b></div></div>'
         vt_link_text = ""
 
     download_link_id = f"cdn_download_link_{obj.id}"
@@ -129,7 +127,7 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
         if refresh_url and obj.cdn_file_id:
             refresh_button = f"""
                 <button type="button" onclick="refreshCdnDownloadLink_{obj.id}()"
-                        class="rounded border border-gray-300 dark:border-base-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-100 dark:hover:bg-base-800 cursor-pointer">
+                        class="action_button action_button_secondary">
                     Обновить ссылку
                 </button>
             """
@@ -143,7 +141,7 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
                         }}
 
                         statusElem.textContent = "Обновление...";
-                        linkElem.classList.add("pointer-events-none", "opacity-70");
+                        linkElem.classList.add("luna-btn-disabled");
                         try {{
                             const refreshUrl = "{refresh_url}" + "?_ts=" + Date.now();
                             const response = await fetch(refreshUrl, {{
@@ -168,7 +166,7 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
                             statusElem.textContent = error.message || "Ошибка обновления ссылки";
                             return null;
                         }} finally {{
-                            linkElem.classList.remove("pointer-events-none", "opacity-70");
+                            linkElem.classList.remove("luna-btn-disabled");
                         }}
                     }}
 
@@ -185,13 +183,14 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
 
         download_link = format_html(
             """
-            <div class="flex flex-wrap items-center gap-2">
-                <a id="{link_id}" href="{download_href}" target="_blank" rel="noopener noreferrer" onclick="downloadWithFreshLink_{obj_id}(event)"
-                   class="inline-flex items-center rounded-md border border-emerald-500/40 px-3 py-2 text-sm font-semibold text-emerald-600 hover:text-emerald-500 hover:border-emerald-500/60 transition-colors">
+            <div class="luna-btn-row">
+                <a id="{link_id}" href="{download_href}" target="_blank" rel="noopener noreferrer"
+                   onclick="downloadWithFreshLink_{obj_id}(event)"
+                   class="action_button luna-btn-approve">
                     Скачать файл напрямую
                 </a>
                 {refresh_button}
-                <span id="{status_id}" class="text-xs text-gray-500 dark:text-gray-400"></span>
+                <span id="{status_id}" class="luna-muted"></span>
             </div>
             {refresh_script}
             """,
@@ -203,41 +202,43 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
             refresh_script=mark_safe(refresh_script),
         )
     elif obj.cdn_file_id:
-        download_link = '<span class="text-red-600 dark:text-red-400 text-sm">Не удалось сформировать прямую ссылку на CDN.</span>'
+        download_link = '<span class="status-text rejected">Не удалось сформировать прямую ссылку на CDN.</span>'
     else:
-        download_link = '<span class="text-gray-500 dark:text-gray-400 text-sm">Файл в CDN не найден.</span>'
+        download_link = '<span class="luna-muted">Файл в CDN не найден.</span>'
 
     input_id = f"vt_input_{obj.id}"
     result_id = f"vt_result_{obj.id}"
 
     html = f"""
-    <div class="p-4 rounded-lg border border-gray-200 dark:border-base-700 bg-gray-50 dark:bg-base-900/60">
-        <div class="mb-3">
-            <span class="text-sm text-gray-600 dark:text-gray-300">Хэш на CDN (LunaSpire):</span><br>
-            <code class="mt-1 inline-block break-all rounded border border-gray-200 dark:border-base-700 bg-white dark:bg-base-900 px-2 py-1 text-xs text-gray-800 dark:text-gray-100">{obj.cdn_hash}</code>
+    <div class="section luna-sec-box">
+        <div class="luna-sec-row">
+            <strong>Хэш на CDN (LunaSpire):</strong><br>
+            <code class="luna-code-block">{obj.cdn_hash}</code>
         </div>
 
-        <div class="mb-4 space-y-2">
-            {vt_link}
+        <div class="luna-sec-row">
+            <div class="luna-btn-row">{vt_link}</div>
             {vt_link_text}
-            <div>{download_link}</div>
+            <div style="margin-top: 8px;">{download_link}</div>
         </div>
 
-        <div class="mt-4 rounded-md border border-gray-200 dark:border-base-700 bg-white dark:bg-base-900 p-4">
-            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">Вставьте хэш с VirusTotal для сверки:</label>
-            <div class="flex flex-wrap items-center gap-2">
+        <div class="info_splash_noicon" style="margin-bottom: 0;">
+            <label for="{input_id}" style="display: block; font-weight: bold; margin-bottom: 5px;">
+                Вставьте хэш с VirusTotal для сверки:
+            </label>
+            <div class="luna-btn-row">
                 <input
                     type="text"
                     id="{input_id}"
-                    class="w-full max-w-lg rounded border border-gray-300 dark:border-base-700 bg-white dark:bg-base-950 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:border-primary-600 focus:ring-primary-600 outline-none"
+                    class="input-text"
+                    style="flex: 1; min-width: 240px;"
                     placeholder="Вставьте хэш сюда..."
                 >
-                <button type="button" onclick="compareHashes_{obj.id}()"
-                        class="rounded bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700 cursor-pointer">
+                <button type="button" onclick="compareHashes_{obj.id}()" class="action_button">
                     Сверить
                 </button>
             </div>
-            <div id="{result_id}" class="mt-3 text-sm min-h-5"></div>
+            <div id="{result_id}" style="margin-top: 8px;"></div>
         </div>
 
         <script>
@@ -248,14 +249,14 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
                 const vtHash = inputElem.value.toLowerCase().trim();
 
                 if (!vtHash) {{
-                    resultElem.innerHTML = "<span class='text-gray-500 dark:text-gray-400'>Пожалуйста, вставьте хэш в поле.</span>";
+                    resultElem.innerHTML = "<div class='info_splash_noicon' style='margin:0;'>Пожалуйста, вставьте хэш в поле.</div>";
                     return;
                 }}
 
                 if (vtHash === cdnHash) {{
-                    resultElem.innerHTML = "<span class='text-green-600 dark:text-green-400 font-bold'>Хэши совпадают! Файл подлинный.</span>";
+                    resultElem.innerHTML = "<div class='good_splash' style='margin:0;'><div class='good_icon_small'></div><div class='splash_text'><b>Хэши совпадают! Файл подлинный.</b></div></div>";
                 }} else {{
-                    resultElem.innerHTML = "<span class='text-red-600 dark:text-red-400 font-bold'>Хэши не совпадают! Это другой файл.</span>";
+                    resultElem.innerHTML = "<div class='error_splash' style='margin:0;'><div class='error_icon_small'></div><div class='splash_text'><b>Хэши не совпадают! Это другой файл.</b></div></div>";
                 }}
             }}
         </script>
@@ -369,7 +370,7 @@ class DistributionInlineForm(forms.ModelForm):
         model = Distribution
         fields = "__all__"
         widgets = get_translated_widgets_dict({
-            "changelog": UnfoldMarkdownTextareaWidget(attrs={"rows": 3}),
+            "changelog": LunaMarkdownTextareaWidget(attrs={"rows": 3}),
         })
         widgets["cdn_file_id"] = forms.HiddenInput()
 
@@ -430,20 +431,21 @@ class DistributionInline(TranslationStackedInline):
         "changelog",
         "lunabox_type",
         "lunabox_path",
-        "published")
-    readonly_fields = ("published",)
+        "published_display")
+    readonly_fields = ("published_display",)
     extra = 0
 
-    class Media:
-        js = ("js/admin_inline_tabs.js",)
+    @admin.display(description="Опубликовано")
+    def published_display(self, obj):
+        return obj.published if obj and obj.pk else "—"
 
 
 @admin.register(Distribution)
 class DistributionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
     form = DistributionAdminForm
-    list_display = ("app", "version", "published", "download_preview")
+    list_display = ("app", "version", "published_display", "download_preview")
     list_filter = SafeDeleteAdmin.list_filter + ["app"]
-    readonly_fields = ("published", "download_preview")
+    readonly_fields = ("published_display", "download_preview")
     ordering = ["-published"]
 
     fieldsets = (
@@ -461,19 +463,22 @@ class DistributionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                     "changelog",
                     "lunabox_type",
                     "lunabox_path",
-                    "published",
+                    "published_display",
                 )
             },
         ),
     )
 
+    @admin.display(description="Опубликовано", ordering="published")
+    def published_display(self, obj):
+        return obj.published if obj and obj.pk else "—"
+
     class Media:
-        # markdown toolbar for changelog + cdn uploader + inline tabs
+        # markdown toolbar for changelog + cdn uploader
         js = (
             "js/markdown_client.js",
             "js/markdown_editor.js",
             "js/marketplace_cdn.js",
-            "js/admin_inline_tabs.js",
         )
 
     def render_change_form(
@@ -747,7 +752,7 @@ class CategoryAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
 
 @admin.register(HomeCategoryBlock)
-class HomeCategoryBlockAdmin(unfold_admin.ModelAdmin):
+class HomeCategoryBlockAdmin(LunaModelAdmin):
     list_display = ("category", "sort_order", "is_enabled", "apps_limit")
     list_editable = ("sort_order", "is_enabled", "apps_limit")
     list_filter = ("is_enabled",)
@@ -760,16 +765,16 @@ class BadgeAdminForm(forms.ModelForm):
         model = Badge
         fields = "__all__"
         widgets = get_translated_widgets_dict({
-            'bg_color': UnfoldAdminColorInputWidget(),
-            'text_color': UnfoldAdminColorInputWidget(),
-            'border_color': UnfoldAdminColorInputWidget(),
-            'icon_class': UnfoldAdminTextInputWidget(),
-            'icon_text': UnfoldAdminTextInputWidget(),
+            'bg_color': forms.TextInput(attrs={'type': 'color'}),
+            'text_color': forms.TextInput(attrs={'type': 'color'}),
+            'border_color': forms.TextInput(attrs={'type': 'color'}),
+            'icon_class': forms.TextInput(attrs={'class': 'input-text'}),
+            'icon_text': forms.TextInput(attrs={'class': 'input-text'}),
         })
 
 
 @admin.register(Badge)
-class BadgeAdmin(unfold_admin.ModelAdmin, TabbedTranslationAdmin):
+class BadgeAdmin(LunaModelAdmin, TabbedTranslationAdmin):
     form = BadgeAdminForm
     list_display = (
         "name",
@@ -1093,10 +1098,6 @@ class AppEditRequestsAdmin(RequestComparisonMixin, SafeDeleteAdmin, TabbedTransl
 
     list_display = ("id", "title", "user", "status")
     search_fields = ["title", "id"]
-    tabs = [
-        ("info_tab", "Основная информация"),
-        ("user_tab", "Автор и статус"),
-    ]
     list_filter = SafeDeleteAdmin.list_filter + [
         "id",
         "status",
@@ -1535,7 +1536,7 @@ class ProblemReportRequestsAdmin(SafeDeleteAdmin):
                  )
 
 
-class CollectionItemInline(unfold_admin.TabularInline):
+class CollectionItemInline(LunaTabularInline):
     model = CollectionItem
     extra = 0
     raw_id_fields = ("application",)
@@ -1560,7 +1561,7 @@ class CollectionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
 
 @admin.register(CollectionFavorite)
-class CollectionFavoriteAdmin(unfold_admin.ModelAdmin):
+class CollectionFavoriteAdmin(LunaModelAdmin):
     list_display = ("id", "user", "collection", "created_at")
     search_fields = ("user__username", "collection__title")
     raw_id_fields = ("user", "collection")
@@ -1568,12 +1569,11 @@ class CollectionFavoriteAdmin(unfold_admin.ModelAdmin):
 
 
 @admin.register(Review)
-class ReviewAdmin(unfold_admin.ModelAdmin):
+class ReviewAdmin(LunaModelAdmin):
     list_before_template = "admin/marketplace/review/list_tools.html"
     search_help_text = _("PAGE_ADMIN_PANEL_TEXT_AUTHOR_OR_APPLICATION")
     list_select_related = ("application", "user")
     list_display_links = ("text_preview",)
-    list_filter_submit = True
     list_display = (
         "app_link",
         "user_link",
@@ -1907,7 +1907,7 @@ class PendingReviewAdmin(ReviewAdmin):
         return super().get_queryset(request).filter(status=Review.STATUS_PENDING)
 
     def get_actions_detail(self, request, object_id):
-        return unfold_admin.ModelAdmin.get_actions_detail(self, request, object_id)
+        return LunaModelAdmin.get_actions_detail(self, request, object_id)
 
     def get_changelist_url(self):
         try:

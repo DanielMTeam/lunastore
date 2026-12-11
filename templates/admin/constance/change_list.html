@@ -1,6 +1,5 @@
 {% extends "admin/base_site.html" %}
-
-{% load admin_list static i18n unfold %}
+{% load admin_list static i18n %}
 
 {% block extrahead %}
     {% url 'admin:jsi18n' as jsi18nurl %}
@@ -10,65 +9,98 @@
     <script type="text/javascript" src="{% static 'admin/js/constance.js' %}"></script>
 {% endblock %}
 
-{% block is_fullwidth %}1{% endblock %}
+{% block breadcrumbs %}
+<div class="luna-breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+    &rsaquo; <b>{% trans "PAGE_ADMIN_PANEL_SITE_SETTINGS" %}</b>
+</div>
+{% endblock %}
 
 {% block content %}
-    {# restart warning banner #}
-    <div style="background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%); color: #78350f; padding: 12px 20px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; line-height: 1.5; display: flex; align-items: flex-start; gap: 10px;">
-        <span style="font-size: 20px; flex-shrink: 0;">&#9888;</span>
-        <span>
+    <div class="alert_splash">
+        <div class="warning_icon_small"></div>
+        <div class="splash_text">
             <strong>Важно:</strong>
-            Настройки с пометкой "требует перезагрузки" вступят в силу только после перезапуска инстанса (docker restart). Изменения остальных настроек применяются мгновенно. Все изменения автоматически синхронизируются с файлом .env.
-        </span>
+            Настройки с пометкой «требует перезагрузки» вступят в силу только после перезапуска инстанса (docker restart).
+            Изменения остальных настроек применяются мгновенно. Все изменения автоматически синхронизируются с файлом <code>.env</code>.
+        </div>
     </div>
 
     <div id="content-main" class="constance">
-        <div id="changelist" class="flex flex-col gap-8 w-full">
-            <form id="changelist-form" action="" method="post" enctype="multipart/form-data" novalidate class="flex flex-col gap-8 w-full">
-                {% csrf_token %}
+        <form id="changelist-form" action="" method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
 
-                {% include "unfold/helpers/form_errors.html" with errors=form.non_field_errors %}
+            {% if form.non_field_errors %}
+            <div class="error_splash">
+                <div class="error_icon_small"></div>
+                <div class="splash_text">{{ form.non_field_errors }}</div>
+            </div>
+            {% endif %}
 
-                {% for field in form.hidden_fields %}
-                    {{ field }}
-                {% endfor %}
+            {% for field in form.hidden_fields %}
+                {{ field }}
+            {% endfor %}
 
-                <div class="border border-base-200 rounded-default overflow-x-auto simplebar-horizontal-scrollbar-top dark:border-base-800" data-simplebar data-simplebar-auto-hide="false">
-                    <table class="w-full border-collapse">
-                        <thead>
-                            <tr class="border-base-200 dark:border-base-800 *:font-semibold *:px-3 *:py-2 *:text-left *:text-font-important-light dark:*:text-font-important-dark">
-                                <th>Название</th>
-                                <th>Значение</th>
-                                <th>По умолчанию</th>
-                                <th>Код</th>
-                                <th class="!px-0"></th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        {% if fieldsets %}
-                            {% for fieldset in fieldsets %}
-                                {% with config_values=fieldset.config_values %}
-                                    {% include "admin/constance/includes/results_list.html" %}
-                                {% endwith %}
-                            {% endfor %}
-                        {% else %}
-                            {% include "admin/constance/includes/results_list.html" %}
-                        {% endif %}
+            <div class="luna-btn-row" style="margin-bottom: 8px;">
+                <button type="button" class="action_button action_button_secondary" id="luna-constance-expand">Развернуть все</button>
+                <button type="button" class="action_button action_button_secondary" id="luna-constance-collapse">Свернуть все</button>
+                <button type="submit" class="action_button luna-btn-approve" style="margin-left: auto;">{% trans "Save" %}</button>
+            </div>
 
-                        <tfoot>
-                            <tr>
-                                <td class="border-t border-base-200 px-3 py-2 dark:border-base-800" colspan="100%">
-                                    <div class="flex justify-end">
-                                        {% component "unfold/components/button.html" with submit=1 %}
-                                            {% trans "Save" %}
-                                        {% endcomponent %}
-                                    </div>
-                                </td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            </form>
-        </div>
+            <div style="overflow-x: auto;">
+                <table class="app_version_table luna-constance-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 28%;">Название</th>
+                            <th style="width: 34%;">Значение</th>
+                            <th style="width: 14%;">По умолчанию</th>
+                            <th style="width: 14%;">Код</th>
+                            <th style="width: 5%;">Изм.</th>
+                            <th style="width: 5%;">Сброс</th>
+                        </tr>
+                    </thead>
+                    {% if fieldsets %}
+                        {% for fieldset in fieldsets %}
+                            {% with config_values=fieldset.config_values %}
+                                {% include "admin/constance/includes/results_list.html" %}
+                            {% endwith %}
+                        {% endfor %}
+                    {% else %}
+                        {% include "admin/constance/includes/results_list.html" %}
+                    {% endif %}
+                </table>
+            </div>
+
+            <div class="submit-row">
+                <input type="submit" value="{% trans 'Save' %}" class="default">
+            </div>
+        </form>
     </div>
+
+    <script>
+    (function () {
+        document.querySelectorAll('[data-constance-toggle]').forEach(function (headerRow) {
+            headerRow.addEventListener('click', function () {
+                var tbody = headerRow.closest('tbody');
+                if (tbody) tbody.classList.toggle('luna-constance-collapsed');
+            });
+        });
+        var expandBtn = document.getElementById('luna-constance-expand');
+        var collapseBtn = document.getElementById('luna-constance-collapse');
+        if (expandBtn) {
+            expandBtn.addEventListener('click', function () {
+                document.querySelectorAll('tbody[data-constance-group]').forEach(function (tb) {
+                    tb.classList.remove('luna-constance-collapsed');
+                });
+            });
+        }
+        if (collapseBtn) {
+            collapseBtn.addEventListener('click', function () {
+                document.querySelectorAll('tbody[data-constance-group]').forEach(function (tb) {
+                    tb.classList.add('luna-constance-collapsed');
+                });
+            });
+        }
+    })();
+    </script>
 {% endblock %}

@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.contrib import admin
-from django.test import RequestFactory, SimpleTestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.template.loader import render_to_string
 from django.urls import resolve, reverse
 from django.utils.translation import gettext, override
@@ -48,7 +48,7 @@ class AdminUXTest(SimpleTestCase):
         endpoint = reverse("set_language")
         self.assertEqual(endpoint, reverse("admin:index") + "i18n/setlang/")
         self.assertIs(resolve(endpoint).func, set_language)
-        html = render_to_string("unfold/helpers/language_form.html", {
+        html = render_to_string("admin/includes/language_form.html", {
             "language": {"code": "en", "name_local": "English"},
             "redirect_to": reverse("admin:index"),
         })
@@ -137,7 +137,7 @@ class AdminUXTest(SimpleTestCase):
     def test_review_filters_preserve_search_and_reset_page(self):
         model_admin = ReviewAdmin(Review, admin.site)
         request = self.request(reverse("admin:marketplace_review_changelist") + "?q=XP&p=3&rating__exact=5")
-        with patch("unfold.admin.ModelAdmin.changelist_view") as view:
+        with patch("lunastore.admin_site.LunaModelAdmin.changelist_view") as view:
             model_admin.changelist_view(request)
         links = view.call_args.kwargs["extra_context"]["review_status_links"]
         for item in links:
@@ -164,3 +164,142 @@ class AdminUXTest(SimpleTestCase):
     def test_comparison_is_absent_on_other_request_forms(self):
         html = render_to_string("admin/decline_forms/comparison.html", {})
         self.assertNotIn("luna-comparison", html)
+
+    def test_detail_action_urls_and_modal_compatibility(self):
+        approve_url = reverse("admin:marketplace_appcreaterequests_approve_request", args=[42])
+        reject_url = reverse("admin:marketplace_appcreaterequests_reject_request", args=[42])
+        login_as_url = reverse("admin:user_user_login_as_user", args=[7])
+        self.assertTrue(approve_url.endswith("/42/approve-request/"))
+        self.assertIn("/reject_request/", reject_url)
+        self.assertIn("/login_as_user/", login_as_url)
+
+    def test_review_get_actions_detail_hides_approve_for_approved_review(self):
+        model_admin = ReviewAdmin(Review, admin.site)
+        request = self.request(reverse("admin:marketplace_review_changelist"))
+        approved = SimpleNamespace(status=Review.STATUS_APPROVED)
+        pending = SimpleNamespace(status=Review.STATUS_PENDING)
+        with patch.object(model_admin, "get_object", return_value=approved):
+            names = [a.name for a in model_admin.get_actions_detail(request, "1")]
+        self.assertNotIn("approve_detail", names)
+        self.assertIn("reject_detail", names)
+        with patch.object(model_admin, "get_object", return_value=pending):
+            names_pending = [a.name for a in model_admin.get_actions_detail(request, "1")]
+        self.assertIn("approve_detail", names_pending)
+        self.assertIn("reject_detail", names_pending)
+
+    def test_admin_error_templates_render_with_lunastore_ui(self):
+        request = self.request(reverse("admin:index"))
+        context = {
+            "request": request,
+            "user": request.user,
+            "title": "Error",
+            "sidebar_navigation": [],
+            "selected_theme": "classic_light",
+            "selected_theme_css": "",
+        }
+        for tpl in ("admin/403.html", "admin/404.html", "admin/500.html"):
+            with self.subTest(template=tpl):
+                html = render_to_string(tpl, context)
+                self.assertIn("luna-admin", html)
+                self.assertIn("admin_luna.css", html)
+                self.assertNotIn("unfold", html)
+
+
+@override_settings(ROOT_URLCONF="lunastore.urls_private", MEILISEARCH_ENABLED=False)
+class AdminLunaUIRenderTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from apps.user.models import User
+
+        cls.superuser = User.objects.create_superuser(
+            username="luna_admin_test",
+            email="luna_admin_test@example.com",
+            password="AdminPassword123!",
+        )
+
+    def test_admin_login_redirects_to_main_site_login(self):
+        response = self.client.get(reverse("admin:login"), HTTP_HOST="localhost:8088")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "http://localhost:9088/login.php?next=/admin_redirect.php")
+
+        self.client.force_login(self.superuser)
+        staff_resp = self.client.get(reverse("admin:login"), HTTP_HOST="localhost:8088")
+        self.assertEqual(staff_resp.status_code, 302)
+        self.assertEqual(staff_resp.url, reverse("admin:index"))
+
+    def test_admin_pages_render_without_unfold(self):
+        self.client.force_login(self.superuser)
+        urls = [
+            reverse("admin:index"),
+            reverse("admin:marketplace_application_changelist"),
+            reverse("admin:marketplace_application_add"),
+            reverse("admin:marketplace_review_changelist"),
+            reverse("admin:marketplace_pendingreview_changelist"),
+            reverse("admin:marketplace_appcreaterequests_changelist"),
+            reverse("admin:marketplace_appeditrequests_changelist"),
+            reverse("admin:marketplace_distributioncreaterequests_changelist"),
+            reverse("admin:marketplace_distributioneditrequests_changelist"),
+            reverse("admin:user_user_changelist"),
+            reverse("admin:user_user_change", args=[self.superuser.pk]),
+            reverse("admin:user_nospamrule_changelist"),
+            reverse("admin:terms_legaldocument_add"),
+            reverse("admin:constance_config_changelist"),
+            reverse("broadcast"),
+            reverse("admin_nospam_mass_scan"),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "luna-admin")
+                self.assertContains(response, "admin_luna.css")
+                self.assertNotContains(response, "unfold")
+
+    def test_user_change_renders_detail_action_and_dark_theme(self):
+        self.superuser.theme = "classic_dark"
+        self.superuser.save(update_fields=["theme"])
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin:user_user_change", args=[self.superuser.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "theme-classic-dark")
+        self.assertContains(response, reverse("admin:user_user_login_as_user", args=[self.superuser.pk]))
+
+    def test_legal_document_uses_luna_markdown_editor(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin:terms_legaldocument_add"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "md-editor-container")
+        self.assertContains(response, "md-toolbar")
+
+    def test_application_translated_markdown_preserves_mt_classes(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("admin:marketplace_application_add"))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode("utf-8")
+        self.assertIn("mt-field-description-ru", html)
+        self.assertNotIn('class="md-textarea" class="', html)
+
+    def test_admin_russian_labels_and_action_placeholder(self):
+        self.client.force_login(self.superuser)
+        with override("ru"):
+            list_resp = self.client.get(reverse("admin:marketplace_application_changelist"))
+            self.assertEqual(list_resp.status_code, 200)
+            self.assertContains(list_resp, "<h1>Приложения</h1>")
+            self.assertContains(list_resp, "+ Добавить")
+            self.assertNotContains(list_resp, "Выберите Приложение")
+
+            user_list_resp = self.client.get(reverse("admin:user_user_changelist"))
+            self.assertEqual(user_list_resp.status_code, 200)
+            self.assertContains(user_list_resp, "<h1>Пользователи</h1>")
+            self.assertContains(user_list_resp, "— Выберите действие —")
+            self.assertNotContains(user_list_resp, "Select an option")
+
+            add_resp = self.client.get(reverse("admin:marketplace_application_add"))
+            self.assertEqual(add_resp.status_code, 200)
+            self.assertContains(add_resp, "<h1>Создание: Приложение</h1>")
+            self.assertNotContains(add_resp, "Добавить Приложение")
+
+            edit_resp = self.client.get(reverse("admin:user_user_change", args=[self.superuser.pk]))
+            self.assertEqual(edit_resp.status_code, 200)
+            self.assertContains(edit_resp, "<h1>Редактирование: Пользователь</h1>")
+            self.assertNotContains(edit_resp, "Изменить Пользователь")

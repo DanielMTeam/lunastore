@@ -1,0 +1,89 @@
+{% load i18n %}
+<input type="search"
+       id="luna-sidebar-filter"
+       class="luna-sidebar-search"
+       placeholder="{% trans 'PAGE_ADMIN_PANEL_SEARCH' %}..."
+       aria-label="{% trans 'PAGE_ADMIN_PANEL_SEARCH' %}">
+
+{% for group in sidebar_navigation %}
+    {% if group.has_visible_items %}
+    <div class="luna-nav-group" data-nav-group="{{ forloop.counter }}">
+        <div class="{% if group.primary %}boxhead_primary{% else %}boxhead{% endif %}{% if group.collapsible %} luna-nav-head{% endif %}"
+             {% if group.collapsible %}data-nav-toggle="nav-{{ forloop.counter }}"{% endif %}>
+            <b>{{ group.title }}</b>
+            {% if group.collapsible %}<span class="luna-nav-toggle" aria-hidden="true">&#9662;</span>{% endif %}
+        </div>
+        <div class="box">
+            <ul class="sidebar_menu">
+                {% for item in group.items %}
+                    {% if item.has_permission %}
+                    <li data-nav-item="{{ item.title|lower }}">
+                        <a class="{{ item.icon|default:'other' }}"
+                           {% if item.active %}id="active" aria-current="page"{% endif %}
+                           href="{{ item.link }}"
+                           title="{{ item.title }}">
+                            <span>{{ item.title }}{% if item.badge %} <span class="luna-unread-count">({{ item.badge }})</span>{% endif %}</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                {% if forloop.first %}
+                <li data-nav-item="{% trans 'BASE_SIDEBAR_CATEGORIES_HOME'|lower %}">
+                    <a class="backtoapp" href="{{ luna_site_url|default:'/index.php' }}" title="{% trans 'BASE_SIDEBAR_CATEGORIES_HOME' %}">
+                        <span>{% trans "BASE_SIDEBAR_CATEGORIES_HOME" %}</span>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+{% endfor %}
+
+<script>
+(function () {
+    var storageKey = 'luna_admin_collapsed_groups';
+    var collapsed = {};
+    try {
+        collapsed = JSON.parse(localStorage.getItem(storageKey) || '{}') || {};
+    } catch (e) {
+        collapsed = {};
+    }
+
+    document.querySelectorAll('[data-nav-toggle]').forEach(function (head) {
+        var key = head.getAttribute('data-nav-toggle');
+        var group = head.parentNode;
+        var hasActive = Boolean(group && group.querySelector('a#active'));
+        if (collapsed[key] && !hasActive) {
+            head.classList.add('luna-nav-collapsed');
+        }
+        head.addEventListener('click', function () {
+            var isCollapsed = head.classList.toggle('luna-nav-collapsed');
+            collapsed[key] = isCollapsed;
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(collapsed));
+            } catch (e) {}
+        });
+    });
+
+    var filterInput = document.getElementById('luna-sidebar-filter');
+    if (filterInput) {
+        filterInput.addEventListener('input', function () {
+            var q = filterInput.value.trim().toLowerCase();
+            document.querySelectorAll('.luna-nav-group').forEach(function (group) {
+                var head = group.querySelector('[data-nav-toggle]');
+                var anyMatch = false;
+                group.querySelectorAll('[data-nav-item]').forEach(function (li) {
+                    var match = !q || li.getAttribute('data-nav-item').indexOf(q) !== -1;
+                    li.style.display = match ? '' : 'none';
+                    if (match) anyMatch = true;
+                });
+                group.style.display = anyMatch ? '' : 'none';
+                if (q && anyMatch && head) {
+                    head.classList.remove('luna-nav-collapsed');
+                }
+            });
+        });
+    }
+})();
+</script>
