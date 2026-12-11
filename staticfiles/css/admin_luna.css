@@ -985,6 +985,68 @@ body.luna-admin #result_list thead th a:hover {
     text-decoration: underline;
 }
 
+body.luna-admin #result_list thead th .text {
+    display: inline-block;
+}
+
+body.luna-admin #result_list thead th .clear {
+    clear: both;
+}
+
+body.luna-admin #result_list thead th.sorted .sortoptions {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    float: right;
+    margin-left: 6px;
+    font-weight: normal;
+}
+
+body.luna-admin #result_list thead th.sorted .sortpriority {
+    font-size: 10px;
+    line-height: 1;
+    padding: 1px 4px;
+    background: var(--body-bg);
+    border: 1px solid var(--border-color);
+    color: var(--body-quiet-color);
+}
+
+body.luna-admin #result_list thead th.sorted .sortoptions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    font-size: 10px;
+    line-height: 1;
+    text-decoration: none !important;
+    color: var(--body-quiet-color);
+}
+
+body.luna-admin #result_list thead th.sorted .sortoptions a.ascending::after {
+    content: "\25B2";
+}
+
+body.luna-admin #result_list thead th.sorted .sortoptions a.descending::after {
+    content: "\25BC";
+}
+
+body.luna-admin #result_list thead th.sorted .sortoptions a.sortremove {
+    opacity: 0.45;
+}
+
+body.luna-admin #result_list thead th.sorted .sortoptions a.sortremove::after {
+    content: "\00D7";
+    font-size: 13px;
+    font-weight: bold;
+}
+
+body.luna-admin #result_list thead th.sorted:hover .sortoptions a.sortremove,
+body.luna-admin #result_list thead th.sorted .sortoptions a:hover {
+    opacity: 1;
+    color: var(--link-fg);
+}
+
 body.luna-admin #result_list tbody td,
 body.luna-admin #result_list tbody th {
     border-bottom: 1px solid var(--hairline-color);
