@@ -18,6 +18,26 @@ Lists return `count`, `next`, `previous`, and `results`. The default limit is 20
 3. Poll `GET /v3/me/notifications/?page=1&limit=20` for the inbox and `unread_count`. A notification with `read_at: null` is unread. Send `POST /v3/me/notifications/mark-all-read/` to mark the inbox read. Success returns HTTP 204. On HTTP 429, wait for the duration in `Retry-After`. HTTP 503 means LunaSpire is temporarily unavailable.
 4. Post `{"refresh":"…"}` to `/v3/auth/token/refresh/` and replace both saved tokens on success. Post the current refresh token to `/v3/auth/token/revoke/` to end the session.
 
+## Save apps to collections and likes
+
+Each `V3Application` object includes `in_collection`, `is_liked`, and `collection_ids` scoped to the authenticated user (anonymous requests receive `false`, `false`, and `[]`).
+
+1. Send `PUT /v3/collections/{id}/apps/{app_id}/` with a bearer token to add a public app to one of your collections, or `DELETE /v3/collections/{id}/apps/{app_id}/` to remove it.
+2. Send `PUT /v3/me/likes/{app_id}/` to add a public app to your system likes collection (created automatically on first use), or `DELETE /v3/me/likes/{app_id}/` to remove it.
+3. All four calls are idempotent and return HTTP 200 with the updated membership state:
+
+```json
+{
+  "collection_id": 12,
+  "app_id": 42,
+  "in_collection": true,
+  "is_liked": true,
+  "collection_ids": [12]
+}
+```
+
+For `DELETE /v3/me/likes/{app_id}/`, `collection_id` is `null` if the user does not have a system likes collection yet. Attempting to modify another user's public collection returns HTTP 403; another user's private collection returns HTTP 404.
+
 ## Batch catalog requests
 
 Post a JSON body of up to 64 KiB to `/v3/batch/` with 1–25 read operations and at most two distinct searches. Each has a unique client-supplied `id`, an OpenAPI `operationId` in `operation`, and optional scalar `params`. Detail operations take `pk`.
@@ -92,6 +112,9 @@ V2 and V3 both return `{count, next, previous, results}` for catalog lists. Use 
       "title": "Cleaner",
       "version": "1.0",
       "icon_url": "https://spire.lunastore.app/public/cleaner.png",
+      "in_collection": true,
+      "is_liked": true,
+      "collection_ids": [12],
       "platforms": [{"id": 3, "code": "mobile", "name": "Windows 10 Mobile"}],
       "categories": [
         {

@@ -5,7 +5,7 @@ from rest_framework import serializers
 from rest_framework.reverse import reverse
 
 from apps.api.media import absolute_media_url, public_api_url
-from apps.marketplace.models import Application, Platform
+from apps.marketplace.models import Application, CollectionItem, Platform
 from apps.marketplace.serializers import (
     ApplicationSerializer as BaseApplicationSerializer,
     CategorySerializer as BaseCategorySerializer,
@@ -50,10 +50,40 @@ class ApplicationSerializer(BaseApplicationSerializer):
     categories = CategorySerializer(many=True, read_only=True)
     icon_url = serializers.SerializerMethodField()
     screenshot_urls = serializers.SerializerMethodField()
+    in_collection = serializers.SerializerMethodField()
+    is_liked = serializers.SerializerMethodField()
+    collection_ids = serializers.SerializerMethodField()
 
     class Meta(BaseApplicationSerializer.Meta):
         model = Application
-        fields = (*BaseApplicationSerializer.Meta.fields, "platforms", "categories")
+        fields = (
+            *BaseApplicationSerializer.Meta.fields,
+            "platforms",
+            "categories",
+            "in_collection",
+            "is_liked",
+            "collection_ids",
+        )
+
+    def _user_collection_items(self, obj):
+        if hasattr(obj, "user_collection_items"):
+            return obj.user_collection_items
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated:
+            return ()
+        items = list(
+            CollectionItem.objects.filter(
+                application_id=obj.pk,
+                collection__owner=user,
+                collection__deleted__isnull=True,
+            )
+            .select_related("collection")
+            .only("id", "application_id", "collection_id", "collection__is_system")
+            .order_by("collection_id")
+        )
+        obj.user_collection_items = items
+        return items
 
     @extend_schema_field(serializers.URLField(allow_null=True))
     def get_icon_url(self, obj):
@@ -62,6 +92,16 @@ class ApplicationSerializer(BaseApplicationSerializer):
     @extend_schema_field(serializers.ListField(child=serializers.URLField()))
     def get_screenshot_urls(self, obj):
         return [absolute_media_url(url) for url in obj.screenshot_urls if url]
+
+    def get_in_collection(self, obj) -> bool:
+        return bool(self._user_collection_items(obj))
+
+    def get_is_liked(self, obj) -> bool:
+        return any(item.collection.is_system for item in self._user_collection_items(obj))
+
+    @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
+    def get_collection_ids(self, obj) -> list[int]:
+        return [item.collection_id for item in self._user_collection_items(obj)]
 
 
 @extend_schema_serializer(component_name="V3Distribution")
@@ -95,6 +135,15 @@ class CollectionSerializer(BaseCollectionSerializer):
     @extend_schema_field(serializers.ListField(child=serializers.URLField()))
     def get_mosaic_icons(self, obj):
         return [absolute_media_url(item.application.icon_url) for item in obj.visible_icon_items]
+
+
+@extend_schema_serializer(component_name="V3CollectionMembership")
+class CollectionMembershipSerializer(serializers.Serializer):
+    collection_id = serializers.IntegerField(allow_null=True)
+    app_id = serializers.IntegerField()
+    in_collection = serializers.BooleanField()
+    is_liked = serializers.BooleanField()
+    collection_ids = serializers.ListField(child=serializers.IntegerField())
 
 
 class PageParams(serializers.Serializer):

@@ -32,6 +32,21 @@ class V3SchemaContractTests(SimpleTestCase):
             components["V3Application"]["properties"]["categories"]["items"]["$ref"],
             "#/components/schemas/V3Category",
         )
+        self.assertTrue(
+            {"in_collection", "is_liked", "collection_ids"} <= components["V3Application"]["properties"].keys()
+        )
+        self.assertTrue(
+            {"collection_id", "app_id", "in_collection", "is_liked", "collection_ids"}
+            <= components["V3CollectionMembership"]["properties"].keys()
+        )
+        for operation_id in (
+            "v3_collections_apps_add",
+            "v3_collections_apps_remove",
+            "v3_me_likes_add",
+            "v3_me_likes_remove",
+        ):
+            self.assertIn(operation_id, operations)
+            self.assertIn({"jwtAuth": []}, operations[operation_id]["security"])
         self.assertIn("is_developer", components["V3Me"]["properties"])
         self.assertIn("unread_count", components["NotificationPage"]["properties"])
 

@@ -3,7 +3,7 @@ from functools import partial
 from django.db.models import Count, Prefetch, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
-from django.utils.cache import add_never_cache_headers
+from django.utils.cache import add_never_cache_headers, patch_vary_headers
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
@@ -71,6 +71,13 @@ class CatalogViewSet(V3ContractMixin, viewsets.ReadOnlyModelViewSet):
         except SearchUnavailableError as exc:
             raise SearchUnavailable() from exc
 
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        patch_vary_headers(response, ("Authorization",))
+        if getattr(request, "user", None) and request.user.is_authenticated:
+            add_never_cache_headers(response)
+        return response
+
 
 @extend_schema_view(
     list=extend_schema(operation_id="v3_apps_list", parameters=[ApplicationParams]),
@@ -82,7 +89,7 @@ class ApplicationViewSet(CatalogViewSet):
 
     def get_queryset(self):
         queryset = application_queryset(self.request.user, include_private=self.action == "retrieve")
-        return with_application_cards(queryset).order_by("-published", "-pk")
+        return with_application_cards(queryset, user=self.request.user).order_by("-published", "-pk")
 
     def list(self, request, *args, **kwargs):
         params = self.validate_query(request)
@@ -159,7 +166,10 @@ class CategoryViewSet(CatalogViewSet):
         apps = application_queryset(request.user).filter(categories=self.get_object())
         if "platform" in params:
             apps = apps.filter(platforms=get_object_or_404(Platform, code=params["platform"]))
-        return self.serialize_page(with_application_cards(apps).order_by("-published", "-pk"), ApplicationSerializer)
+        return self.serialize_page(
+            with_application_cards(apps, user=request.user).order_by("-published", "-pk"),
+            ApplicationSerializer,
+        )
 
 
 @extend_schema_view(
@@ -228,7 +238,7 @@ class CollectionViewSet(CatalogViewSet):
     def apps(self, request, pk=None):
         self.validate_query(request, PageParams)
         apps = application_queryset(request.user).filter(collection_items__collection=self.get_object())
-        apps = with_application_cards(apps).order_by("-collection_items__added_at", "-pk")
+        apps = with_application_cards(apps, user=request.user).order_by("-collection_items__added_at", "-pk")
         return self.serialize_page(apps, ApplicationSerializer)
 
 

@@ -1,7 +1,10 @@
 from datetime import UTC, datetime
 
+from django.http import Http404
+from django.shortcuts import get_object_or_404
 from django.utils.cache import add_never_cache_headers
-from drf_spectacular.utils import extend_schema, extend_schema_serializer
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_serializer
 from rest_framework import exceptions, serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -16,10 +19,23 @@ from apps.api.authentication import CustomJWTAuthentication
 from apps.api.media import public_api_url
 from apps.api.token_sessions import revoke_tokens
 from apps.core.notifications.services import NotificationService, NotificationsThrottled, NotificationsUnavailable
+from apps.marketplace.models import Application, Collection
+from apps.marketplace.services.collections import (
+    add_app_to_collection,
+    like_app,
+    remove_app_from_collection,
+    unlike_app,
+    user_app_collection_membership,
+)
+from apps.marketplace.services.visibility import public_app_filter
 
 from .catalog import validated_query
 from .contract import V3ContractMixin
-from .serializers import UserSerializer
+from .serializers import CollectionMembershipSerializer, UserSerializer
+
+MAX_BIGINT = 9223372036854775807
+COLLECTION_ID_PARAM = OpenApiParameter("id", OpenApiTypes.INT64, OpenApiParameter.PATH)
+APP_ID_PARAM = OpenApiParameter("app_id", OpenApiTypes.INT64, OpenApiParameter.PATH)
 
 
 class PrivateResponseMixin:
@@ -133,6 +149,94 @@ class MarkNotificationsReadView(AccountView):
         except NotificationsUnavailable as exc:
             raise notification_error(exc) from exc
         return Response(status=204)
+
+
+def parse_positive_int64(raw_value) -> int:
+    try:
+        value = int(raw_value)
+    except (TypeError, ValueError) as exc:
+        raise Http404 from exc
+    if not 1 <= value <= MAX_BIGINT:
+        raise Http404
+    return value
+
+
+def _get_owned_collection(request, raw_id) -> Collection:
+    collection_id = parse_positive_int64(raw_id)
+    collection = get_object_or_404(Collection, pk=collection_id)
+    if not collection.is_public and collection.owner_id != request.user.pk:
+        raise Http404
+    if collection.owner_id != request.user.pk:
+        raise exceptions.PermissionDenied("You do not own this collection.")
+    return collection
+
+
+def _get_public_application(raw_app_id) -> Application:
+    app_id = parse_positive_int64(raw_app_id)
+    return get_object_or_404(Application.objects.filter(public_app_filter()), pk=app_id)
+
+
+def _membership_response(user, *, collection_id: int | None, app_id: int) -> Response:
+    membership = user_app_collection_membership(user, app_id)
+    return Response(CollectionMembershipSerializer({
+        "collection_id": collection_id,
+        "app_id": app_id,
+        **membership,
+    }).data)
+
+
+class CollectionAppItemView(AccountView):
+    @extend_schema(
+        operation_id="v3_collections_apps_add",
+        parameters=[COLLECTION_ID_PARAM, APP_ID_PARAM],
+        request=None,
+        responses=CollectionMembershipSerializer,
+    )
+    def put(self, request, id, app_id):
+        collection = _get_owned_collection(request, id)
+        application = _get_public_application(app_id)
+        add_app_to_collection(collection, application, request=request)
+        return _membership_response(request.user, collection_id=collection.pk, app_id=application.pk)
+
+    @extend_schema(
+        operation_id="v3_collections_apps_remove",
+        parameters=[COLLECTION_ID_PARAM, APP_ID_PARAM],
+        request=None,
+        responses=CollectionMembershipSerializer,
+    )
+    def delete(self, request, id, app_id):
+        collection = _get_owned_collection(request, id)
+        parsed_app_id = parse_positive_int64(app_id)
+        remove_app_from_collection(collection, parsed_app_id, request=request)
+        return _membership_response(request.user, collection_id=collection.pk, app_id=parsed_app_id)
+
+
+class MeLikeItemView(AccountView):
+    @extend_schema(
+        operation_id="v3_me_likes_add",
+        parameters=[APP_ID_PARAM],
+        request=None,
+        responses=CollectionMembershipSerializer,
+    )
+    def put(self, request, app_id):
+        application = _get_public_application(app_id)
+        likes, _created = like_app(request.user, application, request=request)
+        return _membership_response(request.user, collection_id=likes.pk, app_id=application.pk)
+
+    @extend_schema(
+        operation_id="v3_me_likes_remove",
+        parameters=[APP_ID_PARAM],
+        request=None,
+        responses=CollectionMembershipSerializer,
+    )
+    def delete(self, request, app_id):
+        parsed_app_id = parse_positive_int64(app_id)
+        likes, _removed = unlike_app(request.user, parsed_app_id, request=request)
+        return _membership_response(
+            request.user,
+            collection_id=likes.pk if likes is not None else None,
+            app_id=parsed_app_id,
+        )
 
 
 class TokenObtainView(PrivateResponseMixin, V3ContractMixin, TokenObtainPairView):

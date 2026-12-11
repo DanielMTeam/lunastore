@@ -1,10 +1,10 @@
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from rest_framework.pagination import LimitOffsetPagination
 
 from apps.api.media import public_api_url
 
 from apps.core.search import SearchService
-from apps.marketplace.models import Application, Distribution
+from apps.marketplace.models import Application, CollectionItem, Distribution
 from apps.marketplace.serializers import annotate_app_last_version
 from apps.marketplace.services.access import accessible_app_ids
 
@@ -46,5 +46,19 @@ def paginated_search(view, request, queryset, search):
     return paginator.get_paginated_response(view.get_serializer(results, many=True).data)
 
 
-def with_application_cards(queryset):
-    return annotate_app_last_version(queryset.select_related("user").prefetch_related("platforms", "categories"))
+def with_application_cards(queryset, user=None):
+    qs = annotate_app_last_version(queryset.select_related("user").prefetch_related("platforms", "categories"))
+    if user is not None and user.is_authenticated:
+        user_items = (
+            CollectionItem.objects.filter(
+                collection__owner=user,
+                collection__deleted__isnull=True,
+            )
+            .select_related("collection")
+            .only("id", "application_id", "collection_id", "collection__is_system")
+            .order_by("collection_id")
+        )
+        qs = qs.prefetch_related(
+            Prefetch("collection_items", queryset=user_items, to_attr="user_collection_items")
+        )
+    return qs

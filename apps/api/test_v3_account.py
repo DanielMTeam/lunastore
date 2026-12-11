@@ -8,6 +8,7 @@ from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from apps.api.token_sessions import issue_tokens
+from apps.marketplace.models import Application, Collection, CollectionItem
 from apps.user.models import User
 
 
@@ -116,3 +117,166 @@ class AccountContractTests(APITestCase):
                 claims = jwt.decode(token, settings.LUNASPIRE_SECRET_KEY, algorithms=["HS256"])
                 self.assertEqual(claims["type"], "notify-service")
                 self.assertEqual(claims["user_id"], self.user.pk)
+
+    def test_collection_membership_endpoints_require_auth(self):
+        app = Application.objects.create(user=self.other, title="Public App")
+        collection = Collection.objects.create(owner=self.user, title="Saved", is_public=True)
+        for method, path in (
+            (self.client.put, f"/v3/collections/{collection.pk}/apps/{app.pk}/"),
+            (self.client.delete, f"/v3/collections/{collection.pk}/apps/{app.pk}/"),
+            (self.client.put, f"/v3/me/likes/{app.pk}/"),
+            (self.client.delete, f"/v3/me/likes/{app.pk}/"),
+        ):
+            with self.subTest(method=method.__name__, path=path):
+                response = method(path)
+                self.assertEqual(response.status_code, 401)
+                self.assertEqual(response["Content-Type"], "application/problem+json")
+                self.assertIn("WWW-Authenticate", response)
+
+    @patch("apps.marketplace.services.collections.track_app_collection_remove")
+    @patch("apps.marketplace.services.collections.track_app_collection_add")
+    @patch("apps.marketplace.services.collections.track_collection_item_change")
+    def test_collection_add_and_remove_idempotency_and_analytics(self, track_item, track_add, track_remove):
+        app = Application.objects.create(user=self.other, title="Winamp")
+        collection = Collection.objects.create(owner=self.user, title="Music", is_public=True)
+        self.authenticate_as(self.user)
+        url = f"/v3/collections/{collection.pk}/apps/{app.pk}/"
+
+        # First PUT creates item and fires analytics once
+        added = self.client.put(url)
+        self.assertEqual(added.status_code, 200, added.data)
+        self.assertIn("no-store", added["Cache-Control"])
+        self.assertEqual(added.data, {
+            "collection_id": collection.pk,
+            "app_id": app.pk,
+            "in_collection": True,
+            "is_liked": False,
+            "collection_ids": [collection.pk],
+        })
+        self.assertTrue(CollectionItem.objects.filter(collection=collection, application=app).exists())
+        self.assertEqual(track_item.call_count, 1)
+        self.assertEqual(track_add.call_count, 1)
+
+        # Second PUT is idempotent and does not fire duplicate analytics
+        repeated = self.client.put(url)
+        self.assertEqual(repeated.status_code, 200, repeated.data)
+        self.assertEqual(repeated.data, added.data)
+        self.assertEqual(CollectionItem.objects.filter(collection=collection, application=app).count(), 1)
+        self.assertEqual(track_item.call_count, 1)
+        self.assertEqual(track_add.call_count, 1)
+
+        # First DELETE removes item and fires removal analytics once
+        removed = self.client.delete(url)
+        self.assertEqual(removed.status_code, 200, removed.data)
+        self.assertIn("no-store", removed["Cache-Control"])
+        self.assertEqual(removed.data, {
+            "collection_id": collection.pk,
+            "app_id": app.pk,
+            "in_collection": False,
+            "is_liked": False,
+            "collection_ids": [],
+        })
+        self.assertFalse(CollectionItem.objects.filter(collection=collection, application=app).exists())
+        self.assertEqual(track_item.call_count, 2)
+        self.assertEqual(track_remove.call_count, 1)
+
+        # Second DELETE is idempotent and does not fire duplicate analytics
+        repeated_del = self.client.delete(url)
+        self.assertEqual(repeated_del.status_code, 200, repeated_del.data)
+        self.assertEqual(repeated_del.data, removed.data)
+        self.assertEqual(track_item.call_count, 2)
+        self.assertEqual(track_remove.call_count, 1)
+
+    def test_collection_permissions_visibility_and_cleanup(self):
+        public_app = Application.objects.create(user=self.other, title="Public Tool")
+        private_app = Application.objects.create(user=self.user, title="Private Tool", is_private=True)
+        dmca_app = Application.objects.create(user=self.other, title="DMCA Tool", is_under_dmca=True)
+        own_col = Collection.objects.create(owner=self.user, title="Mine", is_public=False)
+        other_public = Collection.objects.create(owner=self.other, title="Other Public", is_public=True)
+        other_private = Collection.objects.create(owner=self.other, title="Other Private", is_public=False)
+        deleted_col = Collection.objects.create(owner=self.user, title="Deleted", is_public=True)
+        deleted_col.delete()
+
+        self.authenticate_as(self.user)
+
+        # Cannot modify someone else's public collection (403)
+        for method in (self.client.put, self.client.delete):
+            res = method(f"/v3/collections/{other_public.pk}/apps/{public_app.pk}/")
+            self.assertEqual(res.status_code, 403)
+            self.assertEqual(res["Content-Type"], "application/problem+json")
+
+        # Cannot see or modify someone else's private collection or a soft-deleted collection (404)
+        for col_id in (other_private.pk, deleted_col.pk, 9999999999999999999, 0):
+            for method in (self.client.put, self.client.delete):
+                res = method(f"/v3/collections/{col_id}/apps/{public_app.pk}/")
+                self.assertEqual(res.status_code, 404, (col_id, method.__name__, res.data))
+                self.assertEqual(res["Content-Type"], "application/problem+json")
+
+        # Cannot add private, DMCA, nonexistent, or overflowing app IDs
+        for bad_app_id in (private_app.pk, dmca_app.pk, 999999, 9999999999999999999, 0):
+            res = self.client.put(f"/v3/collections/{own_col.pk}/apps/{bad_app_id}/")
+            self.assertEqual(res.status_code, 404, (bad_app_id, res.data))
+            self.assertEqual(res["Content-Type"], "application/problem+json")
+
+        # Can remove an app that later became private/DMCA
+        CollectionItem.objects.create(collection=own_col, application=private_app)
+        cleanup = self.client.delete(f"/v3/collections/{own_col.pk}/apps/{private_app.pk}/")
+        self.assertEqual(cleanup.status_code, 200, cleanup.data)
+        self.assertFalse(CollectionItem.objects.filter(collection=own_col, application=private_app).exists())
+
+    def test_me_likes_lazy_creation_and_coexistence_with_custom_collections(self):
+        app = Application.objects.create(user=self.other, title="Retro Browser")
+        custom = Collection.objects.create(owner=self.user, title="Browsers", is_public=True)
+        self.authenticate_as(self.user)
+
+        # DELETE before any likes collection exists does not create an empty collection
+        before_like = self.client.delete(f"/v3/me/likes/{app.pk}/")
+        self.assertEqual(before_like.status_code, 200, before_like.data)
+        self.assertEqual(before_like.data, {
+            "collection_id": None,
+            "app_id": app.pk,
+            "in_collection": False,
+            "is_liked": False,
+            "collection_ids": [],
+        })
+        self.assertFalse(Collection.objects.filter(owner=self.user, is_system=True).exists())
+
+        # PUT creates system likes collection lazily and adds the app
+        liked = self.client.put(f"/v3/me/likes/{app.pk}/")
+        self.assertEqual(liked.status_code, 200, liked.data)
+        likes_col = Collection.objects.get(owner=self.user, is_system=True)
+        self.assertEqual(liked.data, {
+            "collection_id": likes_col.pk,
+            "app_id": app.pk,
+            "in_collection": True,
+            "is_liked": True,
+            "collection_ids": [likes_col.pk],
+        })
+
+        # Add to custom collection too
+        in_both = self.client.put(f"/v3/collections/{custom.pk}/apps/{app.pk}/")
+        self.assertEqual(in_both.status_code, 200, in_both.data)
+        self.assertEqual(in_both.data, {
+            "collection_id": custom.pk,
+            "app_id": app.pk,
+            "in_collection": True,
+            "is_liked": True,
+            "collection_ids": sorted([custom.pk, likes_col.pk]),
+        })
+
+        # Unliking keeps in_collection=True because app is still in custom collection
+        unliked = self.client.delete(f"/v3/me/likes/{app.pk}/")
+        self.assertEqual(unliked.status_code, 200, unliked.data)
+        self.assertEqual(unliked.data, {
+            "collection_id": likes_col.pk,
+            "app_id": app.pk,
+            "in_collection": True,
+            "is_liked": False,
+            "collection_ids": [custom.pk],
+        })
+
+        # Reflects immediately on GET /v3/apps/{id}/
+        detail = self.client.get(f"/v3/apps/{app.pk}/")
+        self.assertIs(detail.data["in_collection"], True)
+        self.assertIs(detail.data["is_liked"], False)
+        self.assertEqual(detail.data["collection_ids"], [custom.pk])

@@ -257,3 +257,85 @@ class CatalogContractTests(APITestCase):
 
         self.assertLess(catalog_reads(bundled), catalog_reads(direct))
         self.assertLess(len(response.content), sum(len(item.content) for item in responses) + 100 * len(operations))
+
+    def test_application_collection_membership_fields_and_cache_headers(self):
+        other = User.objects.create_user(username="reader", email="reader@example.test")
+        likes = Collection.objects.create(owner=other, title="Likes", is_system=True, is_public=True)
+        custom = Collection.objects.create(owner=other, title="Favorites", is_public=False)
+        deleted_col = Collection.objects.create(owner=other, title="Old", is_public=True)
+        CollectionItem.objects.create(collection=likes, application=self.app)
+        CollectionItem.objects.create(collection=custom, application=self.app)
+        CollectionItem.objects.create(collection=deleted_col, application=self.app)
+        deleted_col.delete()
+
+        # Anonymous requests get empty membership and Vary: Authorization without no-store
+        for path in (
+            "/v3/apps/",
+            f"/v3/apps/{self.app.pk}/",
+            f"/v3/categories/{self.category.pk}/apps/",
+            f"/v3/collections/{self.collection.pk}/apps/",
+        ):
+            with self.subTest(anonymous_path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertIn("Authorization", response.get("Vary", ""))
+                card = response.data if "id" in response.data else response.data["results"][0]
+                self.assertIs(card["in_collection"], False)
+                self.assertIs(card["is_liked"], False)
+                self.assertEqual(card["collection_ids"], [])
+
+        # Authenticated user sees only their own active collections (ignoring deleted & others' collections)
+        tokens = issue_tokens(other)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        expected_ids = sorted([likes.pk, custom.pk])
+        for path in (
+            "/v3/apps/",
+            f"/v3/apps/{self.app.pk}/",
+            f"/v3/categories/{self.category.pk}/apps/",
+            f"/v3/collections/{self.collection.pk}/apps/",
+        ):
+            with self.subTest(authenticated_path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertIn("no-store", response["Cache-Control"])
+                self.assertIn("Authorization", response.get("Vary", ""))
+                card = response.data if "id" in response.data else response.data["results"][0]
+                self.assertIs(card["in_collection"], True)
+                self.assertIs(card["is_liked"], True)
+                self.assertEqual(card["collection_ids"], expected_ids)
+
+        # Owner has app in custom collection only (not system likes)
+        owner_tokens = issue_tokens(self.owner)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {owner_tokens['access']}")
+        detail = self.client.get(f"/v3/apps/{self.app.pk}/")
+        self.assertIs(detail.data["in_collection"], True)
+        self.assertIs(detail.data["is_liked"], False)
+        self.assertEqual(detail.data["collection_ids"], [self.collection.pk])
+
+        # Batch preserves authenticated membership fields and rejects write operations
+        batch = self.client.post("/v3/batch/", {"requests": [
+            {"id": "detail", "operation": "v3_apps_retrieve", "params": {"pk": self.app.pk}},
+            {"id": "write", "operation": "v3_collections_apps_add", "params": {"pk": self.collection.pk}},
+        ]}, format="json")
+        self.assertEqual(batch.status_code, 200, batch.data)
+        self.assertEqual(batch.data["results"][0]["body"]["collection_ids"], [self.collection.pk])
+        self.assertEqual(batch.data["results"][1]["status"], 400)
+        self.assertEqual(batch.data["results"][1]["body"]["code"], "unknown_operation")
+
+    def test_application_list_collection_membership_avoids_n_plus_one(self):
+        tokens = issue_tokens(self.owner)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+
+        with CaptureQueriesContext(connection) as before:
+            first = self.client.get("/v3/apps/")
+        self.assertEqual(first.status_code, 200)
+
+        for idx in range(5):
+            extra = Application.objects.create(user=self.owner, title=f"Extra App {idx}", price=0)
+            CollectionItem.objects.create(collection=self.collection, application=extra)
+
+        with CaptureQueriesContext(connection) as after:
+            second = self.client.get("/v3/apps/")
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.data["count"], 6)
+        self.assertEqual(len(after), len(before))

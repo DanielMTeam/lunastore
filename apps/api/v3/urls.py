@@ -1,4 +1,4 @@
-from django.urls import include, path
+from django.urls import include, path, re_path
 from rest_framework.routers import SimpleRouter
 
 from . import account, batch, catalog
@@ -19,6 +19,16 @@ urlpatterns = [
     path("me/", account.MeView.as_view(), name="v3-me"),
     path("me/notifications/", account.NotificationsView.as_view(), name="v3-notifications"),
     path("me/notifications/mark-all-read/", account.MarkNotificationsReadView.as_view(), name="v3-notifications-read"),
+    re_path(
+        r"^me/likes/(?P<app_id>[0-9]{1,19})/$",
+        account.MeLikeItemView.as_view(),
+        name="v3-me-like-item",
+    ),
+    re_path(
+        r"^collections/(?P<id>[0-9]{1,19})/apps/(?P<app_id>[0-9]{1,19})/$",
+        account.CollectionAppItemView.as_view(),
+        name="v3-collection-app-item",
+    ),
     path("health/", catalog.HealthView.as_view(), name="v3-health"),
     path("search/suggestions/", catalog.SuggestionView.as_view(), name="v3-suggestions"),
     path("", include(router.urls)),
