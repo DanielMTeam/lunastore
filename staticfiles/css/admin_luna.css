@@ -220,7 +220,7 @@ body.luna-admin .app_version_table {
 
 body.luna-admin .app_version_table th,
 body.luna-admin .app_version_table td {
-    text-align: left;
+    text-align: left !important;
     vertical-align: top;
 }
 
@@ -1521,6 +1521,11 @@ body.luna-admin .luna-preview-stage .luna-preview-setup-btn {
 body.luna-admin .luna-preview-dist-box {
     margin-top: 8px;
     padding: 8px !important;
+}
+
+body.luna-admin .luna-preview-stage .download_version_table th,
+body.luna-admin .luna-preview-stage .download_version_table td {
+    text-align: center !important;
 }
 
 body.luna-admin .luna-preview-meta {
