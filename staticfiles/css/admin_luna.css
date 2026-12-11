@@ -1005,13 +1005,80 @@ body.luna-admin #result_list tbody tr.selected {
     background: var(--selected-bg);
 }
 
-body.luna-admin .paginator {
+body.luna-admin #changelist .changelist-footer {
+    margin-top: 8px;
+    padding: 6px 8px;
+    background: var(--darkened-bg);
+    border: 1px solid var(--border-color);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+}
+
+body.luna-admin .paginator,
+body.luna-admin #changelist .paginator {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
     margin-top: 8px;
     padding: 6px 8px;
     background: var(--darkened-bg);
     border: 1px solid var(--border-color);
     font-size: 11px;
     color: var(--body-fg);
+}
+
+body.luna-admin #changelist .changelist-footer .paginator {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+body.luna-admin .paginator ul {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+body.luna-admin .paginator li {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+body.luna-admin #content .paginator a,
+body.luna-admin #content .paginator a:link,
+body.luna-admin #content .paginator a:visited {
+    display: inline-block;
+    padding: 2px 6px !important;
+    text-decoration: none !important;
+    color: var(--link-fg);
+    border-bottom: 2px solid transparent;
+}
+
+body.luna-admin #content .paginator a:hover {
+    border-bottom: 2px solid #7aa0e6;
+}
+
+body.luna-admin .paginator .this-page {
+    display: inline-block;
+    padding: 2px 6px;
+    font-weight: bold;
+    color: var(--body-loud-color);
+    border-bottom: 2px solid var(--primary);
+}
+
+body.luna-admin .paginator a.showall {
+    margin-left: 4px;
+    font-weight: bold;
 }
 
 /* forms & inlines */
@@ -1583,6 +1650,20 @@ html.theme-classic-dark body.luna-admin #changelist .changelist-footer {
     background: #3d3d3d !important;
     color: #e0e0e0 !important;
     border-color: #555555 !important;
+}
+
+html.theme-classic-dark body.luna-admin #changelist .changelist-footer .paginator {
+    background: transparent !important;
+    border: 0 !important;
+}
+
+html.theme-classic-dark body.luna-admin .paginator .this-page {
+    color: #ffffff;
+    border-bottom-color: #ffa84c;
+}
+
+html.theme-classic-dark body.luna-admin #content .paginator a:hover {
+    border-bottom-color: #ffa84c;
 }
 
 html.theme-classic-dark body.luna-admin .action_button_secondary,
