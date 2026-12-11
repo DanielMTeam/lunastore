@@ -1,8 +1,14 @@
 {% extends "admin/change_form.html" %}
-{% load i18n %}
+{% load i18n static %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/stpage.css' %}">
+{% endblock %}
 
 {% block form_top %}
     {{ block.super }}
+    {% include "admin/decline_forms/preview.html" %}
     {% include "admin/decline_forms/comparison.html" %}
 {% endblock %}
 

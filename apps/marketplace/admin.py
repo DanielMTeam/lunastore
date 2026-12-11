@@ -17,6 +17,7 @@ from safedelete.models import HARD_DELETE
 from lunastore.mixins import SafeDeleteAdmin
 from . import translation
 from .admin_comparison import RequestComparisonMixin
+from .admin_preview import RequestPreviewMixin
 from .forms import (
     ApplicationAdminForm,
     DistributionAdminForm,
@@ -529,6 +530,7 @@ class DistributionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
 @admin.register(DistributionCreateRequests)
 class DistributionCreateAdmin(
+        RequestPreviewMixin,
         DistributionRequestSecurityMixin,
         SafeDeleteAdmin,
         TabbedTranslationAdmin):
@@ -634,6 +636,7 @@ class DistributionCreateAdmin(
 
 @admin.register(DistributionEditRequests)
 class DistributionEditRequestAdmin(
+        RequestPreviewMixin,
         RequestComparisonMixin,
         DistributionRequestSecurityMixin,
         SafeDeleteAdmin,
@@ -926,7 +929,7 @@ class ApplicationAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
 
 @admin.register(AppCreateRequests)
-class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
+class AppCreateRequestsAdmin(RequestPreviewMixin, SafeDeleteAdmin, TabbedTranslationAdmin):
     change_list_template = "admin/decline_forms/change_list_custom.html"
     change_form_template = "admin/decline_forms/change_form_custom.html"
 
@@ -1092,7 +1095,7 @@ class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
 
 @admin.register(AppEditRequests)
-class AppEditRequestsAdmin(RequestComparisonMixin, SafeDeleteAdmin, TabbedTranslationAdmin):
+class AppEditRequestsAdmin(RequestPreviewMixin, RequestComparisonMixin, SafeDeleteAdmin, TabbedTranslationAdmin):
     change_list_template = "admin/decline_forms/change_list_custom.html"
     change_form_template = "admin/decline_forms/change_form_custom.html"
 

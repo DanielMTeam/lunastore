@@ -303,3 +303,139 @@ class AdminLunaUIRenderTest(TestCase):
             self.assertEqual(edit_resp.status_code, 200)
             self.assertContains(edit_resp, "<h1>Редактирование: Пользователь</h1>")
             self.assertNotContains(edit_resp, "Изменить Пользователь")
+
+    def test_app_request_change_pages_render_real_storepage_preview(self):
+        from apps.marketplace.models import (
+            AppCreateRequests,
+            AppEditRequests,
+            Application,
+            Platform,
+        )
+
+        platform, _created = Platform.objects.get_or_create(
+            code="winxp-preview",
+            defaults={"name": "Windows XP"},
+        )
+        create_req = AppCreateRequests.objects.create(
+            user=self.superuser,
+            title_ru="Тестовое приложение",
+            title_en="Test App",
+            slogan_ru="**Супер** слоган",
+            description_ru="Описание **жирным** <script>alert(1)</script>",
+            requirements_ru="Pentium III",
+            original_author="DM Team",
+            icon_path="icons/test.png",
+            screenshots=["screens/one.png"],
+        )
+        create_req.platforms.add(platform)
+
+        self.client.force_login(self.superuser)
+        resp = self.client.get(reverse("admin:marketplace_appcreaterequests_change", args=[create_req.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "stpage.css")
+        self.assertContains(resp, "luna-preview-stage")
+        self.assertContains(resp, "st_general_card")
+        self.assertContains(resp, "Тестовое приложение")
+        self.assertContains(resp, "Test App")
+        self.assertContains(resp, "<b>Супер</b> слоган")
+        self.assertContains(resp, "<b>жирным</b>")
+        self.assertNotContains(resp, "<script>alert(1)</script>")
+        self.assertContains(resp, "icons/test.png")
+        self.assertContains(resp, "screens/one.png")
+
+        app = Application.objects.create(
+            user=self.superuser,
+            title_ru="Старое имя",
+            description_ru="Старое описание",
+            requirements_ru="Win98",
+            icon_path="icons/existing.png",
+            screenshots=["screens/existing.png"],
+        )
+        app.platforms.add(platform)
+        edit_req = AppEditRequests.objects.create(
+            target_application=app,
+            user=self.superuser,
+            title_ru="Новое имя",
+            description_ru="Новое описание",
+            requirements_ru="WinXP",
+            icon_path="",
+            screenshots=None,
+        )
+        edit_req.platforms.add(platform)
+
+        edit_resp = self.client.get(reverse("admin:marketplace_appeditrequests_change", args=[edit_req.pk]))
+        self.assertEqual(edit_resp.status_code, 200)
+        self.assertContains(edit_resp, "Новое имя")
+        self.assertContains(edit_resp, "icons/existing.png")
+        self.assertContains(edit_resp, "screens/existing.png")
+
+    def test_dist_request_change_pages_render_real_download_list_preview(self):
+        from apps.marketplace.models import (
+            Application,
+            Distribution,
+            DistributionCreateRequests,
+            DistributionEditRequests,
+            Platform,
+        )
+
+        platform, _created = Platform.objects.get_or_create(
+            code="win2k-preview",
+            defaults={"name": "Windows 2000"},
+        )
+        app = Application.objects.create(
+            user=self.superuser,
+            title_ru="Утилита",
+            slogan_ru="Быстрый запуск",
+            description_ru="Описание",
+            requirements_ru="Win2000",
+            icon_path="icons/util.png",
+        )
+        app.platforms.add(platform)
+
+        dist_req = DistributionCreateRequests.objects.create(
+            app=app,
+            platform=platform,
+            user=self.superuser,
+            version="2.0.1",
+            url="https://example.com/util-2.0.1.exe",
+            virustotal_url="https://www.virustotal.com/gui/file/abc",
+            changelog_ru="**Исправлены** баги",
+            changelog_en="**Fixed** bugs",
+        )
+        dist_req.platforms.add(platform)
+
+        self.client.force_login(self.superuser)
+        resp = self.client.get(reverse("admin:marketplace_distributioncreaterequests_change", args=[dist_req.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "stpage.css")
+        self.assertContains(resp, "download_version_table")
+        self.assertContains(resp, "2.0.1")
+        self.assertContains(resp, "Windows 2000")
+        self.assertContains(resp, "<b>Исправлены</b> баги")
+        self.assertContains(resp, "<b>Fixed</b> bugs")
+        self.assertContains(resp, "https://example.com/util-2.0.1.exe")
+
+        dist = Distribution.objects.create(
+            app=app,
+            platform=platform,
+            version="1.0.0",
+            cdn_file_id=77,
+            changelog_ru="Первый релиз",
+        )
+        dist.platforms.add(platform)
+        dist_edit = DistributionEditRequests.objects.create(
+            app=app,
+            target_distribution=dist,
+            platform=platform,
+            user=self.superuser,
+            version="1.0.1",
+            cdn_file_id=None,
+            changelog_ru="Правка **описания**",
+        )
+        dist_edit.platforms.add(platform)
+
+        edit_resp = self.client.get(reverse("admin:marketplace_distributioneditrequests_change", args=[dist_edit.pk]))
+        self.assertEqual(edit_resp.status_code, 200)
+        self.assertContains(edit_resp, "download_version_table")
+        self.assertContains(edit_resp, "1.0.1")
+        self.assertContains(edit_resp, "Правка <b>описания</b>")

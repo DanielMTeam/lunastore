@@ -14,21 +14,7 @@
     <div class="separator_store"></div>
 
     <div class="section">
-        <div class="st_general_card">
-            <div class="st_app_icon" style="width: 48px; height: 48px;">
-                {% if icon_url %}
-                    <img src="{{ icon_url }}" alt="{{ app.title }}" width="48" height="48" style="display: block; border: 0;">
-                {% else %}
-                    <img src="{% static 'img/noavatar_64.jpg' %}" alt="{{ app.title }}" width="48" height="48" style="display: block; border: 0;">
-                {% endif %}
-            </div>
-
-            <div class="st_precard">
-                <div class="st_card_title">{{ app.title }}</div>
-                <div class="st_card_desc">{{ slogan|default:description|truncatechars:100|render_markdown }}</div>
-            </div>
-            <div class="st_clearb"></div>
-        </div>
+        {% include "includes/download_app_header.html" %}
 
         {% if not is_under_dmca %}
         <div class="st_other_card">
@@ -84,42 +70,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% for dist in distributions %}
-                        <tr>
-                            <td>{% if dist.is_latest %}<b>{{ dist.version }}</b>{% else %}{{ dist.version }}{% endif %} — {% for platform in dist.platforms %}{{ platform }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
-                            <td>{{ dist.published }}</td>
-                            <td>
-                                {% if dist.has_download %}
-                                    {% if is_proxy_enabled and dist.is_external %}
-                                        <a href="{{ dist.link }}?proxy=1">{% trans "PAGE_DOWNLOAD_DL_ACTION" %} (proxy)</a><br>
-                                        <a href="{{ dist.link }}" style="font-size: 0.9em; color: #666;">{% trans "PAGE_DOWNLOAD_DL_ACTION" %}</a>
-                                    {% else %}
-                                        <a href="{{ dist.link }}">{% trans "PAGE_DOWNLOAD_DL_ACTION" %}</a>
-                                    {% endif %}
-                                {% else %}
-                                    —
-                                {% endif %}
-                                {% if can_submit_distribution %}
-                                <br><a href="{% url 'distribution_edit' dist_pk=dist.id %}">{% trans "COMMUNITY_PROPOSE_EDIT" %}</a>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        <tr class="changelog-row">
-                            <td colspan="3">
-                                <small>
-                                    {% if dist.changelog %}
-                                        {{ dist.changelog|render_markdown }}
-                                    {% else %}
-                                        {% trans "PAGE_DOWNLOAD_NO_NOTES" %}
-                                    {% endif %}
-                                </small>
-                            </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="3">{% trans "PAGE_DOWNLOAD_NO_DISTRIBUTIONS" %}</td>
-                        </tr>
-                        {% endfor %}
+                        {% include "includes/download_version_rows.html" %}
                     </tbody>
                 </table>
                 {% if page_obj.has_other_pages %}

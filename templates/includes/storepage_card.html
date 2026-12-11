@@ -1,0 +1,208 @@
+{% load static i18n markdown_tags %}
+<div class="st_general_card">
+
+    {% if not is_preview and not is_dmca %}
+    <div class="st_collection_wrap">
+        <div class="likewrap">
+            {% if user.is_authenticated %}
+            <form method="post" action="{% url 'collections' %}?act=toggle_like" class="like_form">
+                {% csrf_token %}
+                <input type="hidden" name="appid" value="{{ app_id }}">
+                <button type="submit" class="lbtnlink like_submit">
+                    <table class="like{% if is_liked %} activelike{% endif %}" cellpadding="0" cellspacing="0">
+                        <tr>
+                            <td class="icon"></td>
+                            <td class="text">{% if is_liked %}{% trans "PAGE_COLLECTION_ACTION_REMOVE_APP" %}{% else %}{% trans "PAGE_APP_ADD_TO_COLLECTION" %}{% endif %}</td>
+                            <td class="likecounter">{{ likes_count }}</td>
+                            <td class="right"></td>
+                        </tr>
+                    </table>
+                </button>
+            </form>
+            {% else %}
+            <a href="{% url 'login' %}?next={% url 'app' %}?id={{ app_id }}" class="lbtnlink">
+                <table class="like{% if is_liked %} activelike{% endif %}" cellpadding="0" cellspacing="0">
+                    <tr>
+                        <td class="icon"></td>
+                        <td class="text">{% if is_liked %}{% trans "PAGE_COLLECTION_ACTION_REMOVE_APP" %}{% else %}{% trans "PAGE_APP_ADD_TO_COLLECTION" %}{% endif %}</td>
+                        <td class="likecounter">{{ likes_count }}</td>
+                        <td class="right"></td>
+                    </tr>
+                </table>
+            </a>
+            {% endif %}
+        </div>
+        <div class="st_to_collection">
+            {% if user.is_authenticated %}
+            <a href="{% url 'collections' %}?act=add&appid={{ app_id }}">{% trans "PAGE_APP_TO_COLLECTION" %}</a>
+            {% else %}
+            <a href="{% url 'login' %}?next={% url 'collections' %}?act=add%26appid={{ app_id }}">{% trans "PAGE_APP_TO_COLLECTION" %}</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="st_app_icon" style="width: 64px; height: 64px; margin-right: 10px; float: left;">
+        {% if icon_path %}
+            <img src="{{ icon_url }}" alt="{{ title }}" width="64" height="64" style="display: block; border: 0;">
+        {% else %}
+            <img src="{% static 'img/noavatar_64.jpg' %}" alt="{{ title }}" width="64" height="64" style="display: block; border: 0;">
+        {% endif %}
+    </div>
+
+    <div class="st_app_precard">
+        <div class="st_card_title st_app_title" title="{{ title|escapejs }}">{{ title }}</div>
+        <div class="st_card_desc" style="font-size: 13px; margin-bottom: 2px;">{{ slogan|render_markdown }}</div>
+        <div class="st_card_author" style="font-size: 11px;">
+            {% trans "PAGE_APP_LABEL_AUTHOR" %}
+            {% if developer_id %}
+                {% if is_preview %}
+                    <a href="{{ developer_profile_url }}" target="_blank" rel="noopener">{{ developer_name }}</a>
+                {% else %}
+                    <a href="{% url 'profile' %}?id={{ developer_id }}">{{ developer_name }}</a>
+                {% endif %}
+            {% else %}
+                {{ developer_name }}
+            {% endif %}<br>
+            {% trans "PAGE_APP_LABEL_ORIGINAL_AUTHOR" %} {{ original_author }}
+        </div>
+    </div>
+
+    <div class="st_clearb"></div>
+
+    {% if not is_dmca %}
+    <div class="st_app_actions">
+
+        {% if is_demo %}
+            {% if price > 0 %}
+                <div class="st_price demo" style="line-height: 28px; margin: 0;">
+                    {% trans "PAGE_APP_PRICE_DEMO_WITH_COST" %} ${{ price }}
+                </div>
+            {% else %}
+                <div class="st_price demo" style="line-height: 28px; margin: 0;">
+                    {% trans "PAGE_APP_PRICE_DEMO_FREE" %}
+                </div>
+            {% endif %}
+        {% else %}
+            <div class="st_price free" style="line-height: 28px; margin: 0;">
+                {% if price > 0 %}
+                    {% trans "PAGE_APP_PRICE_PAID" %} ${{ price }}
+                {% else %}
+                    {% trans "PAGE_APP_PRICE_FREE" %}
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <div class="setup" style="float: left;">
+            {% if is_preview %}
+            <span class="luna-preview-setup-btn" style="display: block; height: 28px;">
+                <div class="setup_button_img" style="float: left; margin: 0;"></div>
+                <div class="st_inst_button" style="float: left; margin: 0 0 0 8px; line-height: 28px;">
+                    {% if price > 0 and not is_demo %}
+                        {% trans "PAGE_APP_BTN_BUY" %}
+                    {% else %}
+                        {% trans "PAGE_APP_BTN_INSTALL" %}
+                    {% endif %}
+                </div>
+            </span>
+            {% else %}
+            <a href="{{ download_page_url }}" style="display: block; text-decoration: none; height: 28px;">
+                <div class="setup_button_img" style="float: left; margin: 0;"></div>
+                <div class="st_inst_button" style="float: left; margin: 0 0 0 8px; line-height: 28px;">
+                    {% if price > 0 and not is_demo %}
+                        {% trans "PAGE_APP_BTN_BUY" %}
+                    {% else %}
+                        {% trans "PAGE_APP_BTN_INSTALL" %}
+                    {% endif %}
+                </div>
+            </a>
+            {% endif %}
+        </div>
+
+        <div class="st_clearb"></div>
+    </div>
+    {% endif %}
+</div>
+
+<div class="st_headerline"></div>
+
+{% if is_demo or is_dmca %}
+<div class="st_general_card">
+    {% if is_demo %}
+    <div class="splash">
+        <div class="alert_splash">
+            <div class="warning_icon_small"></div>
+            <div class="splash_text">{% trans "PAGE_APP_MSG_DEMO_WARNING" %}</div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if is_dmca %}
+    <div class="splash">
+        <div class="error_splash">
+            <div class="error_icon_small"></div>
+            <div class="splash_text">{% trans "PAGE_APP_MSG_DMCA_ERROR" %}</div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% for badge in badges %}
+    {% if badge.predefined_style == 'editor_choice' %}
+        <div class="app_badge" id="editor_choice"><li id="award">{{ badge.name }}</li></div>
+    {% elif badge.predefined_style == 'verified' %}
+        <div class="app_badge" id="verified"><li id="official">{{ badge.name }}</li></div>
+    {% elif badge.predefined_style == 'exclusive' %}
+        <div class="app_badge" id="exclusive"><li id="exclusive">{{ badge.name }}</li></div>
+    {% else %}
+        <div class="app_badge" style="{% if badge.icon_class %}padding: 1px 5px;{% endif %} background-color: {{ badge.bg_color }}; color: {{ badge.text_color }}; border-top: 1px solid {{ badge.border_color }}; border-bottom: 1px solid {{ badge.border_color }};">
+            {% if badge.icon_class %}
+                <div class="sidebar" style="float: none; width: auto;"><li class="{{ badge.icon_class }} custom_icon" style="color: {{ badge.text_color }}"><span style="position: relative; top: -2px;">{{ badge.name }}</span></li></div>
+            {% elif badge.icon_text %}
+                {{ badge.icon_text }} {{ badge.name }}
+            {% else %}
+                {{ badge.name }}
+            {% endif %}
+        </div>
+    {% endif %}
+{% endfor %}
+
+<div class="st_details_row">
+    <div class="st_other_card">
+        <h2>{% trans "PAGE_APP_SECTION_SCREENSHOTS" %}</h2>
+        <div class="separator_store"></div>
+
+        <div class="st_screenshots_container">
+            {% for screenshot_url in screenshot_urls %}
+                <div class="st_scr">
+                    {% if is_preview %}
+                    <a href="{{ screenshot_url }}" target="_blank" rel="noopener">
+                        <img src="{{ screenshot_url }}" alt="{% trans 'PAGE_APP_IMG_ALT_SCREENSHOT' %}" style="width: 120px; height: 90px; border: 0; object-fit: cover;">
+                    </a>
+                    {% else %}
+                    <a href="{{ screenshot_url }}" class="thickbox" rel="gallery-screenshots">
+                        <img src="{{ screenshot_url }}" alt="{% trans 'PAGE_APP_IMG_ALT_SCREENSHOT' %}" style="width: 120px; height: 90px; border: 0;">
+                    </a>
+                    {% endif %}
+                </div>
+            {% empty %}
+                <p>{% trans "PAGE_APP_MSG_NO_SCREENSHOTS" %}</p>
+            {% endfor %}
+            <div class="st_clearb"></div>
+        </div>
+    </div>
+
+    <div class="st_details_column">
+        <div class="st_other_card">
+            <h2>{% trans "PAGE_APP_SECTION_DESC" %}</h2>
+            <div class="separator_store"></div>
+            <div class="st_desc">{{ description|render_markdown }}</div>
+        </div>
+        <div class="st_other_card">
+            <h2>{% trans "PAGE_APP_SECTION_REQ" %}</h2>
+            <div class="separator_store"></div>
+            <div class="st_desc">{{ requirements|render_markdown }}</div>
+        </div>
+    </div>
+</div>

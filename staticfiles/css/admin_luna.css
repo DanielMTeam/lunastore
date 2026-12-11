@@ -1428,6 +1428,105 @@ body.luna-admin #content .ui-tabs .ui-tabs-panel .form-row {
     overflow-wrap: anywhere;
 }
 
+/* request live preview */
+.luna-preview {
+    margin-bottom: 12px;
+}
+
+body.luna-admin .luna-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 0;
+}
+
+.luna-preview-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 3px;
+}
+
+body.luna-admin button.luna-preview-tab,
+html.theme-windows7 body.luna-admin button.luna-preview-tab {
+    margin: 0;
+    padding: 2px 7px;
+    font: bold 11px var(--font-family-primary);
+    line-height: 1.3;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 0;
+    background: rgba(0, 0, 0, 0.18);
+    color: #ffffff;
+    cursor: pointer;
+    opacity: 0.6;
+}
+
+body.luna-admin button.luna-preview-tab.has-content,
+html.theme-windows7 body.luna-admin button.luna-preview-tab.has-content {
+    opacity: 0.92;
+}
+
+body.luna-admin button.luna-preview-tab:hover,
+html.theme-windows7 body.luna-admin button.luna-preview-tab:hover {
+    opacity: 1;
+}
+
+body.luna-admin button.luna-preview-tab.active,
+html.theme-windows7 body.luna-admin button.luna-preview-tab.active {
+    opacity: 1;
+    background: #ffffff;
+    color: #000000;
+    border-color: #ffffff;
+    border-top: 2px solid #ffa84c;
+}
+
+body.luna-admin .luna-preview-body {
+    padding: 0 !important;
+}
+
+body.luna-admin .luna-preview-stage {
+    background: #ffffff;
+    color: #000000;
+}
+
+.luna-preview-pane {
+    display: none;
+}
+
+.luna-preview-pane.active {
+    display: block;
+}
+
+body.luna-admin .luna-preview-stage .st_precard {
+    width: auto;
+    max-width: calc(100% - 70px);
+}
+
+body.luna-admin .luna-preview-stage .st_desc {
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+body.luna-admin .luna-preview-stage .luna-preview-setup-btn {
+    color: #000000;
+    cursor: default;
+}
+
+body.luna-admin .luna-preview-dist-box {
+    margin-top: 8px;
+    padding: 8px !important;
+}
+
+body.luna-admin .luna-preview-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    padding: 8px 10px;
+    border-top: 1px solid var(--hairline-color);
+    font-size: 11px;
+    color: var(--body-quiet-color);
+}
+
 /* dark theme overrides */
 html.theme-classic-dark body.luna-admin .sidebar_menu a#active {
     background-color: #2d2d2d !important;
@@ -1525,6 +1624,27 @@ html.theme-classic-dark body.luna-admin .md-preview {
     background: #2b2b2b;
     color: #f0f0f0;
     border-color: #555555;
+}
+
+html.theme-classic-dark body.luna-admin .luna-preview-stage {
+    background: #323232;
+    color: #f0f0f0;
+}
+
+html.theme-classic-dark body.luna-admin .luna-preview-stage .st_scr {
+    background: #242424;
+    border-color: #555555;
+}
+
+html.theme-classic-dark body.luna-admin .luna-preview-stage .luna-preview-setup-btn {
+    color: #ffffff;
+}
+
+html.theme-classic-dark body.luna-admin button.luna-preview-tab.active {
+    background: #323232;
+    color: #ffffff;
+    border-color: #666666;
+    border-top: 2px solid #ffa84c;
 }
 
 @media (max-width: 900px) {
