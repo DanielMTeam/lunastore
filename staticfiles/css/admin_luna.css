@@ -859,12 +859,13 @@ body.luna-admin .luna-search-form {
 
 body.luna-admin .luna-search-row {
     display: flex;
-    align-items: stretch;
+    align-items: center;
     gap: 6px;
     flex: 1 1 280px;
     max-width: 520px;
 }
 
+body.luna-admin #toolbar #searchbar,
 body.luna-admin #toolbar .luna-search-input {
     flex: 1 1 auto;
     width: auto;
@@ -873,15 +874,19 @@ body.luna-admin #toolbar .luna-search-input {
     padding: 0 8px;
     line-height: 24px;
     font: 12px var(--font-family-primary);
+    border-radius: 0;
     box-sizing: border-box;
     margin: 0;
+    vertical-align: middle;
 }
 
+body.luna-admin #toolbar #searchbar-submit,
 body.luna-admin #toolbar .luna-search-btn {
     height: 26px;
     padding: 0 12px;
     line-height: 24px;
     font: bold 12px var(--font-family-primary);
+    border-radius: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
