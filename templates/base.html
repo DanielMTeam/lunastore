@@ -194,11 +194,17 @@
                         </a></li>
                         {% endif %}
                         <li><a class="collections" {% if route == 'collections' %}id="active" {% endif %} href="{% url 'collections' %}">{% trans "BASE_SIDEBAR_ACCOUNT_COLLECTIONS" %}</a></li>
-                        {% if user.is_staff %}
-                        <li><a class="admin" href="{% url 'admin_redirect' %}">{% trans "BASE_SIDEBAR_ACCOUNT_ADMINBTN" %}</a></li>
-                        {% endif %}
                     </ul>
                     {% endwith %}
+                </div>
+                {% endif %}
+
+                {% if user.is_authenticated and user.is_staff %}
+                <div class="boxhead_primary"><b>{% trans "BASE_SIDEBAR_ACCOUNT_ADMINBTN" %}</b></div>
+                <div class="box">
+                    <ul class="sidebar_menu">
+                        <li><a class="admin" href="{% url 'admin_redirect' %}">{% trans "PAGE_ADMIN_PANEL_DASHBOARD" %}</a></li>
+                    </ul>
                 </div>
                 {% endif %}
 

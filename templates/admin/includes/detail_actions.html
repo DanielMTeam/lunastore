@@ -1,0 +1,22 @@
+{% if detail_actions and not is_popup %}
+<div class="luna-detail-actions">
+    <div class="luna-btn-row">
+        {% for act in detail_actions %}
+            {% if act.method == 'GET' %}
+            <a href="{{ act.url }}"
+               class="action_button{% if act.variant == 'approve' %} luna-btn-approve{% elif act.variant == 'danger' %} luna-btn-danger{% elif act.variant == 'warning' %} luna-btn-warning{% endif %}">
+                {{ act.title }}
+            </a>
+            {% else %}
+            <form method="post" action="{{ act.url }}" class="luna-detail-action-form" data-detail-action="{{ act.name }}">
+                {% csrf_token %}
+                <button type="submit"
+                        class="action_button{% if act.variant == 'approve' %} luna-btn-approve{% elif act.variant == 'danger' %} luna-btn-danger{% elif act.variant == 'warning' %} luna-btn-warning{% endif %}">
+                    {{ act.title }}
+                </button>
+            </form>
+            {% endif %}
+        {% endfor %}
+    </div>
+</div>
+{% endif %}

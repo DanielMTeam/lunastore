@@ -1,0 +1,7 @@
+{% load i18n %}
+<form action="{% url 'set_language' %}" method="post" class="luna-dm-lang-form">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ redirect_to }}">
+    <input type="hidden" name="language" value="{% if language_code %}{{ language_code }}{% else %}{{ language.code }}{% endif %}">
+    <button type="submit" class="luna-dm-lang-btn">{% if language_label %}{{ language_label }}{% else %}{{ language.name_local }}{% endif %}</button>
+</form>

@@ -1,12 +1,16 @@
 {% extends "admin/base_site.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "PAGE_403_BROWSER_TITLE" %}{% endblock %}
+{% block title %}{% trans "PAGE_403_BROWSER_TITLE" %} | LunaStore Admin{% endblock %}
+{% block page_header %}{% endblock %}
 
 {% block content %}
-    <div class="flex flex-col gap-3">
-        <h1 class="text-xl font-semibold">{% trans "PAGE_403_BROWSER_TITLE" %}</h1>
-        <p>{{ exception|default:_('PAGE_403_DEFAULT_MESSAGE') }}</p>
-        <p><a href="{% url 'admin:index' %}" class="underline">{% trans "Home" %}</a></p>
+<div class="delete_account_block">403 — {% trans "PAGE_403_BROWSER_TITLE" %}</div>
+<div class="delete_account_content error_layout">
+    <div class="error_splash">
+        <div class="error_icon_small"></div>
+        <div class="splash_text">{{ exception|default:_('PAGE_403_DEFAULT_MESSAGE') }}</div>
     </div>
+    <a href="{% url 'admin:index' %}" class="action_button">{% trans "Home" %}</a>
+</div>
 {% endblock %}

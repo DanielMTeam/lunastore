@@ -27,7 +27,7 @@ from .models import (
     Collection,
 )
 from apps.core.mixins import CDNTokenValidationMixin
-from apps.marketplace.widgets import UnfoldMarkdownTextareaWidget
+from apps.marketplace.widgets import LunaMarkdownTextareaWidget
 from apps.user.forms import PasswordConfirmationForm
 
 _TRANS_FIELDS = ["title", "slogan", "description", "requirements", "changelog"]
@@ -682,9 +682,9 @@ class ApplicationAdminForm(forms.ModelForm, CDNTokenValidationMixin):
         fields = "__all__"
         # use textarea so admin save keeps newlines/indentation
         widgets = get_translated_widgets_dict({
-            "description": UnfoldMarkdownTextareaWidget(attrs={"rows": 10}),
-            "requirements": UnfoldMarkdownTextareaWidget(attrs={"rows": 8}),
-            "slogan": UnfoldMarkdownTextareaWidget(attrs={"rows": 3}),
+            "description": LunaMarkdownTextareaWidget(attrs={"rows": 10}),
+            "requirements": LunaMarkdownTextareaWidget(attrs={"rows": 8}),
+            "slogan": LunaMarkdownTextareaWidget(attrs={"rows": 3}),
         })
 
     def clean_platforms(self):
@@ -820,7 +820,7 @@ class DistributionAdminForm(forms.ModelForm):
         model = Distribution
         fields = "__all__"
         widgets = get_translated_widgets_dict({
-            "changelog": UnfoldMarkdownTextareaWidget(attrs={"rows": 3}),
+            "changelog": LunaMarkdownTextareaWidget(attrs={"rows": 3}),
         })
 
     def __init__(self, *args, **kwargs):

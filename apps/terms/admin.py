@@ -1,15 +1,14 @@
 from django.contrib import admin
 from django.db import models
-from unfold.contrib.forms.widgets import WysiwygWidget
 
-from unfold.admin import ModelAdmin
+from apps.marketplace.widgets import LunaMarkdownTextareaWidget
+from lunastore.admin_site import LunaModelAdmin
 
 from .models import LegalDocument
 
 
-# Register your models here.
 @admin.register(LegalDocument)
-class LegalDocumentAdmin(ModelAdmin):
+class LegalDocumentAdmin(LunaModelAdmin):
     list_display = ("doc_type", "language", "last_updated")
     list_filter = ("doc_type", "language")
 
@@ -17,6 +16,12 @@ class LegalDocumentAdmin(ModelAdmin):
 
     formfield_overrides = {
         models.TextField: {
-            "widget": WysiwygWidget,
+            "widget": LunaMarkdownTextareaWidget(attrs={"rows": 14}),
         }
     }
+
+    class Media:
+        js = (
+            "js/markdown_client.js",
+            "js/markdown_editor.js",
+        )

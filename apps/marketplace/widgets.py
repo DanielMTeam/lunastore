@@ -1,9 +1,14 @@
-"""admin widgets for marketplace forms."""
-
-from unfold.widgets import UnfoldAdminTextareaWidget
+from django import forms
 
 
-class UnfoldMarkdownTextareaWidget(UnfoldAdminTextareaWidget):
-    # unfold textarea with markdown toolbar for admin editors
+# textarea with native lunastore markdown toolbar
+class LunaMarkdownTextareaWidget(forms.Textarea):
+    template_name = "admin/widgets/markdown_textarea.html"
 
-    template_name = "unfold/widgets/markdown_textarea.html"
+    def build_attrs(self, base_attrs, extra_attrs=None):
+        attrs = super().build_attrs(base_attrs, extra_attrs)
+        classes = attrs.get("class", "").split()
+        if "md-textarea" not in classes:
+            classes.append("md-textarea")
+        attrs["class"] = " ".join(classes)
+        return attrs

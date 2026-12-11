@@ -58,7 +58,6 @@ def debug_info(request):
             "djangorestframework",
             "drf-spectacular",
             "mozilla-django-oidc",
-            "django-unfold",
             "django-simple-captcha",
             "django-cleanup",
             "django-safedelete",

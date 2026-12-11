@@ -6,9 +6,7 @@ from django.contrib.auth.models import Group
 from django.db import models
 from django.shortcuts import redirect, render
 from django.utils.html import format_html
-from unfold import admin as unfold_admin
-from unfold.contrib.forms.widgets import WysiwygWidget
-from unfold.decorators import action
+from lunastore.admin_site import LunaModelAdmin, action
 from django.http import HttpResponseNotAllowed, HttpResponseRedirect
 from django.core.exceptions import PermissionDenied
 from django.urls import reverse
@@ -39,7 +37,7 @@ from .tasks import CACHE_KEY
 
 
 @admin.register(User)
-class UserAdmin(BaseUserAdmin, unfold_admin.ModelAdmin):
+class UserAdmin(BaseUserAdmin, LunaModelAdmin):
     fieldsets = (("Основная информация",
                   {"fields": ("username",
                               "email",
@@ -93,8 +91,7 @@ class UserAdmin(BaseUserAdmin, unfold_admin.ModelAdmin):
     def display_username(self, obj):
         return obj.username
 
-    @action(description="Принудительно отключить 2FA", icon="lock_open",
-            attrs={"class": "bg-warning-600 text-white"})
+    @action(description="Принудительно отключить 2FA", variant="warning")
     def disable_2fa(self, request, queryset):
         targets = list(queryset.only("id", "username"))
         count = queryset.update(totp_enabled=False, totp_secret=None)
@@ -109,8 +106,7 @@ class UserAdmin(BaseUserAdmin, unfold_admin.ModelAdmin):
             request,
             f"2FA успешно отключен для {count} пользователей.")
 
-    @action(description="Войти от имени пользователя", icon="login",
-            attrs={"class": "bg-primary-600 text-white"})
+    @action(description="Войти от имени пользователя", permissions=["view"], variant="primary", method="GET")
     def login_as_user(self, request, object_id):
         if request.method not in ("GET", "POST"):
             return HttpResponseNotAllowed(["GET", "POST"])
@@ -263,7 +259,7 @@ class UserBanAdmin(SafeDeleteAdmin):
 admin.site.unregister(Group)
 
 
-class GroupAdmin(unfold_admin.ModelAdmin):
+class GroupAdmin(LunaModelAdmin):
     form = AddToGroupForm
     filter_horizontal = ["permissions",]
 
@@ -324,11 +320,7 @@ class DevRequestsAdmin(SafeDeleteAdmin):
 
     user_info_link.short_description = ""
 
-    @action(
-        description="Одобрить заявку",
-        icon="check_circle",
-        attrs={"class": "bg-success-600 text-white"},
-    )
+    @action(description="Одобрить заявку", variant="approve")
     def approve_request(
             self,
             request,
@@ -366,11 +358,7 @@ class DevRequestsAdmin(SafeDeleteAdmin):
         opts = self.model._meta
         return redirect(f"admin:{opts.app_label}_{opts.model_name}_changelist")
 
-    @action(
-        description="Отклонить заявку",
-        icon="cancel",
-        attrs={"class": "bg-error-600 text-white"},
-    )
+    @action(description="Отклонить заявку", variant="danger")
     def reject_request(self, request, queryset=None, object_id=None, **kwargs):
         if queryset is None:
             queryset = self.get_queryset(request).filter(pk=object_id)
@@ -443,13 +431,13 @@ class BlacklistedUsernameAdmin(SafeDeleteAdmin):
 
 
 @admin.register(InviteToken)
-class InviteTokenAdmin(unfold_admin.ModelAdmin):
+class InviteTokenAdmin(LunaModelAdmin):
     list_display = ("owner", "code", "created_at")
     list_filter = ("created_at",)
 
 
 @admin.register(NoSpamRule)
-class NoSpamRuleAdmin(unfold_admin.ModelAdmin):
+class NoSpamRuleAdmin(LunaModelAdmin):
     list_display = (
         "name",
         "is_enabled",
@@ -463,7 +451,6 @@ class NoSpamRuleAdmin(unfold_admin.ModelAdmin):
     list_filter = ("is_enabled", "action", "match_type", "is_permanent", "ban_by_ip")
     actions = ("enable_rules", "disable_rules")
     actions_detail = ("enable_rule_detail", "disable_rule_detail")
-    list_filter_submit = True
     fieldsets = (
         (
             "Как работать",
@@ -572,11 +559,7 @@ class NoSpamRuleAdmin(unfold_admin.ModelAdmin):
         self._log_rules_toggle(request, rules, enabled=False)
         self.message_user(request, f"Выключено правил: {count}", level=messages.SUCCESS)
 
-    @action(
-        description="Включить правило",
-        icon="toggle_on",
-        attrs={"class": "bg-success-600 text-white"},
-    )
+    @action(description="Включить правило", variant="approve")
     def enable_rule_detail(self, request, object_id):
         rule = self.get_object(request, object_id)
         if rule is None:
@@ -588,11 +571,7 @@ class NoSpamRuleAdmin(unfold_admin.ModelAdmin):
         self.message_user(request, f"Правило «{rule.name}» включено.", level=messages.SUCCESS)
         return redirect(reverse("admin:user_nospamrule_change", args=[object_id]))
 
-    @action(
-        description="Выключить правило",
-        icon="toggle_off",
-        attrs={"class": "bg-warning-600 text-white"},
-    )
+    @action(description="Выключить правило", variant="warning")
     def disable_rule_detail(self, request, object_id):
         rule = self.get_object(request, object_id)
         if rule is None:
@@ -606,7 +585,7 @@ class NoSpamRuleAdmin(unfold_admin.ModelAdmin):
 
 
 @admin.register(NoSpamEvent)
-class NoSpamEventAdmin(unfold_admin.ModelAdmin):
+class NoSpamEventAdmin(LunaModelAdmin):
     list_display = ("created_at", "entrypoint", "action", "ip", "user", "rule", "reason")
     search_fields = ("entrypoint", "reason", "ip", "matched_value")
     list_filter = ("entrypoint", "action", "created_at")
@@ -658,7 +637,7 @@ class LunaPassportLinkAdmin(SafeDeleteAdmin):
 
 
 @admin.register(OIDCIdentity)
-class OIDCIdentityAdmin(unfold_admin.ModelAdmin):
+class OIDCIdentityAdmin(LunaModelAdmin):
     list_display = ("user", "issuer", "subject")
     autocomplete_fields = ("user",)
 

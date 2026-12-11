@@ -1,0 +1,16 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}500 | LunaStore Admin{% endblock %}
+{% block page_header %}{% endblock %}
+
+{% block content %}
+<div class="delete_account_block">500 — Внутренняя ошибка сервера</div>
+<div class="delete_account_content error_layout">
+    <div class="error_splash">
+        <div class="error_icon_small"></div>
+        <div class="splash_text">Внутренняя ошибка сервера в панели администратора. Попробуйте повторить действие позже.</div>
+    </div>
+    <a href="{% url 'admin:index' %}" class="action_button">{% trans "Home" %}</a>
+</div>
+{% endblock %}

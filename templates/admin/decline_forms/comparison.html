@@ -1,13 +1,33 @@
 {% load i18n %}
 {% if request_comparison != None %}
-<section class="luna-comparison" aria-labelledby="comparison-heading">
-    <h2 id="comparison-heading">{% trans "PAGE_ADMIN_PANEL_PROPOSED_CHANGES" %}</h2>
-    {% if original.status != 'pending' %}<p class="luna-muted">{% trans "PAGE_ADMIN_PANEL_COMPARISON_PROCESSED_HELP" %}</p>{% endif %}
-    {% if request_comparison %}
-    <table>
-        <thead><tr><th scope="col">{% trans "PAGE_ADMIN_PANEL_FIELD" %}</th><th scope="col">{% trans "PAGE_ADMIN_PANEL_CURRENT" %}</th><th scope="col">{% trans "PAGE_ADMIN_PANEL_AFTER_APPROVAL" %}</th></tr></thead>
-        <tbody>{% for row in request_comparison %}<tr><th scope="row">{{ row.label }}</th><td>{{ row.current }}</td><td>{{ row.proposed }}</td></tr>{% endfor %}</tbody>
-    </table>
-    {% else %}<p class="luna-muted">{% trans "PAGE_ADMIN_PANEL_COMPARISON_NO_CHANGES" %}</p>{% endif %}
+<section class="luna-comparison" aria-labelledby="comparison-heading" style="margin-bottom: 12px;">
+    <div class="home_block" id="comparison-heading" style="margin-top: 0;">{% trans "PAGE_ADMIN_PANEL_PROPOSED_CHANGES" %}</div>
+    <div class="home_block_content">
+        {% if original.status != 'pending' %}
+        <div class="info_splash_noicon">{% trans "PAGE_ADMIN_PANEL_COMPARISON_PROCESSED_HELP" %}</div>
+        {% endif %}
+        {% if request_comparison %}
+        <table class="app_version_table">
+            <thead>
+                <tr>
+                    <th scope="col" style="width: 180px;">{% trans "PAGE_ADMIN_PANEL_FIELD" %}</th>
+                    <th scope="col">{% trans "PAGE_ADMIN_PANEL_CURRENT" %}</th>
+                    <th scope="col">{% trans "PAGE_ADMIN_PANEL_AFTER_APPROVAL" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in request_comparison %}
+                <tr>
+                    <th scope="row">{{ row.label }}</th>
+                    <td>{{ row.current }}</td>
+                    <td>{{ row.proposed }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="luna-muted" style="margin: 0;">{% trans "PAGE_ADMIN_PANEL_COMPARISON_NO_CHANGES" %}</p>
+        {% endif %}
+    </div>
 </section>
 {% endif %}

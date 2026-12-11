@@ -1,5 +1,4 @@
 from datetime import timedelta
-from unfold.contrib.constance.settings import UNFOLD_CONSTANCE_ADDITIONAL_FIELDS
 from sentry_sdk.integrations.logging import LoggingIntegration
 import sentry_sdk
 import logging
@@ -7,11 +6,8 @@ import os
 import sys
 from pathlib import Path
 
-from django.templatetags.static import static
 from dotenv import load_dotenv
 from django.utils.translation import gettext_lazy as _
-
-from lunastore.admin_navigation import SIDEBAR
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 dotenv_path = BASE_DIR / ".env"
@@ -236,18 +232,8 @@ INSTALLED_APPS = [
     "apps.terms.apps.TermsConfig",
     "apps.analytics.apps.AnalyticsConfig",
     "captcha",
-    # custom admin panel frontend
-    "unfold",
-    "unfold.contrib.filters",
-    "unfold.contrib.forms",
-    "unfold.contrib.inlines",
-    "unfold.contrib.import_export",
-    "unfold.contrib.guardian",
-    "unfold.contrib.simple_history",
-    "unfold.contrib.location_field",
-    "unfold.contrib.constance",
     "constance",
-    "django.contrib.admin",
+    "lunastore.admin_config.LunaAdminConfig",
     "django_cleanup.apps.CleanupConfig",
     "django.contrib.postgres",
     "rest_framework",
@@ -353,18 +339,17 @@ CONSTANCE_BACKEND = "constance.backends.redisd.RedisBackend"
 CONSTANCE_REDIS_CONNECTION = REDIS_URL
 
 CONSTANCE_ADDITIONAL_FIELDS = {
-    **UNFOLD_CONSTANCE_ADDITIONAL_FIELDS,
     "textarea": [
         "django.forms.CharField",
         {
-            "widget": "unfold.widgets.UnfoldAdminTextareaWidget",
+            "widget": "django.forms.Textarea",
             "required": False,
         },
     ],
     "telegram_log_language": [
         "django.forms.ChoiceField",
         {
-            "widget": "unfold.widgets.UnfoldAdminSelectWidget",
+            "widget": "django.forms.Select",
             "choices": (
                 ("ru", "Русский (ru)"),
                 ("en", "English (en)"),
@@ -1161,75 +1146,6 @@ OIDC_RP_SIGN_ALGO = os.getenv("OIDC_SIGN_ALGO", "RS256")
 def custom_environment_callback(request):
     return ["Production", "info"] if not DEBUG else ["Development", "success"]
 
-
-# customize unfold theme
-UNFOLD = {"SITE_TITLE": _("PAGE_ADMIN_PANEL_SITE_TITLE"),
-          "SITE_HEADER": "LunaStore",
-          "SITE_SUBHEADER": _("PAGE_ADMIN_PANEL_SITE_SUBHEADER"),
-          "SITE_URL": "/",
-          "SITE_ICON": {"light": lambda request: static("img/logo.png"),
-                        "dark": lambda request: static("img/logo.png"),
-                        },
-          "SITE_SYMBOL": "speed",
-          "SITE_FAVICONS": [{"rel": "icon",
-                             "sizes": "32x32",
-                             "type": "image/svg+xml",
-                             "href": lambda request: static("favicon.ico"),
-                             },
-                            ],
-          "LOGIN": {"image": lambda request: static("img/ap_bg_lunastore.png"),
-                    },
-          "SHOW_HISTORY": True,
-          "SHOW_LANGUAGES": True,
-          "BORDER_RADIUS": "8px",
-          "DASHBOARD_CALLBACK": "apps.core.dashboard.callback",
-          "SHOW_VIEW_ON_SITE": True,
-          "SHOW_BACK_BUTTON": False,
-          "COLORS": {"base": {"50": "#f8fafc",
-                              "100": "#f1f5f9",
-                              "200": "#e2e8f0",
-                              "300": "#cbd5e1",
-                              "400": "#94a3b8",
-                              "500": "#64748b",
-                              "600": "#475569",
-                              "700": "#334155",
-                              "800": "#1e293b",
-                              "900": "#0f172a",
-                              "950": "#020617",
-                              },
-                     "primary": {"50": "#eef2ff",
-                                 "100": "#e0e7ff",
-                                 "200": "#c7d2fe",
-                                 "300": "#a5b4fc",
-                                 "400": "#818cf8",
-                                 "500": "#6366f1",
-                                 "600": "#4f46e5",
-                                 "700": "#4338ca",
-                                 "800": "#3730a3",
-                                 "900": "#312e81",
-                                 "950": "#1e1b4b",
-                                 },
-                     "font": {"subtle-light": "var(--color-base-500)",
-                              "subtle-dark": "var(--color-base-400)",
-                              "default-light": "var(--color-base-600)",
-                              "default-dark": "var(--color-base-300)",
-                              "important-light": "var(--color-base-900)",
-                              "important-dark": "var(--color-base-100)",
-                              },
-                     },
-          "STYLES": [lambda request: static("css/admin_custom.css"),
-                     ],
-          "ENVIRONMENT": "lunastore.settings.custom_environment_callback",
-          "EXTENSIONS": {"modeltranslation": {"flags": {"en": " ( 🇺🇸 )",
-                                                        "ru": " ( 🇷🇺 )",
-                                                        "be": " ( 🇧🇾 )",
-                                                        "uk": " ( 🇺🇦 )",
-                                                        "kk": " ( 🇰🇿 )",
-                                                        },
-                                              },
-                         },
-          "SIDEBAR": SIDEBAR,
-          }
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",

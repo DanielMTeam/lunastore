@@ -1,77 +1,103 @@
 {% extends "admin/base_site.html" %}
-{% load i18n unfold %}
+{% load i18n %}
 
 {% block title %}{{ title }} | {{ site_title|default:_('LunaStore Admin') }}{% endblock %}
 
 {% block breadcrumbs %}
-    <div class="px-4 py-3 sm:px-6 sm:py-4">
-        <h1 class="text-xl font-semibold text-font-important-light dark:text-font-important-dark">{{ title }}</h1>
-    </div>
+<div class="luna-breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+    &rsaquo; <b>{{ title }}</b>
+</div>
 {% endblock %}
 
 {% block content %}
-<div class="px-4 py-3 sm:px-6 sm:py-4 flex flex-col gap-6 max-w-5xl">
-    {% component "unfold/components/card.html" with title="Фильтр и действие" %}
-        {% component "unfold/components/text.html" %}
+<div class="home_block" style="margin-top: 0;">Фильтр и действие</div>
+<div class="home_block_content" style="margin-bottom: 12px;">
+    <div class="info_splash">
+        <div class="info_icon_small"></div>
+        <div class="splash_text">
             Здесь можно <strong>прямо сейчас</strong> найти уже существующих пользователей по одному фильтру
-            и применить действие: только лог, бан или удаление.
-            Рекомендуемый порядок: <strong>Найти</strong> → проверить список → <strong>Применить</strong>.
-        {% endcomponent %}
+            и применить действие: только лог, бан или удаление.<br>
+            Рекомендуемый порядок: <strong>Найти совпадения</strong> &rarr; проверить список &rarr; <strong>Применить действие</strong>.
+        </div>
+    </div>
 
-        <form method="post" action="" class="mt-4">
-            {% csrf_token %}
+    <form method="post" action="">
+        {% csrf_token %}
 
-            {% include "unfold/helpers/form_errors.html" with errors=form.non_field_errors %}
+        {% if form.non_field_errors %}
+        <div class="error_splash">
+            <div class="error_icon_small"></div>
+            <div class="splash_text">{{ form.non_field_errors }}</div>
+        </div>
+        {% endif %}
 
-            {% for field in form %}
-                {% include "unfold/helpers/field.html" with field=field %}
-            {% endfor %}
-
-            <div class="flex flex-wrap gap-3 pt-4 border-t border-base-200 dark:border-base-800">
-                {% component "unfold/components/button.html" with submit=1 name="step" value="preview" variant="secondary" %}
-                    Найти совпадения
-                {% endcomponent %}
-                {% component "unfold/components/button.html" with submit=1 name="step" value="apply" variant="danger" %}
-                    Применить действие
-                {% endcomponent %}
-            </div>
-        </form>
-    {% endcomponent %}
-
-    {% if total_matches %}
-        {% component "unfold/components/card.html" with title="Результаты поиска" %}
-            {% component "unfold/components/text.html" %}
-                Найдено совпадений: <strong>{{ total_matches }}</strong>.
-                {% if total_matches > preview_limit %}
-                    Показаны первые {{ preview_limit }}.
+        {% for field in form %}
+        <div class="pref_pad">
+            <div class="pref_item_title">
+                {% if field.field.widget.input_type == 'checkbox' %}
+                    <label for="{{ field.id_for_label }}">
+                        {{ field }} <b>{{ field.label }}</b>
+                    </label>
+                {% else %}
+                    <label for="{{ field.id_for_label }}" style="display: block; margin-bottom: 3px;"><b>{{ field.label }}</b></label>
+                    {{ field }}
                 {% endif %}
-            {% endcomponent %}
-
-            <div class="mt-4 overflow-x-auto border border-base-200 rounded-default dark:border-base-800">
-                <table class="w-full border-collapse text-sm">
-                    <thead>
-                        <tr class="border-b border-base-200 dark:border-base-800 *:px-3 *:py-2 *:text-left *:font-semibold">
-                            <th>ID</th>
-                            <th>Юзернейм</th>
-                            <th>Email</th>
-                            <th>Активен</th>
-                            <th>Регистрация</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for user in matched_users %}
-                            <tr class="border-b border-base-200 dark:border-base-800 last:border-b-0">
-                                <td class="px-3 py-2">{{ user.id }}</td>
-                                <td class="px-3 py-2">{{ user.username }}</td>
-                                <td class="px-3 py-2">{{ user.email }}</td>
-                                <td class="px-3 py-2">{% if user.is_active %}да{% else %}нет{% endif %}</td>
-                                <td class="px-3 py-2">{{ user.date_joined|date:"d.m.Y H:i" }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                {% if field.help_text %}
+                    <div class="luna-muted" style="margin-top: 2px;">{{ field.help_text }}</div>
+                {% endif %}
+                {% if field.errors %}
+                    <div class="status-text rejected">{{ field.errors }}</div>
+                {% endif %}
             </div>
-        {% endcomponent %}
-    {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class="luna-btn-row" style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hairline-color);">
+            <button type="submit" name="step" value="preview" class="action_button action_button_secondary">
+                Найти совпадения
+            </button>
+            <button type="submit" name="step" value="apply" class="action_button luna-btn-danger">
+                Применить действие
+            </button>
+        </div>
+    </form>
 </div>
+
+{% if total_matches %}
+<div class="home_block">Результаты поиска</div>
+<div class="home_block_content">
+    <p style="margin: 0 0 8px;">
+        Найдено совпадений: <strong>{{ total_matches }}</strong>.
+        {% if total_matches > preview_limit %}
+            Показаны первые {{ preview_limit }}.
+        {% endif %}
+    </p>
+
+    <div style="overflow-x: auto;">
+        <table class="app_version_table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Юзернейм</th>
+                    <th>Email</th>
+                    <th>Активен</th>
+                    <th>Регистрация</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in matched_users %}
+                <tr>
+                    <td>{{ user.id }}</td>
+                    <td><a class="luna-object-link" href="{% url 'admin:user_user_change' user.id %}">{{ user.username }}</a></td>
+                    <td>{{ user.email }}</td>
+                    <td>{% if user.is_active %}да{% else %}нет{% endif %}</td>
+                    <td>{{ user.date_joined|date:"d.m.Y H:i" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
 {% endblock %}

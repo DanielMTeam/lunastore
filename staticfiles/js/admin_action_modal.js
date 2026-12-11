@@ -42,6 +42,13 @@
         }
         document.addEventListener('submit', function (event) {
             var form = event.target;
+            if (form.getAttribute('data-detail-action') === action) {
+                event.preventDefault();
+                activeForm = form;
+                activeUrl = null;
+                show();
+                return;
+            }
             var selected = form.querySelector('select[name="action"]');
             if (!selected || selected.value !== action) return;
             if (form.querySelector('input[name="_selected_action"]') &&
