@@ -1507,6 +1507,12 @@ body.luna-admin .luna-preview-stage .st_desc {
     overflow-wrap: break-word;
 }
 
+body.luna-admin .luna-preview-stage .separator_store,
+body.luna-admin .luna-preview-stage .st_headerline {
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+}
+
 body.luna-admin .luna-preview-stage .luna-preview-setup-btn {
     color: #000000;
     cursor: default;
