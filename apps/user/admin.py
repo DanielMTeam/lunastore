@@ -91,8 +91,7 @@ class UserAdmin(BaseUserAdmin, LunaModelAdmin):
     def display_username(self, obj):
         return obj.username
 
-    @action(description="Принудительно отключить 2FA", icon="lock_open",
-            attrs={"class": "bg-warning-600 text-white"})
+    @action(description="Принудительно отключить 2FA", variant="warning")
     def disable_2fa(self, request, queryset):
         targets = list(queryset.only("id", "username"))
         count = queryset.update(totp_enabled=False, totp_secret=None)
@@ -107,8 +106,7 @@ class UserAdmin(BaseUserAdmin, LunaModelAdmin):
             request,
             f"2FA успешно отключен для {count} пользователей.")
 
-    @action(description="Войти от имени пользователя", icon="login",
-            attrs={"class": "bg-primary-600 text-white"})
+    @action(description="Войти от имени пользователя", permissions=["view"], variant="primary", method="GET")
     def login_as_user(self, request, object_id):
         if request.method not in ("GET", "POST"):
             return HttpResponseNotAllowed(["GET", "POST"])
@@ -322,11 +320,7 @@ class DevRequestsAdmin(SafeDeleteAdmin):
 
     user_info_link.short_description = ""
 
-    @action(
-        description="Одобрить заявку",
-        icon="check_circle",
-        attrs={"class": "bg-success-600 text-white"},
-    )
+    @action(description="Одобрить заявку", variant="approve")
     def approve_request(
             self,
             request,
@@ -364,11 +358,7 @@ class DevRequestsAdmin(SafeDeleteAdmin):
         opts = self.model._meta
         return redirect(f"admin:{opts.app_label}_{opts.model_name}_changelist")
 
-    @action(
-        description="Отклонить заявку",
-        icon="cancel",
-        attrs={"class": "bg-error-600 text-white"},
-    )
+    @action(description="Отклонить заявку", variant="danger")
     def reject_request(self, request, queryset=None, object_id=None, **kwargs):
         if queryset is None:
             queryset = self.get_queryset(request).filter(pk=object_id)
@@ -569,11 +559,7 @@ class NoSpamRuleAdmin(LunaModelAdmin):
         self._log_rules_toggle(request, rules, enabled=False)
         self.message_user(request, f"Выключено правил: {count}", level=messages.SUCCESS)
 
-    @action(
-        description="Включить правило",
-        icon="toggle_on",
-        attrs={"class": "bg-success-600 text-white"},
-    )
+    @action(description="Включить правило", variant="approve")
     def enable_rule_detail(self, request, object_id):
         rule = self.get_object(request, object_id)
         if rule is None:
@@ -585,11 +571,7 @@ class NoSpamRuleAdmin(LunaModelAdmin):
         self.message_user(request, f"Правило «{rule.name}» включено.", level=messages.SUCCESS)
         return redirect(reverse("admin:user_nospamrule_change", args=[object_id]))
 
-    @action(
-        description="Выключить правило",
-        icon="toggle_off",
-        attrs={"class": "bg-warning-600 text-white"},
-    )
+    @action(description="Выключить правило", variant="warning")
     def disable_rule_detail(self, request, object_id):
         rule = self.get_object(request, object_id)
         if rule is None:

@@ -1,12 +1,12 @@
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import update_wrapper
 
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import logout as auth_logout
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseNotAllowed, HttpResponseRedirect
 from django.urls import path, reverse
 from django.utils.module_loading import import_string
 from django.utils.translation import get_language
@@ -48,13 +48,6 @@ _ADMIN_TEXTS = {
         "be": "Прагляд",
         "kk": "Қарау",
     },
-    "filter_prefix": {
-        "ru": "Фильтр",
-        "en": "Filter",
-        "uk": "Фільтр",
-        "be": "Фільтр",
-        "kk": "Сүзгі",
-    },
 }
 
 
@@ -68,45 +61,24 @@ def get_all_admin_texts():
     return {key: get_admin_text(key) for key in _ADMIN_TEXTS}
 
 
-def _infer_variant(attrs, icon=None):
-    css_class = str((attrs or {}).get("class", ""))
-    if "bg-success" in css_class:
-        return "approve"
-    if "bg-error" in css_class or "bg-red" in css_class:
-        return "danger"
-    if "bg-warning" in css_class:
-        return "warning"
-    if icon in ("check_circle", "check", "done_all", "toggle_on"):
-        return "approve"
-    if icon in ("cancel", "close"):
-        return "danger"
-    if icon in ("toggle_off", "lock_open"):
-        return "warning"
-    return "primary"
-
-
 def action(
     function=None,
     *,
     permissions=None,
     description=None,
-    icon=None,
-    attrs=None,
     url_path=None,
-    variant=None,
+    variant="primary",
+    method="POST",
 ):
     def decorator(func):
         if permissions is not None:
             func.allowed_permissions = permissions
         if description is not None:
             func.short_description = description
-        if icon is not None:
-            func.icon = icon
-        if attrs is not None:
-            func.attrs = attrs
         if url_path is not None:
             func.url_path = url_path
-        func.luna_variant = variant or _infer_variant(attrs, icon=icon)
+        func.luna_variant = variant or "primary"
+        func.luna_method = (method or "POST").upper()
         return func
 
     if function is None:
@@ -120,8 +92,7 @@ class DetailAction:
     title: str
     url: str
     variant: str = "primary"
-    icon: str = ""
-    attrs: dict = field(default_factory=dict)
+    method: str = "POST"
 
 
 # lazy badge wrapper so sidebar assembly does not hit the db
@@ -190,7 +161,6 @@ class LunaAdminSite(admin.AdminSite):
 
             groups.append({
                 "title": group.get("title", ""),
-                "separator": group.get("separator", False),
                 "collapsible": group.get("collapsible", False),
                 "primary": bool(group.get("primary", False)),
                 "items": resolved_items,
@@ -199,9 +169,10 @@ class LunaAdminSite(admin.AdminSite):
         return groups
 
     def _build_main_site_base(self, request):
-        host = request.get_host()
-        if ":808" in host:
-            return f"{request.scheme}://{host.replace(':808', ':908')}"
+        if settings.DEBUG:
+            host = request.get_host()
+            if ":8088" in host:
+                return f"{request.scheme}://{host.replace(':8088', ':9088')}"
         return (getattr(settings, "TELEGRAM_SITE_BASE_URL", "") or "").strip().rstrip("/")
 
     def _build_main_site_url(self, request, path_suffix="/index.php"):
@@ -213,12 +184,10 @@ class LunaAdminSite(admin.AdminSite):
     def each_context(self, request):
         context = super().each_context(request)
         env_label, env_level = ("Development", "dev") if settings.DEBUG else ("Production", "prod")
-        admin_url = getattr(settings, "ADMIN_URL", "admin").strip("/")
         context.update({
             "sidebar_navigation": self.get_sidebar_list(request) if request.user.is_staff else [],
             "environment_label": env_label,
             "environment_level": env_level,
-            "admin_url_prefix": f"/{admin_url}/",
             "luna_site_url": self._build_main_site_url(request, "/index.php"),
             "luna_admin_texts": get_all_admin_texts(),
         })
@@ -254,14 +223,14 @@ class LunaModelAdmin(admin.ModelAdmin):
     def _has_detail_action_permission(self, request, method):
         allowed = getattr(method, "allowed_permissions", None)
         if not allowed:
-            return self.has_view_or_change_permission(request)
+            return self.has_change_permission(request)
         for perm in allowed:
             if "." in perm:
                 if not request.user.has_perm(perm):
                     return False
             else:
                 checker = getattr(self, f"has_{perm}_permission", None)
-                if checker is not None and not checker(request):
+                if checker is None or not checker(request):
                     return False
         return True
 
@@ -270,9 +239,13 @@ class LunaModelAdmin(admin.ModelAdmin):
         return f"{info[0]}_{info[1]}_{action_name}"
 
     def _wrap_detail_action(self, action_name, method):
+        required_method = getattr(method, "luna_method", "POST")
+
         def view(request, object_id):
             if not self._has_detail_action_permission(request, method):
                 raise PermissionDenied
+            if required_method == "POST" and request.method != "POST":
+                return HttpResponseNotAllowed(["POST"])
             return method(request, object_id=object_id)
 
         view = self.admin_site.admin_view(view)
@@ -305,15 +278,15 @@ class LunaModelAdmin(admin.ModelAdmin):
                 continue
             url_name = f"admin:{self.get_detail_action_url_name(action_name)}"
             title = getattr(method, "short_description", action_name.replace("_", " ").capitalize())
-            variant = getattr(method, "luna_variant", None) or _infer_variant(getattr(method, "attrs", None))
+            variant = getattr(method, "luna_variant", "primary")
+            http_method = getattr(method, "luna_method", "POST")
             actions.append(
                 DetailAction(
                     name=action_name,
                     title=str(title),
                     url=reverse(url_name, args=[object_id]),
                     variant=variant,
-                    icon=getattr(method, "icon", "") or "",
-                    attrs=dict(getattr(method, "attrs", None) or {}),
+                    method=http_method,
                 )
             )
         return actions
@@ -367,7 +340,3 @@ class LunaModelAdmin(admin.ModelAdmin):
         prefix_key = "edit_prefix" if self.has_change_permission(request) else "view_prefix"
         context.setdefault("title", f"{get_admin_text(prefix_key)}: {self.opts.verbose_name}")
         return super().change_view(request, object_id, form_url=form_url, extra_context=context)
-
-
-class LunaTabularInline(admin.TabularInline):
-    pass

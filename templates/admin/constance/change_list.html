@@ -1,12 +1,12 @@
 {% extends "admin/base_site.html" %}
-{% load admin_list static i18n %}
+{% load admin_list admin_filters static i18n %}
 
 {% block extrahead %}
     {% url 'admin:jsi18n' as jsi18nurl %}
-    <script type="text/javascript" src="{{ jsi18nurl|default:'../../jsi18n/' }}"></script>
+    <script type="text/javascript" src="{{ jsi18nurl|default:'../../jsi18n/' }}" {% csp_nonce_attr %}></script>
     {{ block.super }}
     {{ media.js }}
-    <script type="text/javascript" src="{% static 'admin/js/constance.js' %}"></script>
+    <script type="text/javascript" src="{% static 'admin/js/constance.js' %}" {% csp_nonce_attr %}></script>
 {% endblock %}
 
 {% block breadcrumbs %}
@@ -77,7 +77,7 @@
         </form>
     </div>
 
-    <script>
+    <script {% csp_nonce_attr %}>
     (function () {
         document.querySelectorAll('[data-constance-toggle]').forEach(function (headerRow) {
             headerRow.addEventListener('click', function () {

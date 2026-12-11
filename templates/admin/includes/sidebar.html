@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n admin_filters %}
 <input type="search"
        id="luna-sidebar-filter"
        class="luna-sidebar-search"
@@ -40,7 +40,7 @@
     {% endif %}
 {% endfor %}
 
-<script>
+<script {% csp_nonce_attr %}>
 (function () {
     var storageKey = 'luna_admin_collapsed_groups';
     var collapsed = {};

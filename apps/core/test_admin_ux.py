@@ -217,6 +217,7 @@ class AdminLunaUIRenderTest(TestCase):
             password="AdminPassword123!",
         )
 
+    @override_settings(DEBUG=True)
     def test_admin_login_redirects_to_main_site_login(self):
         response = self.client.get(reverse("admin:login"), HTTP_HOST="localhost:8088")
         self.assertEqual(response.status_code, 302)
@@ -439,3 +440,43 @@ class AdminLunaUIRenderTest(TestCase):
         self.assertContains(edit_resp, "download_version_table")
         self.assertContains(edit_resp, "1.0.1")
         self.assertContains(edit_resp, "Правка <b>описания</b>")
+
+    def test_mutating_detail_action_requires_post_and_change_permission(self):
+        from django.contrib.auth.models import Permission
+        from apps.marketplace.models import AppCreateRequests
+        from apps.user.models import User
+
+        req = AppCreateRequests.objects.create(
+            user=self.superuser,
+            title_ru="Security Test App",
+            description_ru="Desc",
+        )
+        approve_url = reverse("admin:marketplace_appcreaterequests_approve_request", args=[req.pk])
+
+        self.client.force_login(self.superuser)
+        self.assertEqual(self.client.get(approve_url).status_code, 405)
+
+        readonly_staff = User.objects.create_user(
+            username="readonly_staff_test",
+            email="readonly_staff@example.com",
+            password="ReadonlyPass123!",
+            is_staff=True,
+        )
+        view_perm = Permission.objects.get(codename="view_appcreaterequests")
+        readonly_staff.user_permissions.add(view_perm)
+
+        self.client.force_login(readonly_staff)
+        self.assertEqual(self.client.post(approve_url).status_code, 403)
+        change_page = self.client.get(reverse("admin:marketplace_appcreaterequests_change", args=[req.pk]))
+        self.assertEqual(change_page.status_code, 200)
+        self.assertNotContains(change_page, approve_url)
+
+        model_admin = admin.site._registry[AppCreateRequests]
+
+        def dummy(*_args, **_kwargs):
+            return None
+
+        dummy.allowed_permissions = ["nonexistent"]
+        fake_req = RequestFactory().post(approve_url)
+        fake_req.user = self.superuser
+        self.assertFalse(model_admin._has_detail_action_permission(fake_req, dummy))

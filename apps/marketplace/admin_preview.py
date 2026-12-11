@@ -15,6 +15,13 @@ def _main_site_url(admin_site, request, path):
     return path
 
 
+def _safe_href(url):
+    text = (url or "").strip()
+    if text.startswith(("http://", "https://", "/")):
+        return text
+    return ""
+
+
 def _pick_translated(obj, field, lang_code):
     val = getattr(obj, f"{field}_{lang_code}", None)
     if val:
@@ -85,7 +92,7 @@ def build_app_request_preview(request, obj, admin_site=None):
         "developer_name": developer_name,
         "developer_profile_url": developer_profile_url,
         "original_author": obj.original_author or "",
-        "developer_site": obj.developer_site or "",
+        "developer_site": _safe_href(obj.developer_site),
         "price": obj.price or 0,
         "is_demo": bool(obj.is_demo),
         "is_dmca": is_dmca,
@@ -140,7 +147,7 @@ def build_dist_request_preview(request, obj, admin_site=None):
                 "published": published,
                 "is_latest": True,
                 "has_download": has_download,
-                "preview_url": preview_url,
+                "preview_url": _safe_href(preview_url),
                 "cdn_file_id": cdn_file_id,
                 "changelog": changelog,
             }],
@@ -154,7 +161,7 @@ def build_dist_request_preview(request, obj, admin_site=None):
         "icon_url": icon_url,
         "is_demo": bool(app.is_demo) if app else False,
         "is_under_dmca": bool(app.is_under_dmca) if app else False,
-        "developer_site": (app.developer_site or "") if app else "",
+        "developer_site": _safe_href(app.developer_site) if app else "",
         "panes": panes,
     }
 

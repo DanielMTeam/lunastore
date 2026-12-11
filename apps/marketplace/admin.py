@@ -11,7 +11,7 @@ from django.utils.html import format_html, format_html_join
 from urllib.parse import unquote
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
-from lunastore.admin_site import LunaModelAdmin, LunaTabularInline, action
+from lunastore.admin_site import LunaModelAdmin, action
 from apps.core.tasks import send_notification
 from safedelete.models import HARD_DELETE
 from lunastore.mixins import SafeDeleteAdmin
@@ -567,8 +567,7 @@ class DistributionCreateAdmin(
         }),
     )
 
-    @action(description="Одобрить заявку", icon="check_circle",
-            attrs={"class": "bg-success-600 text-white"})
+    @action(description="Одобрить заявку", variant="approve")
     def approve_request(self, request, object_id):
         req = self.get_object(request, object_id)
         if req.status == "approved":
@@ -592,8 +591,7 @@ class DistributionCreateAdmin(
         return redirect(
             reverse("admin:marketplace_distributioncreaterequests_changelist"))
 
-    @action(description="Отклонить заявку", icon="cancel",
-            attrs={"class": "bg-error-600 text-white"})
+    @action(description="Отклонить заявку", variant="danger")
     def reject_request(self, request, object_id):
         req = self.get_object(request, object_id)
         reason = request.POST.get("reject_reason", "Нарушение правил площадки")
@@ -684,8 +682,7 @@ class DistributionEditRequestAdmin(
         }),
     )
 
-    @action(description="Одобрить изменения", icon="check_circle",
-            attrs={"class": "bg-success-600 text-white"})
+    @action(description="Одобрить изменения", variant="approve")
     def approve_request(self, request, object_id):
         req = self.get_object(request, object_id)
         if req.status == "approved":
@@ -709,8 +706,7 @@ class DistributionEditRequestAdmin(
         return redirect(
             reverse("admin:marketplace_distributioneditrequests_changelist"))
 
-    @action(description="Отклонить изменения", icon="cancel",
-            attrs={"class": "bg-error-600 text-white"})
+    @action(description="Отклонить изменения", variant="danger")
     def reject_request(self, request, object_id):
         req = self.get_object(request, object_id)
         reason = request.POST.get("reject_reason", "Нарушение правил площадки")
@@ -993,9 +989,7 @@ class AppCreateRequestsAdmin(RequestPreviewMixin, SafeDeleteAdmin, TabbedTransla
 
     user_info_link.short_description = ""
 
-    @action(description="Одобрить заявку",
-            icon="check_circle",
-            url_path="approve-request")
+    @action(description="Одобрить заявку", variant="approve", url_path="approve-request")
     def approve_request(self, request, object_id):
         req = self.get_object(request, object_id)
 
@@ -1029,11 +1023,7 @@ class AppCreateRequestsAdmin(RequestPreviewMixin, SafeDeleteAdmin, TabbedTransla
                 "admin:marketplace_appcreaterequests_change",
                 args=[object_id]))
 
-    @action(
-        description="Отклонить заявку",
-        icon="cancel",
-        attrs={"class": "bg-error-600 text-white"},
-    )
+    @action(description="Отклонить заявку", variant="danger")
     def reject_request(self, request, object_id):
         req = self.get_object(request, object_id)
         reason = request.POST.get("reject_reason")
@@ -1171,11 +1161,7 @@ class AppEditRequestsAdmin(RequestPreviewMixin, RequestComparisonMixin, SafeDele
 
     user_info_link.short_description = ""
 
-    @action(
-        description="Одобрить заявку",
-        icon="check_circle",
-        attrs={"class": "bg-success-600 text-white"},
-    )
+    @action(description="Одобрить заявку", variant="approve")
     def approve_request(self, request, object_id):
         req = self.get_object(request, object_id)
 
@@ -1210,11 +1196,7 @@ class AppEditRequestsAdmin(RequestPreviewMixin, RequestComparisonMixin, SafeDele
                 "admin:marketplace_appeditrequests_change",
                 args=[object_id]))
 
-    @action(
-        description="Отклонить заявку",
-        icon="cancel",
-        attrs={"class": "bg-error-600 text-white"},
-    )
+    @action(description="Отклонить заявку", variant="danger")
     def reject_request(self, request, object_id):
         req = self.get_object(request, object_id)
         req.status = "rejected"
@@ -1296,13 +1278,13 @@ class AppReportRequestsAdmin(SafeDeleteAdmin):
         "created_at",
     )
 
-    @action(description="Пометить как решенное и удалить", icon="done_all")
+    @action(description="Пометить как решенное и удалить", variant="approve")
     def resolve_report_detail(self, request, object_id):
         self._delete_report(request, object_id, "Жалоба обработана и удалена", resolved=True)
         return redirect(
             reverse("admin:marketplace_appreportrequests_changelist"))
 
-    @action(description="Ложная жалоба (удалить)", icon="close")
+    @action(description="Ложная жалоба (удалить)", variant="danger")
     def dismiss_report_detail(self, request, object_id):
         self._delete_report(request, object_id, "Запись удалена", resolved=False)
         return redirect(
@@ -1452,13 +1434,13 @@ class ProblemReportRequestsAdmin(SafeDeleteAdmin):
         "created_at",
     )
 
-    @action(description="Пометить как решенное и удалить", icon="done_all")
+    @action(description="Пометить как решенное и удалить", variant="approve")
     def resolve_report_detail(self, request, object_id):
         self._delete_report(request, object_id, "Жалоба обработана и удалена", resolved=True)
         return redirect(
             reverse("admin:marketplace_problemreportrequests_changelist"))
 
-    @action(description="Ложная жалоба (удалить)", icon="close")
+    @action(description="Ложная жалоба (удалить)", variant="danger")
     def dismiss_report_detail(self, request, object_id):
         self._delete_report(request, object_id, "Запись удалена", resolved=False)
         return redirect(
@@ -1539,7 +1521,7 @@ class ProblemReportRequestsAdmin(SafeDeleteAdmin):
                  )
 
 
-class CollectionItemInline(LunaTabularInline):
+class CollectionItemInline(admin.TabularInline):
     model = CollectionItem
     extra = 0
     raw_id_fields = ("application",)
@@ -1718,7 +1700,7 @@ class ReviewAdmin(LunaModelAdmin):
         except Exception:
             return "/admin/marketplace/review/"
 
-    @action(description=_("PAGE_ADMIN_PANEL_APPROVE_SELECTED_REVIEWS"), icon="check_circle")
+    @action(description=_("PAGE_ADMIN_PANEL_APPROVE_SELECTED_REVIEWS"), variant="approve")
     def approve_reviews(self, request, queryset):
         reviews_list = list(queryset.select_related("application", "user"))
         count = self._apply_review_status(queryset, Review.STATUS_APPROVED, request.user)
@@ -1731,7 +1713,7 @@ class ReviewAdmin(LunaModelAdmin):
         )
         self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEWS_APPROVED_MESSAGE %(count)s") % {"count": count}, messages.SUCCESS)
 
-    @action(description=_("PAGE_ADMIN_PANEL_REJECT_SELECTED_REVIEWS"), icon="cancel")
+    @action(description=_("PAGE_ADMIN_PANEL_REJECT_SELECTED_REVIEWS"), variant="danger")
     def reject_reviews(self, request, queryset):
         reviews_list = list(queryset.select_related("application", "user"))
         record_admin_logs(request.user, reviews_list, "review rejected", action_flag=DELETION)
@@ -1744,14 +1726,14 @@ class ReviewAdmin(LunaModelAdmin):
         )
         self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEWS_REJECTED_MESSAGE %(count)s") % {"count": count}, messages.WARNING)
 
-    @action(description=_("PAGE_ADMIN_PANEL_RECHECK_WITH_AI"), icon="refresh")
+    @action(description=_("PAGE_ADMIN_PANEL_RECHECK_WITH_AI"))
     def recheck_ai_action(self, request, queryset):
         from .tasks import moderate_review_task
         for review in queryset:
             moderate_review_task.enqueue(review.id)
         self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEWS_AI_RECHECK_MESSAGE %(count)s") % {"count": queryset.count()}, messages.INFO)
 
-    @action(description=_("PAGE_ADMIN_PANEL_APPROVE_REVIEW"), icon="check")
+    @action(description=_("PAGE_ADMIN_PANEL_APPROVE_REVIEW"), variant="approve")
     def approve_detail(self, request, object_id):
         rev = Review.objects.select_related("application", "user").filter(id=object_id).first()
         changelist_url = self.get_changelist_url()
@@ -1770,7 +1752,7 @@ class ReviewAdmin(LunaModelAdmin):
         self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEW_APPROVED"), messages.SUCCESS)
         return redirect(changelist_url)
 
-    @action(description=_("PAGE_ADMIN_PANEL_REJECT_REVIEW"), icon="close")
+    @action(description=_("PAGE_ADMIN_PANEL_REJECT_REVIEW"), variant="danger")
     def reject_detail(self, request, object_id):
         rev = Review.objects.select_related("application", "user").filter(id=object_id).first()
         changelist_url = self.get_changelist_url()

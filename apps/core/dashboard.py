@@ -12,14 +12,14 @@ from apps.user.models import DevRequestsModel, User
 
 
 QUEUES = (
-    (AppCreateRequests, _("PAGE_ADMIN_PANEL_NEW_APPLICATIONS"), "updates", "title"),
-    (AppEditRequests, _("PAGE_ADMIN_PANEL_APPLICATION_CHANGES"), "editapp", "title"),
-    (DistributionCreateRequests, _("PAGE_ADMIN_PANEL_NEW_DISTRIBUTIONS"), "setup", "version"),
-    (DistributionEditRequests, _("PAGE_ADMIN_PANEL_DISTRIBUTION_CHANGES"), "editapp", "version"),
-    (PendingReview, _("PAGE_ADMIN_PANEL_REVIEWS_AWAITING_MODERATION"), "review", "text"),
-    (AppReportRequests, _("PAGE_ADMIN_PANEL_APPLICATION_REPORTS"), "alert", "description"),
-    (ProblemReportRequests, _("PAGE_ADMIN_PANEL_PROBLEM_REPORTS"), "alert", "description"),
-    (DevRequestsModel, _("PAGE_ADMIN_PANEL_DEVELOPER_REQUESTS"), "newbie", "github"),
+    (AppCreateRequests, _("PAGE_ADMIN_PANEL_NEW_APPLICATIONS"), "title"),
+    (AppEditRequests, _("PAGE_ADMIN_PANEL_APPLICATION_CHANGES"), "title"),
+    (DistributionCreateRequests, _("PAGE_ADMIN_PANEL_NEW_DISTRIBUTIONS"), "version"),
+    (DistributionEditRequests, _("PAGE_ADMIN_PANEL_DISTRIBUTION_CHANGES"), "version"),
+    (PendingReview, _("PAGE_ADMIN_PANEL_REVIEWS_AWAITING_MODERATION"), "text"),
+    (AppReportRequests, _("PAGE_ADMIN_PANEL_APPLICATION_REPORTS"), "description"),
+    (ProblemReportRequests, _("PAGE_ADMIN_PANEL_PROBLEM_REPORTS"), "description"),
+    (DevRequestsModel, _("PAGE_ADMIN_PANEL_DEVELOPER_REQUESTS"), "github"),
 )
 
 
@@ -39,42 +39,17 @@ def queue_badge(request, model):
     return str(counts[model]) if counts[model] else ""
 
 
-def count_appcreaterequests(request):
-    return queue_badge(request, AppCreateRequests)
-
-
-def count_appeditrequests(request):
-    return queue_badge(request, AppEditRequests)
-
-
-def count_distributioncreaterequests(request):
-    return queue_badge(request, DistributionCreateRequests)
-
-
-def count_distributioneditrequests(request):
-    return queue_badge(request, DistributionEditRequests)
-
-
-def count_pendingreview(request):
-    return queue_badge(request, PendingReview)
-
-
-def count_appreportrequests(request):
-    return queue_badge(request, AppReportRequests)
-
-
-def count_problemreportrequests(request):
-    return queue_badge(request, ProblemReportRequests)
-
-
-def count_devrequestsmodel(request):
-    return queue_badge(request, DevRequestsModel)
+def queue_badge_by_name(request, model_name):
+    for model, _title, _preview_field in QUEUES:
+        if model._meta.model_name == model_name:
+            return queue_badge(request, model)
+    return ""
 
 
 def callback(request, context):
     queues = []
     oldest = []
-    for model, title, icon, preview_field in QUEUES:
+    for model, title, preview_field in QUEUES:
         model_admin = admin.site._registry[model]
         if not model_admin.has_view_or_change_permission(request):
             continue
@@ -93,7 +68,7 @@ def callback(request, context):
         url = reverse(f"admin:{model_name}_changelist")
         if has_status and model is not PendingReview:
             url += "?status__exact=pending"
-        queues.append({"title": title, "icon": icon, "count": stats["total"], "url": url,
+        queues.append({"title": title, "count": stats["total"], "url": url,
                        "oldest": stats.get("oldest")})
         if stats["total"]:
             order = ("created_at", "pk") if has_date else ("pk",)

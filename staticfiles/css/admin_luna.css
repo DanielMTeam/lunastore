@@ -527,6 +527,11 @@ body.luna-admin #content a.tab:visited {
     border: 1px solid var(--border-color);
 }
 
+.luna-detail-action-form {
+    display: inline;
+    margin: 0;
+}
+
 /* dashboard & badges */
 .luna-muted {
     color: var(--body-quiet-color);
