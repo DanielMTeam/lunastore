@@ -9,9 +9,15 @@ def public_app_filter(prefix=""):
     })
 
 
-def can_view_app(app, user):
-    from .access import can_manage_app
+def can_access_private_app(app, user):
+    from .access import can_manage_app, is_staff_or_moderator
 
+    return not app.deleted and (
+        can_manage_app(app, user, "view") or is_staff_or_moderator(user)
+    )
+
+
+def can_view_app(app, user):
     return not app.deleted and not app.is_under_dmca and (
-        not app.is_private or can_manage_app(app, user, "view")
+        not app.is_private or can_access_private_app(app, user)
     )

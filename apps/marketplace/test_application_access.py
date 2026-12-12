@@ -435,6 +435,96 @@ class ApplicationAccessTests(TestCase):
                 with self.subTest(user=user, url=url):
                     self.assertEqual(self.client.get(url).status_code in (200, 302), allowed)
 
+    def test_staff_superuser_and_moderators_can_view_private_app_web_and_api(self):
+        from apps.api.v2.views import MarketplaceViewSet as MarketplaceV2, DistributionViewSet as DistributionV2
+        from apps.api.v3.catalog import ApplicationViewSet as ApplicationV3, DistributionViewSet as DistributionV3
+        from apps.marketplace.services.visibility import can_access_private_app, can_view_app
+
+        self.app.is_private = True
+        self.app.save()
+
+        superuser = User.objects.create_superuser("supermod", "supermod@example.test", "password")
+        staff_user = User.objects.create_user("staffmod", "staffmod@example.test", "password", is_staff=True)
+        moderator = User.objects.create_user("groupmod", "groupmod@example.test", "password")
+        mod_group, _ = Group.objects.get_or_create(name="Модераторы")
+        moderator.groups.add(mod_group)
+
+        for user in (superuser, staff_user, moderator):
+            with self.subTest(user=user.username):
+                self.assertTrue(can_access_private_app(self.app, user))
+                self.assertTrue(can_view_app(self.app, user))
+                for cap in ("info", "files", "rights", "stats", "view"):
+                    self.assertFalse(can_manage_app(self.app, user, cap))
+
+                self.client.force_login(user)
+                for url, expected_status in (
+                    (reverse("app") + f"?id={self.app.pk}", 200),
+                    (reverse("download") + f"?id={self.app.pk}", 200),
+                    (reverse("download_action", kwargs={"dist_pk": self.dist.pk}), 302),
+                ):
+                    self.assertEqual(self.client.get(url).status_code, expected_status)
+
+                settings_response = self.client.get(reverse("settings_apps"))
+                self.assertEqual(list(settings_response.context["managed_apps"]), [])
+
+                for url in (
+                    reverse("edit_app_info", kwargs={"pk": self.app.pk}),
+                    reverse("manage_distributions") + f"?id={self.app.pk}",
+                    reverse("app_rights", kwargs={"pk": self.app.pk}),
+                    reverse("app_stats", kwargs={"pk": self.app.pk}),
+                ):
+                    self.assertEqual(self.client.get(url).status_code, 403)
+
+                with override_settings(ROOT_URLCONF="lunastore.urls_api"):
+                    for viewset, action, data, kwargs, expected_status in (
+                        (MarketplaceV2, "retrieve", {}, {"pk": self.app.pk}, 200),
+                        (DistributionV2, "retrieve", {}, {"pk": self.dist.pk}, 200),
+                        (DistributionV2, "by_app", {"app_id": self.app.pk}, {}, 200),
+                        (ApplicationV3, "retrieve", {}, {"pk": self.app.pk}, 200),
+                        (ApplicationV3, "distributions", {}, {"pk": self.app.pk}, 200),
+                        (DistributionV3, "retrieve", {}, {"pk": self.dist.pk}, 200),
+                        (DistributionV3, "download", {}, {"pk": self.dist.pk}, 302),
+                    ):
+                        request = APIRequestFactory().get("/resource", data)
+                        force_authenticate(request, user)
+                        response = viewset.as_view({"get": action})(request, **kwargs)
+                        self.assertEqual(response.status_code, expected_status)
+
+                    for viewset, expected_id in (
+                        (MarketplaceV2, self.app.pk),
+                        (ApplicationV3, self.app.pk),
+                        (DistributionV2, self.dist.pk),
+                        (DistributionV3, self.dist.pk),
+                    ):
+                        request = APIRequestFactory().get("/list")
+                        force_authenticate(request, user)
+                        response = viewset.as_view({"get": "list"})(request)
+                        self.assertEqual(response.status_code, 200)
+                        self.assertNotIn(expected_id, [row["id"] for row in response.data["results"]])
+
+    def test_banned_inactive_and_deleted_moderators_cannot_view_private_app(self):
+        from apps.marketplace.services.visibility import can_access_private_app
+
+        self.app.is_private = True
+        self.app.save()
+
+        moderator = User.objects.create_user("revokedmod", "revokedmod@example.test", "password", is_staff=True)
+        mod_group, _ = Group.objects.get_or_create(name="Модераторы")
+        moderator.groups.add(mod_group)
+        self.assertTrue(can_access_private_app(self.app, moderator))
+
+        ban = UserBan.objects.create(user=moderator, is_permanent=True, reason="Test")
+        self.assertFalse(can_access_private_app(self.app, moderator))
+        self.client.force_login(moderator)
+        self.assertEqual(self.client.get(reverse("app") + f"?id={self.app.pk}").status_code, 403)
+        ban.delete()
+
+        User.objects.filter(pk=moderator.pk).update(is_active=False)
+        self.assertFalse(can_access_private_app(self.app, moderator))
+
+        User.objects.filter(pk=moderator.pk).update(is_active=True, deleted=timezone.now())
+        self.assertFalse(can_access_private_app(self.app, moderator))
+
     def test_admin_can_change_privacy_but_not_community_mode(self):
         self.client.force_login(self.admin)
         response = self.client.post(reverse("edit_app_info", kwargs={"pk": self.app.pk}), self.edit_data(

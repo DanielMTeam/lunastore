@@ -180,7 +180,10 @@ class DistributionViewSet(CatalogViewSet):
     serializer_class = DistributionSerializer
 
     def get_queryset(self):
-        return distribution_queryset(self.request.user).order_by("app_id", "-published", "-pk")
+        return distribution_queryset(
+            self.request.user,
+            include_private=self.action in ("retrieve", "download"),
+        ).order_by("app_id", "-published", "-pk")
 
     @extend_schema(responses={302: None})
     @action(detail=True)

@@ -1,5 +1,5 @@
 from django.utils.http import content_disposition_header
-from apps.marketplace.services.visibility import can_view_app, public_app_filter
+from apps.marketplace.services.visibility import can_access_private_app, can_view_app, public_app_filter
 import jwt
 import logging
 import os
@@ -1394,9 +1394,9 @@ def get_file_action(request, dist_pk):
     if app.deleted or app.is_under_dmca:
         raise Http404
 
-    # Private downloads require a current application-scoped grant.
+    # Private downloads require an application-scoped grant or staff/moderator access.
     if app.is_private:
-        if not can_manage_app(app, request.user, "view"):
+        if not can_access_private_app(app, request.user):
             raise PermissionDenied(_("ERROR_YOURE_NOT_OWNER_OF_APP"))
 
     return serve_distribution_download(request, dist)

@@ -1,4 +1,4 @@
-from apps.marketplace.services.visibility import public_app_filter
+from apps.marketplace.services.visibility import can_access_private_app, public_app_filter
 import json
 
 from django.conf import settings
@@ -23,7 +23,6 @@ from drf_spectacular.utils import (
     inline_serializer,
 )
 from apps.marketplace.models import Application, Category, Collection, CollectionItem, Distribution, Platform
-from apps.marketplace.services.access import can_manage_app
 from apps.api.upload_tokens import can_upload_distribution, issue_private_upload_token, issue_public_upload_token
 from apps.api.catalog import APILimitOffsetPagination, application_queryset, distribution_queryset, paginated_search
 from apps.marketplace.serializers import ApplicationSerializer as LegacyApplicationSerializer, CategorySerializer, CollectionSerializer, DistributionSerializer as LegacyDistributionSerializer, annotate_app_last_version
@@ -257,7 +256,7 @@ class MarketplaceViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_object(self):
         obj = super().get_object()
-        if obj.is_private and not can_manage_app(obj, self.request.user, "view"):
+        if obj.is_private and not can_access_private_app(obj, self.request.user):
             raise LunaException(
                 code=ErrorCodes.APPLICATION_PRIVATE,
                 message=f"Application (id: {obj.id}) unavailable because it is private",
@@ -471,7 +470,7 @@ class DistributionViewSet(viewsets.ReadOnlyModelViewSet):
     pagination_class = V2Pagination
 
     def get_queryset(self):
-        return distribution_queryset(self.request.user)
+        return distribution_queryset(self.request.user, include_private=self.action in ("retrieve", "by_app"))
 
     @extend_schema(
         summary="get distributions by application",
@@ -487,8 +486,7 @@ class DistributionViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"error": "app_id is required"}, status=400)
 
         app = get_integer_object_or_404(Application.objects.filter(is_under_dmca=False), pk=app_id)
-        if app.is_private and (
-                not can_manage_app(app, request.user, "view")):
+        if app.is_private and not can_access_private_app(app, request.user):
             raise LunaException(
                 code=ErrorCodes.APPLICATION_PRIVATE,
                 message=f"Application (id: {app.id}) unavailable because it is private",

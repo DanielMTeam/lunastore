@@ -6,7 +6,7 @@ from apps.api.media import public_api_url
 from apps.core.search import SearchService
 from apps.marketplace.models import Application, CollectionItem, Distribution
 from apps.marketplace.serializers import annotate_app_last_version
-from apps.marketplace.services.access import accessible_app_ids
+from apps.marketplace.services.access import accessible_app_ids, is_staff_or_moderator
 
 
 class APILimitOffsetPagination(LimitOffsetPagination):
@@ -23,16 +23,21 @@ class APILimitOffsetPagination(LimitOffsetPagination):
 def application_queryset(user, *, include_private=False):
     queryset = Application.objects.filter(is_under_dmca=False)
     if include_private:
+        if is_staff_or_moderator(user):
+            return queryset
         return queryset.filter(Q(is_private=False) | Q(pk__in=accessible_app_ids(user)))
     return queryset.filter(is_private=False)
 
 
-def distribution_queryset(user):
+def distribution_queryset(user, *, include_private=True):
     queryset = Distribution.objects.select_related("app", "platform").prefetch_related("platforms").filter(
         app__deleted__isnull=True, app__is_under_dmca=False,
     )
-    if user.is_authenticated:
-        return queryset.filter(Q(app__is_private=False) | Q(app_id__in=accessible_app_ids(user)))
+    if include_private:
+        if is_staff_or_moderator(user):
+            return queryset
+        if user.is_authenticated:
+            return queryset.filter(Q(app__is_private=False) | Q(app_id__in=accessible_app_ids(user)))
     return queryset.filter(app__is_private=False)
 
 

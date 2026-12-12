@@ -21,10 +21,20 @@ from ..models import (
 
 def user_can_access(user):
     return bool(
-        user.is_authenticated and user.is_active and not getattr(user, "deleted", None)
+        user and user.is_authenticated and user.is_active and not getattr(user, "deleted", None)
         and User.objects.filter(pk=user.pk, is_active=True).exists()
         and not active_bans().filter(user_id=user.pk).exists()
     )
+
+
+def is_staff_or_moderator(user):
+    if not user_can_access(user):
+        return False
+    return User.objects.filter(
+        Q(is_superuser=True) | Q(is_staff=True) | Q(groups__name="Модераторы"),
+        pk=user.pk,
+        is_active=True,
+    ).exists()
 
 
 def application_role(app, user):

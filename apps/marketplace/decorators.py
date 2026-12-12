@@ -37,9 +37,9 @@ def guard_private_app(view_func=None):
             if not app_instance.is_private:
                 return view_func(request, *args, **kwargs)
 
-            from .services.access import can_manage_app
+            from .services.visibility import can_access_private_app
 
-            if not can_manage_app(app_instance, request.user, "view"):
+            if not can_access_private_app(app_instance, request.user):
                 raise PermissionDenied(_("ERROR_YOURE_NOT_OWNER_OF_APP"))
             return view_func(request, *args, **kwargs)
 
