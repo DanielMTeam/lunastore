@@ -4,12 +4,16 @@
 
 {% block title %}{% trans 'PAGE_CLIENT_PAGETITLE' %} - LunaStore{% endblock %}
 
+{% block page_styles %}
+<link rel="stylesheet" href="{% static 'css/client.css' %}">
+{% endblock %}
+
 {% block content %}
-<link rel="stylesheet" href="{% static './css/client.css'%}">
 <div class="content">
-    <div class="promo_block">{% trans 'PAGE_CLIENT_TITLE' %}</div>
+    <div class="client_promo">
+        <div class="promo_block">{% trans 'PAGE_CLIENT_TITLE' %}</div>
         <div class="wrapper">
-        <table border="0" cellpadding="0" cellspacing="0" width="100%" id="table1">
+        <table border="0" cellpadding="0" cellspacing="0" width="640" id="table1">
             <tr>
             <td>
                 <div class="cl1_1">
@@ -55,7 +59,7 @@
             </tr>
         </table>
 
-        <table border="0" cellpadding="0" cellspacing="0" width="100%" id="table2">
+        <table border="0" cellpadding="0" cellspacing="0" width="640" id="table2">
             <tr>
             <td><div class="cl_bottom"></div></td>
             </tr>
@@ -67,6 +71,7 @@
                 <td>{% trans 'PAGE_CLIENT_DISCLAIMER' %}</td>
             </tr>
             </table>
+        </div>
         </div>
     </div>
 </div>
