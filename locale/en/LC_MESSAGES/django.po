@@ -1884,10 +1884,10 @@ msgid "PAGE_CLIENT_DESC_3_1"
 msgstr "(in the future)"
 
 msgid "PAGE_CLIENT_DISCLAIMER"
-msgstr "Designed for Microsoft Windows XP. File size: 640 KB. This add-on does not collect analytics data.<br>This software is provided \"as is\" and installation from official sources is <b>strictly voluntary</b>. Available in Russian and English."
+msgstr "Designed for Microsoft Windows XP. File size: ~3 MB. This add-on does not collect analytics data.<br>This software is provided \"as is\" and installation from official sources is <b>strictly voluntary</b>. Available in Russian and English."
 
 msgid "PAGE_CLIENT_PAGETITLE"
-msgstr "LunaStore Integration - Apps"
+msgstr "LunaBox"
 
 msgid "PAGE_CLIENT_TITLE"
 msgstr "Integrate LunaStore into your Windows"

@@ -1,9 +1,19 @@
+from urllib.parse import urlsplit
+
 from constance import config
 from django.conf import settings
 
 from .models import Banner
 from apps.core.dynamic_settings import get_motd_list
 from apps.core.notifications.services import NotificationService
+
+
+def is_lunastore_official_host(request) -> bool:
+    try:
+        host = (urlsplit("//" + request.get_host()).hostname or "").lower().rstrip(".")
+    except Exception:
+        return False
+    return host == "lunastore.app" or host.endswith(".lunastore.app")
 
 
 def random_banner(request):
@@ -26,7 +36,10 @@ def lunapassport_settings(request):
 
 def geo_domains_processor(request):
     from apps.core.utils import get_geo_domains
-    return {"geo_domains": get_geo_domains(request)}
+    return {
+        "geo_domains": get_geo_domains(request),
+        "show_lunabox_button": is_lunastore_official_host(request),
+    }
 
 
 def notification_context(request):

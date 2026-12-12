@@ -1857,6 +1857,33 @@ msgstr "Мазмұнды тізім ретінде көрсету"
 msgid "PAGE_CATEGORY_SHOWCONTENTASTILES"
 msgstr "Мазмұнды плиткалар ретінде көрсету"
 
+msgid "PAGE_CLIENT_BTN_INSTALL"
+msgstr "Орнату"
+
+msgid "PAGE_CLIENT_DESC_1"
+msgstr "Ескірген Windows каталог сілтемелерін <b>бейімдеу</b>"
+
+msgid "PAGE_CLIENT_DESC_2"
+msgstr "Каталогта қолданбаны <b>жылдам іздеу</b>"
+
+msgid "PAGE_CLIENT_DESC_2_1"
+msgstr "(екі басуда, біз тексердік)"
+
+msgid "PAGE_CLIENT_DESC_3"
+msgstr "...және <b>басқа да көптеген мүмкіндіктер</b>"
+
+msgid "PAGE_CLIENT_DESC_3_1"
+msgstr "(болашақта)"
+
+msgid "PAGE_CLIENT_DISCLAIMER"
+msgstr "Microsoft Windows XP жүйесіне арналған. Файл өлшемі: ~3 МБ. Қосымша аналитикалық деректерді жинамайды.<br>Бұл БҚ \"сол күйінде\" ұсынылады және оны ресми көздерден орнату <b>толықтай ерікті</b>. Орыс және ағылшын тілдерінде қолжетімді."
+
+msgid "PAGE_CLIENT_PAGETITLE"
+msgstr "LunaBox"
+
+msgid "PAGE_CLIENT_TITLE"
+msgstr "LunaStore-ды Windows жүйеңізге біріктіріңіз"
+
 msgid "PAGE_COLLECTION_ACTION_DELETE"
 msgstr "жою"
 
