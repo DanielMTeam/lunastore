@@ -74,6 +74,16 @@ def admin_nospam_mass_scan(request):
                                 form.cleaned_data.get("ban_duration_minutes") or 60
                             ),
                         )
+                        from apps.core.logger import TelegramLogger
+
+                        TelegramLogger.nospam_mass_scan_applied(
+                            actor=request.user,
+                            match_type=match_type,
+                            pattern=pattern,
+                            action=action,
+                            stats=stats,
+                            reason=reason,
+                        )
                         messages.success(
                             request,
                             "Массовая операция завершена: "

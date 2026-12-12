@@ -1,0 +1,16 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}404 | LunaStore Admin{% endblock %}
+{% block page_header %}{% endblock %}
+
+{% block content %}
+<div class="home_block" style="margin-top: 0;">404 — {% trans "404_TITLE" %}</div>
+<div class="home_block_content error_layout">
+    <div class="info_splash">
+        <div class="info_icon_small"></div>
+        <div class="splash_text">{% trans "404_ELEMENT_NOT_FOUND" %}</div>
+    </div>
+    <a href="{% url 'admin:index' %}" class="action_button">{% trans "Home" %}</a>
+</div>
+{% endblock %}

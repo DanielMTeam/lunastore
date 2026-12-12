@@ -185,11 +185,20 @@ class CountryCodeMatcher:
         payload: dict[str, Any],
         context: NoSpamContext,
     ) -> tuple[bool, str]:
-        ip_value = context.ip or ""
-        if not ip_value:
-            return False, ""
-        country = get_country_code(ip_value)
-        return country.upper() == pattern.upper(), country
+        country = context.extra.get("country_code") if context.extra else ""
+        if not country:
+            ip_value = context.ip or ""
+            if not ip_value:
+                return False, ""
+            cache_key = f"geoip_cc_{ip_value}"
+            cached = cache.get(cache_key)
+            if cached:
+                country = cached
+            else:
+                country = get_country_code(ip_value)
+                if country and country != "Unknown":
+                    cache.set(cache_key, country.upper(), timeout=86400)
+        return (country or "").upper() == (pattern or "").upper(), country or ""
 
     def find_users(
         self,
@@ -205,7 +214,13 @@ class CountryCodeMatcher:
         ).distinct():
             if not ip_value:
                 continue
-            if get_country_code(ip_value).upper() == target_country:
+            cache_key = f"geoip_cc_{ip_value}"
+            country = cache.get(cache_key)
+            if not country:
+                country = get_country_code(ip_value)
+                if country and country != "Unknown":
+                    cache.set(cache_key, country.upper(), timeout=86400)
+            if country and country.upper() == target_country:
                 matched_ids.add(user_id)
         return User.objects.filter(id__in=matched_ids).distinct(), pattern
 
@@ -484,6 +499,18 @@ class AntiSpamService:
             reason=decision.reason or "noSpam decision applied",
             matched_value=decision.matched_value,
         )
+        if decision.action in (NoSpamRule.RuleAction.BAN, NoSpamRule.RuleAction.DELETE) and rule is not None:
+            from apps.core.logger import TelegramLogger
+
+            TelegramLogger.nospam_rule_action(
+                rule_name=rule.name,
+                action=decision.action,
+                entrypoint=context.entrypoint,
+                ip=context.ip,
+                username=context.username or (target_user.username if target_user else ""),
+                matched_value=decision.matched_value,
+                reason=decision.reason,
+            )
         return decision
 
     @classmethod
@@ -542,8 +569,6 @@ class AntiSpamService:
 
         reason_text = rule.reason_template if rule else "noSpam auto-ban"
         with transaction.atomic():
-            target_user.is_active = False
-            target_user.save(update_fields=["is_active"])
             ban_values = {
                 "reason": reason_text,
                 "is_permanent": is_permanent,
@@ -616,9 +641,22 @@ class AntiSpamService:
         return timezone.now().timestamp() < blocked_until
 
     @classmethod
-    def _set_shield_block(cls, minutes: int) -> None:
+    def _set_shield_block(
+        cls,
+        minutes: int,
+        trigger_type: str | None = None,
+        trigger_value: str = "",
+    ) -> None:
         blocked_until = timezone.now() + timedelta(minutes=minutes)
         cache.set(NOSPAM_SHIELD_CACHE_KEY, blocked_until.timestamp(), minutes * 60)
+        if trigger_type:
+            from apps.core.logger import TelegramLogger
+
+            TelegramLogger.nospam_shield_triggered(
+                trigger_type=trigger_type,
+                trigger_value=trigger_value,
+                minutes=minutes,
+            )
 
     @classmethod
     def _update_shield_signals(cls, context: NoSpamContext) -> None:
@@ -635,19 +673,23 @@ class AntiSpamService:
 
         if context.ip:
             if cls._bump_counter(f"shield_ip_{context.ip}", window_seconds) >= ip_limit:
-                cls._set_shield_block(block_minutes)
+                cls._set_shield_block(block_minutes, trigger_type="ip", trigger_value=context.ip)
                 return
 
         domain = _extract_email_domain(context.email)
         if domain is not None:
             if cls._bump_counter(f"shield_domain_{domain}", window_seconds) >= domain_limit:
-                cls._set_shield_block(block_minutes)
+                cls._set_shield_block(block_minutes, trigger_type="email_domain", trigger_value=domain)
                 return
 
         if context.user_agent:
             ua_hash = hash(context.user_agent) % 1000000
             if cls._bump_counter(f"shield_ua_{ua_hash}", window_seconds) >= ua_limit:
-                cls._set_shield_block(block_minutes)
+                cls._set_shield_block(
+                    block_minutes,
+                    trigger_type="user_agent",
+                    trigger_value=context.user_agent[:120],
+                )
 
     @staticmethod
     def _bump_counter(counter_key: str, ttl: int) -> int:

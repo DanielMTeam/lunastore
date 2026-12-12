@@ -28,7 +28,11 @@
                 {% with user_badges=badges %}
                 {% if user_badges %}
                 {% for badge in user_badges %}
+                {% if badge == 'supporter' %}
+                <span title="supporter" style="display: inline-block; width: 16px; height: 16px; overflow: hidden; vertical-align: middle;"><img src="{% static 'img/badges/donates.png' %}" class="png-fix" alt="supporter" style="display: block; position: relative; top: 0; left: {% if obj.supporter_level == 2 %}-16px{% elif obj.supporter_level == 3 %}-32px{% else %}0{% endif %};"></span>
+                {% else %}
                 <img src="{% static './img/badges/' %}{{ badge }}.png" style="vertical-align: middle;">
+                {% endif %}
                 {% endfor %}
                 {% endif %}
                 {% endwith %}
@@ -200,10 +204,20 @@
                     <div class="review_author">
                         <a href="/profile.php?id={{ review.user.id }}">{{ review.user.username }}</a> {% trans "PAGE_PROFILE_REVIEW_TO_APP" %} <a href="/app.php?id={{ review.application.id }}">{{ review.application.title }}</a>
                     </div>
-                    <div class="review_date">{{ review.created_at|date:"d E Y в H:i" }}</div>
+                    <div class="review_date">{{ review.created_at|date:"d E Y H:i" }}</div>
                     <hr>
                     <!-- show stars for this review -->
                     <div class="rating r{{ review.rating }}"></div>
+                    {% if review.status != "approved" and request.user == obj %}
+                    <span style="display:inline-block; font-size:10px; padding:1px 5px; margin-top:3px; background:{% if review.status == 'rejected' %}#f2dede; color:#a94442; border:1px solid #ebccd1;{% else %}#fcf8e3; color:#8a6d3b; border:1px solid #faebcc;{% endif %}">
+                        {{ review.get_status_display }}
+                    </span>
+                    {% endif %}
+                    {% if review.text %}
+                    <div class="review_text">
+                        {{ review.text|linebreaksbr }}
+                    </div>
+                    {% endif %}
                     {% if review.user == request.user or perms.marketplace.delete_review %}
                     <div style="margin-top: 5px; font-size: 11px;">
                         {% trans "ARE_YOU_SURE" as are_you_sure %}
@@ -233,10 +247,20 @@
                     <div class="review_author">
                         <a href="/profile.php?id={{ review.user.id }}">{{ review.user.username }}</a> {% trans "PAGE_PROFILE_REVIEW_TO_APP" %} <a href="/app.php?id={{ review.application.id }}">{{ review.application.title }}</a>
                     </div>
-                    <div class="review_date">{{ review.created_at|date:"d E Y в H:i" }}</div>
+                    <div class="review_date">{{ review.created_at|date:"d E Y H:i" }}</div>
                     <hr>
                     <!-- show stars for this review -->
                     <div class="rating r{{ review.rating }}"></div>
+                    {% if review.status != "approved" and request.user == obj %}
+                    <span style="display:inline-block; font-size:10px; padding:1px 5px; margin-top:3px; background:{% if review.status == 'rejected' %}#f2dede; color:#a94442; border:1px solid #ebccd1;{% else %}#fcf8e3; color:#8a6d3b; border:1px solid #faebcc;{% endif %}">
+                        {{ review.get_status_display }}
+                    </span>
+                    {% endif %}
+                    {% if review.text %}
+                    <div class="review_text">
+                        {{ review.text|linebreaksbr }}
+                    </div>
+                    {% endif %}
                     {% if review.user == request.user or perms.marketplace.delete_review %}
                     <div style="margin-top: 5px; font-size: 11px;">
                         {% trans "ARE_YOU_SURE" as are_you_sure %}

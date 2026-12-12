@@ -1,5 +1,4 @@
 from datetime import timedelta
-from unfold.contrib.constance.settings import UNFOLD_CONSTANCE_ADDITIONAL_FIELDS
 from sentry_sdk.integrations.logging import LoggingIntegration
 import sentry_sdk
 import logging
@@ -7,9 +6,8 @@ import os
 import sys
 from pathlib import Path
 
-from django.templatetags.static import static
 from dotenv import load_dotenv
-from django.urls import reverse_lazy
+from django.utils.translation import gettext_lazy as _
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 dotenv_path = BASE_DIR / ".env"
@@ -28,6 +26,8 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER)
 
 SENTRY_ENABLED = os.getenv("SENTRY_ENABLED", "False") == "True"
 SENTRY_DSN = os.getenv("SENTRY_DSN", "")
+# optional PEM CA bundle for a self-signed GlitchTip/Sentry endpoint
+SENTRY_CA_BUNDLE = os.getenv("SENTRY_CA_BUNDLE", "")
 SENTRY_TRACES_SAMPLE_RATE = float(
     os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.2"))
 SENTRY_PROFILES_SAMPLE_RATE = float(
@@ -48,6 +48,25 @@ CLICKHOUSE_DATABASE = os.getenv(
     "lunastore_analytics",
 )
 CLICKHOUSE_SECURE = os.getenv("CLICKHOUSE_SECURE", "False") == "True"
+CLICKHOUSE_CONNECT_TIMEOUT = float(os.getenv("CLICKHOUSE_CONNECT_TIMEOUT", "2.0"))
+CLICKHOUSE_TIMEOUT = float(os.getenv("CLICKHOUSE_TIMEOUT", "5.0"))
+ANALYTICS_CIRCUIT_BREAKER_TIMEOUT = int(os.getenv("ANALYTICS_CIRCUIT_BREAKER_TIMEOUT", "30"))
+ANALYTICS_FLUSH_THRESHOLD = int(os.getenv("ANALYTICS_FLUSH_THRESHOLD", "500"))
+ANALYTICS_BUFFER_MAX_SIZE = int(os.getenv("ANALYTICS_BUFFER_MAX_SIZE", "100000"))
+ANALYTICS_FLUSH_BATCH_SIZE = int(os.getenv("ANALYTICS_FLUSH_BATCH_SIZE", "1000"))
+ANALYTICS_FLUSH_INTERVAL = float(os.getenv("ANALYTICS_FLUSH_INTERVAL", "5.0"))
+
+# meilisearch full-text search
+MEILISEARCH_URL = os.getenv(
+    "MEILISEARCH_URL",
+    "http://meilisearch:7700"
+    if (os.path.exists("/.dockerenv") or os.getenv("DOCKER_CONTAINER"))
+    else "http://127.0.0.1:7700",
+)
+MEILISEARCH_MASTER_KEY = os.getenv("MEILI_MASTER_KEY", "")
+MEILISEARCH_ENABLED = os.getenv("MEILISEARCH_ENABLED", "True") == "True"
+MEILISEARCH_TIMEOUT = int(os.getenv("MEILISEARCH_TIMEOUT", "5"))
+MEILISEARCH_TASK_TIMEOUT_MS = int(os.getenv("MEILISEARCH_TASK_TIMEOUT_MS", "300000"))
 
 if SENTRY_ENABLED and SENTRY_DSN:
     _sentry_logging = LoggingIntegration(
@@ -56,6 +75,7 @@ if SENTRY_ENABLED and SENTRY_DSN:
     )
     sentry_sdk.init(
         dsn=SENTRY_DSN,
+        ca_certs=SENTRY_CA_BUNDLE or None,
         traces_sample_rate=SENTRY_TRACES_SAMPLE_RATE,
         profiles_sample_rate=SENTRY_PROFILES_SAMPLE_RATE,
         send_default_pii=True,
@@ -120,10 +140,20 @@ TELEGRAM_LOGGER_ENABLED = os.getenv(
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_LOG_CHAT_ID = os.getenv("TELEGRAM_LOG_CHAT_ID", "")
 TELEGRAM_LOG_TOPIC_ID = os.getenv("TELEGRAM_LOG_TOPIC_ID", "")
+TELEGRAM_LOG_LANGUAGE = os.getenv("TELEGRAM_LOG_LANGUAGE", "ru")
+TELEGRAM_ADMIN_BASE_URL = os.getenv(
+    "TELEGRAM_ADMIN_BASE_URL",
+    os.getenv("SITE_URL", "https://lunastore.app"),
+)
+TELEGRAM_SITE_BASE_URL = os.getenv(
+    "TELEGRAM_SITE_BASE_URL",
+    os.getenv("SITE_URL", "https://lunastore.app"),
+)
 
 LUNASPIRE_SECRET_KEY = os.getenv("LUNASPIRE_SECRET_KEY")
 LUNASPIRE_URL = os.getenv("LUNASPIRE_URL", "spire.lunastore.app")
 API_URL = os.getenv("API_URL", "api.lunastore.app")
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip().strip('\'"')
 
 ADMIN_URL = os.getenv("ADMIN_URL", "admin")
 
@@ -202,18 +232,8 @@ INSTALLED_APPS = [
     "apps.terms.apps.TermsConfig",
     "apps.analytics.apps.AnalyticsConfig",
     "captcha",
-    # custom admin panel frontend
-    "unfold",
-    "unfold.contrib.filters",
-    "unfold.contrib.forms",
-    "unfold.contrib.inlines",
-    "unfold.contrib.import_export",
-    "unfold.contrib.guardian",
-    "unfold.contrib.simple_history",
-    "unfold.contrib.location_field",
-    "unfold.contrib.constance",
     "constance",
-    "django.contrib.admin",
+    "lunastore.admin_config.LunaAdminConfig",
     "django_cleanup.apps.CleanupConfig",
     "django.contrib.postgres",
     "rest_framework",
@@ -222,6 +242,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "django_extensions",
     'django_user_agents',
+    'django_tasks_redis',
     'rest_framework_simplejwt',
     'rest_framework_simplejwt.token_blacklist',
 ]
@@ -261,12 +282,36 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "API Documentation for LunaStore",
     "VERSION": VERSION,
     "SERVE_INCLUDE_SCHEMA": False,
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "apps.api.schema.document_v3_problems",
+    ],
 }
 
 
 # tasks configuration
+TASKS_BACKEND = os.getenv(
+    "TASKS_BACKEND",
+    "immediate" if ("test" in sys.argv) else "redis",
+)
 
-TASKS = {"default": {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"}}
+if TASKS_BACKEND == "immediate" or "test" in sys.argv:
+    TASKS = {
+        "default": {
+            "BACKEND": "django.tasks.backends.immediate.ImmediateBackend",
+        }
+    }
+else:
+    TASKS = {
+        "default": {
+            "BACKEND": "django_tasks_redis.RedisTaskBackend",
+            "OPTIONS": {
+                "REDIS_URL": REDIS_URL,
+                "REDIS_KEY_PREFIX": "lunastore_tasks",
+                "REDIS_CONSUMER_GROUP": "lunastore_workers",
+            },
+        }
+    }
 
 if 'test' in sys.argv:
     CACHES = {
@@ -294,12 +339,21 @@ CONSTANCE_BACKEND = "constance.backends.redisd.RedisBackend"
 CONSTANCE_REDIS_CONNECTION = REDIS_URL
 
 CONSTANCE_ADDITIONAL_FIELDS = {
-    **UNFOLD_CONSTANCE_ADDITIONAL_FIELDS,
     "textarea": [
         "django.forms.CharField",
         {
-            "widget": "unfold.widgets.UnfoldAdminTextareaWidget",
+            "widget": "django.forms.Textarea",
             "required": False,
+        },
+    ],
+    "telegram_log_language": [
+        "django.forms.ChoiceField",
+        {
+            "widget": "django.forms.Select",
+            "choices": (
+                ("ru", "Русский (ru)"),
+                ("en", "English (en)"),
+            ),
         },
     ],
 }
@@ -316,11 +370,6 @@ CONSTANCE_CONFIG = {
         os.getenv("DEBUG", "False") == "True",
         "Режим отладки (требует перезагрузки)",
         bool,
-    ),
-    "SECRET_KEY": (
-        os.getenv("SECRET_KEY", ""),
-        "Django SECRET_KEY (требует перезагрузки)",
-        str,
     ),
     "ADMIN_URL": (
         os.getenv("ADMIN_URL", "admin"),
@@ -369,11 +418,6 @@ CONSTANCE_CONFIG = {
         "Пользователь БД (требует перезагрузки)",
         str,
     ),
-    "DB_PASSWORD": (
-        os.getenv("DB_PASSWORD", ""),
-        "Пароль БД (требует перезагрузки)",
-        str,
-    ),
     "DB_HOST": (
         os.getenv("DB_HOST", "db"),
         "Хост БД (требует перезагрузки)",
@@ -388,11 +432,6 @@ CONSTANCE_CONFIG = {
     "OIDC_CLIENT_ID": (
         os.getenv("OIDC_CLIENT_ID", ""),
         "OpenID Client ID (требует перезагрузки)",
-        str,
-    ),
-    "OIDC_CLIENT_SECRET": (
-        os.getenv("OIDC_CLIENT_SECRET", ""),
-        "OpenID Client Secret (требует перезагрузки)",
         str,
     ),
     "OIDC_ENDPOINT": (
@@ -430,6 +469,11 @@ CONSTANCE_CONFIG = {
         "OpenID JWKS Endpoint (требует перезагрузки)",
         str,
     ),
+    "OIDC_VERIFY_SSL": (
+        os.getenv("OIDC_VERIFY_SSL", "True"),
+        "Проверка TLS-сертификата OpenID-провайдера: True/False или путь к PEM CA bundle (требует перезагрузки)",
+        str,
+    ),
     # -- media --
     "EXTERNAL_MEDIA_URL": (
         os.getenv("EXTERNAL_MEDIA_URL", "/media/"),
@@ -437,11 +481,6 @@ CONSTANCE_CONFIG = {
         str,
     ),
     # -- lunaspire --
-    "LUNASPIRE_SECRET_KEY": (
-        os.getenv("LUNASPIRE_SECRET_KEY", ""),
-        "Секретный ключ LunaSpire (требует перезагрузки)",
-        str,
-    ),
     "LUNASPIRE_URL": (
         os.getenv("LUNASPIRE_URL", "spire.lunastore.app"),
         "URL LunaSpire (требует перезагрузки)",
@@ -502,8 +541,18 @@ CONSTANCE_CONFIG = {
         "textarea",
     ),
     "SCREENSHOT_COUNT": (
-        int(os.getenv("SCREENSHOT_COUNT", "3")),
+        int(os.getenv("SCREENSHOT_COUNT", "5")),
         "Кол-во скриншотов на приложение",
+        int,
+    ),
+    "HOME_EDITOR_CHOICE_CATEGORY_ID": (
+        int(os.getenv("HOME_EDITOR_CHOICE_CATEGORY_ID", "0")),
+        "ID категории для блока «Выбор редакции» на главной (0 = скрыть)",
+        int,
+    ),
+    "HOME_APP_OF_THE_DAY_ID": (
+        int(os.getenv("HOME_APP_OF_THE_DAY_ID", "0")),
+        "ID приложения дня (0 = автоматически по аналитике)",
         int,
     ),
     # -- rate limiting --
@@ -586,33 +635,76 @@ CONSTANCE_CONFIG = {
     # -- telegram logger --
     "TELEGRAM_LOGGER_ENABLED": (
         os.getenv("TELEGRAM_LOGGER_ENABLED", "False") == "True",
-        "Включить Telegram-логгер (требует перезагрузки)",
+        "Включить Telegram-логгер",
         bool,
     ),
-    "TELEGRAM_BOT_TOKEN": (
-        os.getenv("TELEGRAM_BOT_TOKEN", ""),
-        "Токен Telegram-бота (требует перезагрузки)",
+    "TELEGRAM_LOG_LANGUAGE": (
+        os.getenv("TELEGRAM_LOG_LANGUAGE", "ru"),
+        "Язык сообщений Telegram-логгера (ru / en)",
+        "telegram_log_language",
+    ),
+    "TELEGRAM_ADMIN_BASE_URL": (
+        os.getenv(
+            "TELEGRAM_ADMIN_BASE_URL",
+            os.getenv("SITE_URL", "https://lunastore.app"),
+        ),
+        "Базовый URL сайта/админки для ссылок в Telegram (например, https://lunastore.app)",
         str,
     ),
     "TELEGRAM_LOG_CHAT_ID": (
         os.getenv("TELEGRAM_LOG_CHAT_ID", ""),
-        "Chat ID для логов (требует перезагрузки)",
+        "Chat ID для логов",
+        str,
+    ),
+    "TELEGRAM_LOG_TOPIC_ID": (
+        os.getenv("TELEGRAM_LOG_TOPIC_ID", ""),
+        "Topic ID для логов (для супергрупп с топиками)",
         str,
     ),
     "LOG_MODERATOR_LOGINS": (
         os.getenv("LOG_MODERATOR_LOGINS", "True") == "True",
-        "Логировать вход модераторов/админов в систему",
+        "Логировать вход модераторов/админов в журнал админки",
         bool,
     ),
     "TELEGRAM_NOTIFY_MODERATOR_LOGINS": (
         os.getenv("TELEGRAM_NOTIFY_MODERATOR_LOGINS", "False") == "True",
-        "Отправлять уведомления о входах в Telegram",
+        "Отправлять в Telegram входы и неудачные попытки входа персонала",
         bool,
     ),
-    "TELEGRAM_LOG_TOPIC_ID": (
-        os.getenv("TELEGRAM_LOG_TOPIC_ID", ""),
-        "Topic ID для логов (требует перезагрузки)",
-        str,
+    "TELEGRAM_NOTIFY_MODERATION": (
+        os.getenv("TELEGRAM_NOTIFY_MODERATION", "True") == "True",
+        "Отправлять в Telegram заявки на модерацию, одобрения и отклонения",
+        bool,
+    ),
+    "TELEGRAM_NOTIFY_REPORTS": (
+        os.getenv("TELEGRAM_NOTIFY_REPORTS", "True") == "True",
+        "Отправлять в Telegram жалобы на приложения и сообщения о проблемах",
+        bool,
+    ),
+    "TELEGRAM_NOTIFY_REVIEWS": (
+        os.getenv("TELEGRAM_NOTIFY_REVIEWS", "True") == "True",
+        "Отправлять в Telegram события по отзывам и ИИ-модерации",
+        bool,
+    ),
+    "TELEGRAM_NOTIFY_SECURITY": (
+        os.getenv("TELEGRAM_NOTIFY_SECURITY", "True") == "True",
+        "Отправлять в Telegram события безопасности (баны, 2FA, вход под аккаунтом, noSpam, права доступа)",
+        bool,
+    ),
+    "TELEGRAM_NOTIFY_ADMIN_ACTIONS": (
+        os.getenv("TELEGRAM_NOTIFY_ADMIN_ACTIONS", "True") == "True",
+        "Отправлять в Telegram прочие действия в админке и операции с корзиной",
+        bool,
+    ),
+    "TELEGRAM_NOTIFY_SYSTEM": (
+        os.getenv("TELEGRAM_NOTIFY_SYSTEM", "True") == "True",
+        "Отправлять в Telegram системные события (изменения настроек, рассылки)",
+        bool,
+    ),
+    "TELEGRAM_NOTIFY_REGISTRATIONS": (
+        os.getenv("TELEGRAM_NOTIFY_REGISTRATIONS", "False") == "True",
+        "Отправлять в Telegram уведомления о новых регистрациях пользователей",
+        bool,
     ),
     # -- sentry/glitchtip --
     "SENTRY_ENABLED": (
@@ -620,9 +712,9 @@ CONSTANCE_CONFIG = {
         "Включить Sentry/GlitchTip (требует перезагрузки)",
         bool,
     ),
-    "SENTRY_DSN": (
-        os.getenv("SENTRY_DSN", ""),
-        "Sentry DSN (требует перезагрузки)",
+    "SENTRY_CA_BUNDLE": (
+        os.getenv("SENTRY_CA_BUNDLE", ""),
+        "Путь к PEM-сертификату GlitchTip/Sentry при самоподписанном сертификате (требует перезагрузки)",
         str,
     ),
     "SENTRY_TRACES_SAMPLE_RATE": (
@@ -645,6 +737,31 @@ CONSTANCE_CONFIG = {
         os.getenv("ANALYTICS_ENABLED", "False") == "True",
         "Включить ClickHouse-аналитику",
         bool,
+    ),
+    "ANALYTICS_CIRCUIT_BREAKER_TIMEOUT": (
+        int(os.getenv("ANALYTICS_CIRCUIT_BREAKER_TIMEOUT", "30")),
+        "Таймаут размыкания Circuit Breaker для ClickHouse в сек (при сбоях)",
+        int,
+    ),
+    "ANALYTICS_FLUSH_THRESHOLD": (
+        int(os.getenv("ANALYTICS_FLUSH_THRESHOLD", "500")),
+        "Порог размера буфера в Redis для немедленного вызова сброса",
+        int,
+    ),
+    "ANALYTICS_BUFFER_MAX_SIZE": (
+        int(os.getenv("ANALYTICS_BUFFER_MAX_SIZE", "100000")),
+        "Максимальный размер буфера в Redis перед удалением старых записей",
+        int,
+    ),
+    "ANALYTICS_FLUSH_BATCH_SIZE": (
+        int(os.getenv("ANALYTICS_FLUSH_BATCH_SIZE", "1000")),
+        "Размер пачки при сбросе буфера в ClickHouse",
+        int,
+    ),
+    "ANALYTICS_FLUSH_INTERVAL": (
+        float(os.getenv("ANALYTICS_FLUSH_INTERVAL", "5.0")),
+        "Интервал периодического сброса аналитики в воркере (сек)",
+        float,
     ),
     # -- email (require restart) --
     "EMAIL_HOST": (
@@ -672,11 +789,6 @@ CONSTANCE_CONFIG = {
         "SMTP пользователь (требует перезагрузки)",
         str,
     ),
-    "EMAIL_HOST_PASSWORD": (
-        os.getenv("EMAIL_HOST_PASSWORD", ""),
-        "SMTP пароль (требует перезагрузки)",
-        str,
-    ),
     "DEFAULT_FROM_EMAIL": (
         os.getenv("DEFAULT_FROM_EMAIL", ""),
         "Email отправителя по умолчанию (требует перезагрузки)",
@@ -692,15 +804,107 @@ CONSTANCE_CONFIG = {
         "Переопределения доменов по странам (JSON)",
         "textarea",
     ),
+    "GEO_DOMAIN_PYTHON_FALLBACK_REDIRECTS": (
+        os.getenv("GEO_DOMAIN_PYTHON_FALLBACK_REDIRECTS", "False") == "True",
+        "Выполнять редиректы в Python (только для standalone/self-host без Nginx/Cloudflare)",
+        bool,
+    ),
     "ENABLE_DISTRIBUTION_PROXY": (
-        os.getenv("ENABLE_DISTRIBUTION_PROXY", "True") == "True",
+        os.getenv("ENABLE_DISTRIBUTION_PROXY", "False") == "True",
         "Проксировать внешние ссылки скачивания (дистрибуции) через Nginx (X-Accel-Redirect)",
         bool,
     ),
     "ALLOW_MODERATOR_LOGIN_AS_USER": (
         os.getenv("ALLOW_MODERATOR_LOGIN_AS_USER", "False") == "True",
-        "Разрешить модераторам входить от имени других пользователей",
+        "Разрешить модераторам входить от имени пользователей без статуса сотрудника или суперпользователя",
         bool,
+    ),
+    # -- LunaPassport OAuth (runtime) --
+    "LUNAPASSPORT_ENABLED": (
+        os.getenv("LUNAPASSPORT_ENABLED", "False") == "True",
+        "Включить вход и привязку через LunaPassport OAuth2",
+        bool,
+    ),
+    "LUNAPASSPORT_BASE_URL": (
+        os.getenv("LUNAPASSPORT_BASE_URL", ""),
+        "Базовый URL LunaPassport (только http/https, без userinfo; env перекрывает Constance)",
+        str,
+    ),
+    "LUNAPASSPORT_CLIENT_ID": (
+        os.getenv("LUNAPASSPORT_CLIENT_ID", ""),
+        "OAuth client_id приложения LunaPassport (env перекрывает Constance)",
+        str,
+    ),
+    "LUNAPASSPORT_REDIRECT_URI": (
+        os.getenv("LUNAPASSPORT_REDIRECT_URI", ""),
+        "Точный redirect_uri (байт в байт), зарегистрированный в /partners",
+        str,
+    ),
+    "LUNAPASSPORT_AUTO_REGISTER": (
+        os.getenv("LUNAPASSPORT_AUTO_REGISTER", "False") == "True",
+        "Создавать аккаунт LunaStore при первом входе через Passport (если регистрация включена)",
+        bool,
+    ),
+    "LUNAPASSPORT_VERIFY_SSL": (
+        os.getenv("LUNAPASSPORT_VERIFY_SSL", "True") == "True",
+        "Проверять TLS-сертификат LunaPassport (False — только для доверенного самоподписанного)",
+        bool,
+    ),
+    "LUNAPASSPORT_CA_BUNDLE": (
+        os.getenv("LUNAPASSPORT_CA_BUNDLE", ""),
+        "Путь к PEM-сертификату/CA LunaPassport (приоритетнее VERIFY_SSL; от корня проекта или абсолютный)",
+        str,
+    ),
+    "STATIC_HASHING": (
+        os.getenv("STATIC_HASHING", str(not DEBUG)) == "True",
+        "Использовать хеширование для статики (требует перезагрузки)",
+        bool,
+    ),
+    # -- AI Moderation (OpenRouter) --
+    "AI_MODERATION_ENABLED": (
+        os.getenv("AI_MODERATION_ENABLED", "True") == "True",
+        "Включить автоматическую ИИ-модерацию отзывов",
+        bool,
+    ),
+    "AI_MODERATION_MODEL": (
+        os.getenv("AI_MODERATION_MODEL", "typesafe/jev-router"),
+        "Основная модель ИИ в OpenRouter (по умолчанию Jev Router)",
+        str,
+    ),
+    "AI_MODERATION_FALLBACK_MODEL": (
+        os.getenv("AI_MODERATION_FALLBACK_MODEL", "deepseek/deepseek-v4.1-flash"),
+        "Резервная модель ИИ в OpenRouter",
+        str,
+    ),
+    "AI_MODERATION_REJECT_THRESHOLD": (
+        float(os.getenv("AI_MODERATION_REJECT_THRESHOLD", "0.80")),
+        "Порог автоотклонения (индекс >= X)",
+        float,
+    ),
+    "AI_MODERATION_APPROVE_THRESHOLD": (
+        float(os.getenv("AI_MODERATION_APPROVE_THRESHOLD", "0.30")),
+        "Порог автоодобрения (индекс <= X)",
+        float,
+    ),
+    "AI_MODERATION_TIMEOUT": (
+        float(os.getenv("AI_MODERATION_TIMEOUT", "3.5")),
+        "Таймаут синхронного fast-path (в секундах)",
+        float,
+    ),
+    "AI_MODERATION_FAST_PATH": (
+        os.getenv("AI_MODERATION_FAST_PATH", "True") == "True",
+        "Синхронный быстрый ответ (fast-path до таймаута)",
+        bool,
+    ),
+    "AI_MODERATION_STOP_WORDS": (
+        os.getenv("AI_MODERATION_STOP_WORDS", ""),
+        "Запрещённые фразы и стоп-слова (по одной на строку или через запятую; мгновенный отказ без расхода токенов)",
+        "textarea",
+    ),
+    "AI_MODERATION_CUSTOM_INSTRUCTIONS": (
+        os.getenv("AI_MODERATION_CUSTOM_INSTRUCTIONS", ""),
+        "Дополнительные инструкции для ИИ (политика, экстремистские кричалки, контекст модерации)",
+        "textarea",
     ),
 }
 
@@ -709,6 +913,18 @@ CONSTANCE_CONFIG_FIELDSETS = {
         "fields": [
             "REGISTRATION_IS_ENABLED",
             "DEVELOPER_REGISTRATION_IS_ENABLED",
+        ],
+        "collapse": True,
+    },
+    "LunaPassport OAuth": {
+        "fields": [
+            "LUNAPASSPORT_ENABLED",
+            "LUNAPASSPORT_BASE_URL",
+            "LUNAPASSPORT_CLIENT_ID",
+            "LUNAPASSPORT_REDIRECT_URI",
+            "LUNAPASSPORT_AUTO_REGISTER",
+            "LUNAPASSPORT_VERIFY_SSL",
+            "LUNAPASSPORT_CA_BUNDLE",
         ],
         "collapse": True,
     },
@@ -721,7 +937,14 @@ CONSTANCE_CONFIG_FIELDSETS = {
         "collapse": True,
     },
     "Контент и внешний вид": {
-        "fields": ["MOTD_LIST", "SCREENSHOT_COUNT", "ENABLE_DRM", "ENABLE_DISTRIBUTION_PROXY"],
+        "fields": [
+            "MOTD_LIST",
+            "SCREENSHOT_COUNT",
+            "ENABLE_DRM",
+            "ENABLE_DISTRIBUTION_PROXY",
+            "HOME_EDITOR_CHOICE_CATEGORY_ID",
+            "HOME_APP_OF_THE_DAY_ID",
+        ],
         "collapse": True,
     },
     "Rate Limiting": {
@@ -756,9 +979,9 @@ CONSTANCE_CONFIG_FIELDSETS = {
         "fields": [
             "VERSION",
             "DEBUG",
-            "SECRET_KEY",
             "ADMIN_URL",
             "ADMIN_EMAIL",
+            "STATIC_HASHING",
         ],
         "collapse": True,
     },
@@ -773,13 +996,12 @@ CONSTANCE_CONFIG_FIELDSETS = {
         "collapse": True,
     },
     "База данных (требует перезагрузки)": {
-        "fields": ["DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST", "DB_PORT"],
+        "fields": ["DB_NAME", "DB_USER", "DB_HOST", "DB_PORT"],
         "collapse": True,
     },
     "OpenID (требует перезагрузки)": {
         "fields": [
             "OIDC_CLIENT_ID",
-            "OIDC_CLIENT_SECRET",
             "OIDC_ENDPOINT",
             "OIDC_TOKEN_ENDPOINT",
             "OIDC_USER_ENDPOINT",
@@ -787,6 +1009,7 @@ CONSTANCE_CONFIG_FIELDSETS = {
             "LOGOUT_REDIRECT_URL",
             "OIDC_SIGN_ALGO",
             "OIDC_JWKS_ENDPOINT",
+            "OIDC_VERIFY_SSL",
         ],
         "collapse": True,
     },
@@ -796,28 +1019,35 @@ CONSTANCE_CONFIG_FIELDSETS = {
     },
     "LunaSpire (требует перезагрузки)": {
         "fields": [
-            "LUNASPIRE_SECRET_KEY",
             "LUNASPIRE_URL",
             "LUNASPIRE_URL_WITHOUT_PROTO",
             "API_URL",
         ],
         "collapse": True,
     },
-    "Telegram-логгер (требует перезагрузки)": {
+    "Telegram-логгер": {
         "fields": [
             "TELEGRAM_LOGGER_ENABLED",
-            "TELEGRAM_BOT_TOKEN",
+            "TELEGRAM_LOG_LANGUAGE",
+            "TELEGRAM_ADMIN_BASE_URL",
             "TELEGRAM_LOG_CHAT_ID",
             "TELEGRAM_LOG_TOPIC_ID",
             "LOG_MODERATOR_LOGINS",
             "TELEGRAM_NOTIFY_MODERATOR_LOGINS",
+            "TELEGRAM_NOTIFY_MODERATION",
+            "TELEGRAM_NOTIFY_REPORTS",
+            "TELEGRAM_NOTIFY_REVIEWS",
+            "TELEGRAM_NOTIFY_SECURITY",
+            "TELEGRAM_NOTIFY_ADMIN_ACTIONS",
+            "TELEGRAM_NOTIFY_SYSTEM",
+            "TELEGRAM_NOTIFY_REGISTRATIONS",
         ],
         "collapse": True,
     },
     "Sentry / GlitchTip (требует перезагрузки)": {
         "fields": [
             "SENTRY_ENABLED",
-            "SENTRY_DSN",
+            "SENTRY_CA_BUNDLE",
             "SENTRY_TRACES_SAMPLE_RATE",
             "SENTRY_PROFILES_SAMPLE_RATE",
             "SENTRY_ENVIRONMENT",
@@ -827,6 +1057,11 @@ CONSTANCE_CONFIG_FIELDSETS = {
     "Analytics / ClickHouse": {
         "fields": [
             "ANALYTICS_ENABLED",
+            "ANALYTICS_CIRCUIT_BREAKER_TIMEOUT",
+            "ANALYTICS_FLUSH_THRESHOLD",
+            "ANALYTICS_BUFFER_MAX_SIZE",
+            "ANALYTICS_FLUSH_BATCH_SIZE",
+            "ANALYTICS_FLUSH_INTERVAL",
         ],
         "collapse": True,
     },
@@ -837,13 +1072,30 @@ CONSTANCE_CONFIG_FIELDSETS = {
             "EMAIL_USE_TLS",
             "EMAIL_USE_SSL",
             "EMAIL_HOST_USER",
-            "EMAIL_HOST_PASSWORD",
             "DEFAULT_FROM_EMAIL",
         ],
         "collapse": True,
     },
     "Geo Реверс-прокси": {
-        "fields": ["GEO_DOMAIN_PROXY_ENABLED", "GEO_DOMAIN_OVERRIDES"],
+        "fields": [
+            "GEO_DOMAIN_PROXY_ENABLED",
+            "GEO_DOMAIN_OVERRIDES",
+            "GEO_DOMAIN_PYTHON_FALLBACK_REDIRECTS",
+        ],
+        "collapse": True,
+    },
+    "ИИ-модерация отзывов (OpenRouter)": {
+        "fields": [
+            "AI_MODERATION_ENABLED",
+            "AI_MODERATION_MODEL",
+            "AI_MODERATION_FALLBACK_MODEL",
+            "AI_MODERATION_REJECT_THRESHOLD",
+            "AI_MODERATION_APPROVE_THRESHOLD",
+            "AI_MODERATION_TIMEOUT",
+            "AI_MODERATION_FAST_PATH",
+            "AI_MODERATION_STOP_WORDS",
+            "AI_MODERATION_CUSTOM_INSTRUCTIONS",
+        ],
         "collapse": True,
     },
 }
@@ -860,6 +1112,9 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
 ]
 
+OIDC_CALLBACK_CLASS = "apps.user.auth.BoundOIDCCallbackView"
+OIDC_EXPECTED_ISSUER = os.getenv("OIDC_EXPECTED_ISSUER", "")
+OIDC_REQUIRED_ROLE = os.getenv("OIDC_REQUIRED_ROLE", "")
 OIDC_RP_CLIENT_ID = os.getenv("OIDC_CLIENT_ID", "")
 OIDC_RP_CLIENT_SECRET = os.getenv("OIDC_CLIENT_SECRET", "")
 OIDC_OP_AUTHORIZATION_ENDPOINT = os.getenv("OIDC_ENDPOINT", "")
@@ -868,6 +1123,22 @@ OIDC_OP_USER_ENDPOINT = os.getenv("OIDC_USER_ENDPOINT", "")
 LOGIN_REDIRECT_URL = os.getenv("LOGIN_REDIRECT_URL", "/")
 LOGOUT_REDIRECT_URL = os.getenv("LOGOUT_REDIRECT_URL", "/login.php")
 OIDC_OP_JWKS_ENDPOINT = os.getenv("OIDC_JWKS_ENDPOINT", "")
+
+
+def _env_bool_or_path(name: str, default: bool = True) -> bool | str:
+    # requests-style TLS verify: True/False or path to a PEM CA bundle
+    raw = str(os.getenv(name, "") or "").strip()
+    if not raw:
+        return default
+    if raw.lower() in ("0", "false", "no", "off"):
+        return False
+    if raw.lower() in ("1", "true", "yes", "on"):
+        return True
+    return raw
+
+
+# self-signed / private-CA OpenID provider support
+OIDC_VERIFY_SSL = _env_bool_or_path("OIDC_VERIFY_SSL")
 # mozilla-django-oidc calls .startswith on this in __init__; never leave as None
 OIDC_RP_SIGN_ALGO = os.getenv("OIDC_SIGN_ALGO", "RS256")
 
@@ -875,291 +1146,6 @@ OIDC_RP_SIGN_ALGO = os.getenv("OIDC_SIGN_ALGO", "RS256")
 def custom_environment_callback(request):
     return ["Production", "info"] if not DEBUG else ["Development", "success"]
 
-
-def _admin_url_name_active(request, url_names: tuple[str, ...]) -> bool:
-    match = getattr(request, "resolver_match", None)
-    if match is None:
-        return False
-    return match.url_name in url_names
-
-
-def nospam_rules_sidebar_active(request) -> bool:
-    return _admin_url_name_active(
-        request,
-        (
-            "user_nospamrule_changelist",
-            "user_nospamrule_add",
-            "user_nospamrule_change",
-            "user_nospamrule_delete",
-            "user_nospamrule_history",
-        ),
-    )
-
-
-def nospam_mass_scan_sidebar_active(request) -> bool:
-    return _admin_url_name_active(request, ("admin_nospam_mass_scan",))
-
-
-def nospam_events_sidebar_active(request) -> bool:
-    return _admin_url_name_active(
-        request,
-        (
-            "user_nospamevent_changelist",
-            "user_nospamevent_change",
-            "user_nospamevent_history",
-        ),
-    )
-
-
-# customize unfold theme
-UNFOLD = {"SITE_TITLE": "Панель LunaStore",
-          "SITE_HEADER": "LunaStore",
-          "SITE_SUBHEADER": "админ-панель",
-          "SITE_URL": "/",
-          "SITE_ICON": {"light": lambda request: static("img/logo.png"),
-                        "dark": lambda request: static("img/logo.png"),
-                        },
-          "SITE_SYMBOL": "speed",
-          "SITE_FAVICONS": [{"rel": "icon",
-                             "sizes": "32x32",
-                             "type": "image/svg+xml",
-                             "href": lambda request: static("favicon.ico"),
-                             },
-                            ],
-          "LOGIN": {"image": lambda request: static("img/ap_bg_lunastore.png"),
-                    },
-          "SHOW_HISTORY": True,
-          "BORDER_RADIUS": "8px",
-          "DASHBOARD_CALLBACK": "apps.core.dashboard.callback",
-          "SHOW_VIEW_ON_SITE": True,
-          "SHOW_BACK_BUTTON": False,
-          "COLORS": {"base": {"50": "#f8fafc",
-                              "100": "#f1f5f9",
-                              "200": "#e2e8f0",
-                              "300": "#cbd5e1",
-                              "400": "#94a3b8",
-                              "500": "#64748b",
-                              "600": "#475569",
-                              "700": "#334155",
-                              "800": "#1e293b",
-                              "900": "#0f172a",
-                              "950": "#020617",
-                              },
-                     "primary": {"50": "#eef2ff",
-                                 "100": "#e0e7ff",
-                                 "200": "#c7d2fe",
-                                 "300": "#a5b4fc",
-                                 "400": "#818cf8",
-                                 "500": "#6366f1",
-                                 "600": "#4f46e5",
-                                 "700": "#4338ca",
-                                 "800": "#3730a3",
-                                 "900": "#312e81",
-                                 "950": "#1e1b4b",
-                                 },
-                     "font": {"subtle-light": "var(--color-base-500)",
-                              "subtle-dark": "var(--color-base-400)",
-                              "default-light": "var(--color-base-600)",
-                              "default-dark": "var(--color-base-300)",
-                              "important-light": "var(--color-base-900)",
-                              "important-dark": "var(--color-base-100)",
-                              },
-                     },
-          "STYLES": [lambda request: static("css/admin_custom.css"),
-                     ],
-          "ENVIRONMENT": "lunastore.settings.custom_environment_callback",
-          "EXTENSIONS": {"modeltranslation": {"flags": {"en": " ( 🇺🇸 )",
-                                                        "ru": " ( 🇷🇺 )",
-                                                        "be": " ( 🇧🇾 )",
-                                                        "uk": " ( 🇺🇦 )",
-                                                        },
-                                              },
-                         },
-          "TABS": [{"models": ["terms.legaldocument",
-                               "core.banner",
-                               "user.user",
-                               "user.userban",
-                               "auth.group",
-                               "user.blacklistedusername",
-                               "user.invitetoken",
-                               ],
-                    "items": [{"title": "Документы и Баннеры",
-                               "link": reverse_lazy("admin:terms_legaldocument_changelist"),
-                               "icon": "description",
-                               },
-                              {"title": "Аккаунты",
-                               "link": reverse_lazy("admin:user_user_changelist"),
-                               "icon": "people",
-                               },
-                              ],
-                    },
-                   {"models": ["marketplace.application",
-                               "marketplace.category",
-                               "marketplace.distribution",
-                               "marketplace.badge",
-                               "marketplace.appreportrequests",
-                               "marketplace.problemreportrequests",
-                               "marketplace.appeditrequests",
-                               "user.devrequestsmodel",
-                               ],
-                    "items": [{"title": "Приложения",
-                               "link": reverse_lazy("admin:marketplace_application_changelist"),
-                               "icon": "apps",
-                               },
-                              {"title": "Заявки",
-                               "link": reverse_lazy("admin:marketplace_appeditrequests_changelist"),
-                               "icon": "assignment",
-                               },
-                              ],
-                    },
-                   ],
-          "SIDEBAR": {"show_search": False,
-                      "show_all_applications": False,
-                      "navigation": [{"title": "Внутренняя часть",
-                                      "separator": False,
-                                      "items": [{"title": "Юридические документы",
-                                                 "icon": "description",
-                                                 "link": reverse_lazy("admin:terms_legaldocument_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("terms.view_legaldocument"),
-                                                 },
-                                                {"title": "Баннера",
-                                                 "icon": "image",
-                                                 "link": reverse_lazy("admin:core_banner_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("core.view_banner"),
-                                                 }],
-                                      },
-                                     {"title": "Аккаунт",
-                                      "separator": True,
-                                      "items": [{"title": "Пользователи",
-                                                 "icon": "group",
-                                                 "link": reverse_lazy("admin:user_user_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("user.view_user"),
-                                                 },
-                                                {"title": "Блокировки",
-                                                 "icon": "gavel",
-                                                 "link": reverse_lazy("admin:user_userban_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("user.view_userban"),
-                                                 },
-                                                {"title": "Группы",
-                                                 "icon": "group",
-                                                 "link": reverse_lazy("admin:auth_group_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("auth.view_group"),
-                                                 },
-                                                {"title": "Черный список никнеймов",
-                                                 "icon": "person_cancel",
-                                                 "link": reverse_lazy("admin:user_blacklistedusername_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("user.view_blacklistedusername"),
-                                                 },
-                                                {"title": "Инвайт-токены",
-                                                 "icon": "redeem",
-                                                 "link": reverse_lazy("admin:user_invitetoken_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("user.view_invitetoken"),
-                                                 }],
-                                      },
-                                     {"title": "noSpam",
-                                      "separator": True,
-                                      "items": [{"title": "Правила noSpam",
-                                                 "icon": "shield",
-                                                 "link": reverse_lazy("admin:user_nospamrule_changelist"),
-                                                 "active": nospam_rules_sidebar_active,
-                                                 "permission": lambda request: request.user.has_perm("user.view_nospamrule"),
-                                                 },
-                                                {"title": "Массовая проверка",
-                                                 "icon": "manage_search",
-                                                 "link": reverse_lazy("admin_nospam_mass_scan"),
-                                                 "active": nospam_mass_scan_sidebar_active,
-                                                 "permission": lambda request: request.user.has_perm("user.view_nospamrule"),
-                                                 },
-                                                {"title": "События noSpam",
-                                                 "icon": "history",
-                                                 "link": reverse_lazy("admin:user_nospamevent_changelist"),
-                                                 "active": nospam_events_sidebar_active,
-                                                 "permission": lambda request: request.user.has_perm("user.view_nospamevent"),
-                                                 }],
-                                      },
-                                     {"title": "Приложения",
-                                      "separator": True,
-                                      "items": [{"title": "Приложения",
-                                                 "icon": "apps",
-                                                 "link": reverse_lazy("admin:marketplace_application_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("marketplace.view_application"),
-                                                 },
-                                                {"title": "Категории",
-                                                 "icon": "category",
-                                                 "link": reverse_lazy("admin:marketplace_category_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("marketplace.view_category"),
-                                                 },
-                                                {"title": "Бейджики",
-                                                 "icon": "local_police",
-                                                 "link": reverse_lazy("admin:marketplace_badge_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("marketplace.view_badge"),
-                                                 },
-                                                {"title": "Дистрибуции",
-                                                 "icon": "app_registration",
-                                                 "link": reverse_lazy("admin:marketplace_distribution_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("marketplace.view_distribution"),
-                                                 },
-                                                {"title": "Жалобы на приложения",
-                                                 "icon": "report",
-                                                 "link": reverse_lazy("admin:marketplace_appreportrequests_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("marketplace.view_appreportrequests"),
-                                                 },
-                                                {"title": "Жалобы на проблемы",
-                                                 "icon": "flag",
-                                                 "link": reverse_lazy("admin:marketplace_problemreportrequests_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("marketplace.view_problemreportrequests"),
-                                                 },
-                                                ],
-                                      },
-                                     {"title": "Заявки",
-                                      "separator": True,
-                                      "items": [{"title": "Создание приложения",
-                                                 "icon": "apps",
-                                                 "link": reverse_lazy("admin:marketplace_appcreaterequests_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("marketplace.view_appcreaterequests"),
-                                                 },
-                                                {"title": "Изменение приложения",
-                                                 "icon": "edit",
-                                                 "link": reverse_lazy("admin:marketplace_appeditrequests_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("marketplace.view_appeditrequests"),
-                                                 },
-                                                {"title": "Статус разработчика",
-                                                 "icon": "computer",
-                                                 "link": reverse_lazy("admin:user_devrequestsmodel_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("user.view_devrequestsmodel"),
-                                                 },
-                                                {"title": "Создание дистрибуции",
-                                                 "icon": "publish",
-                                                 "link": reverse_lazy("admin:marketplace_distributioncreaterequests_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("marketplace.view_distributioncreaterequests"),
-                                                 },
-                                                {"title": "Редактирование дистрибуции",
-                                                 "icon": "edit",
-                                                 "link": reverse_lazy("admin:marketplace_distributioneditrequests_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("marketplace.view_distributioneditrequests"),
-                                                 },
-                                                ],
-                                      },
-                                     {"title": "Управление",
-                                      "separator": True,
-                                      "items": [{"title": "Настройки сайта",
-                                                 "icon": "settings",
-                                                 "link": reverse_lazy("admin:constance_config_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("constance.change_config"),
-                                                 },
-                                                {"title": "Рассылка уведомлений",
-                                                 "icon": "breaking_news",
-                                                 "link": reverse_lazy("broadcast"),
-                                                 "permission": lambda request: request.user.is_superuser,
-                                                 },
-                                                {"title": "Логи",
-                                                 "icon": "history",
-                                                 "link": reverse_lazy("admin:admin_logentry_changelist"),
-                                                 "permission": lambda request: request.user.has_perm("admin.view_logentry"),
-                                                 }],
-                                      }],
-                      },
-          }
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
@@ -1174,7 +1160,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     'django_user_agents.middleware.UserAgentMiddleware',
     "apps.user.middleware.UserSessionMiddleware",
-    "apps.core.middleware.GeoDomainMiddleware",
+    "apps.core.middleware.FallbackGeoRedirectMiddleware",
     *([] if not RATE_LIMIT_ENABLED else ["apps.core.middleware.RateLimitMiddleware"]),
 ]
 
@@ -1195,8 +1181,10 @@ TEMPLATES = [
                 "django.template.context_processors.i18n",
                 "apps.core.context_processors.random_banner",
                 "apps.core.context_processors.drm_settings",
+                "apps.core.context_processors.lunapassport_settings",
                 "apps.core.context_processors.geo_domains_processor",
                 "apps.core.context_processors.notification_context",
+                "apps.core.themes.theme_context",
             ],
         },
     },
@@ -1329,16 +1317,23 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/staticfiles/"
+API_MEDIA_BASE_URL = os.getenv("API_MEDIA_BASE_URL", "https://lunastore.app").rstrip("/") + "/"
+API_PUBLIC_SCHEME = os.getenv("API_PUBLIC_SCHEME", "")
 STATICFILES_DIRS = [BASE_DIR / "staticfiles"]
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+STATIC_HASHING = os.getenv("STATIC_HASHING", str(not DEBUG)) == "True"
+WHITENOISE_MANIFEST_STRICT = False
 
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
     },
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.StaticFilesStorage",
+        "BACKEND": "apps.core.staticfiles.StaticFilesStorage"
+        if STATIC_HASHING
+        else "whitenoise.storage.StaticFilesStorage"
     },
 }
 
@@ -1347,5 +1342,15 @@ if "test" in sys.argv:
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     }
     CONSTANCE_BACKEND = "constance.backends.memory.MemoryBackend"
+    TELEGRAM_LOGGER_ENABLED = False
+    TELEGRAM_BOT_TOKEN = ""
+    CONSTANCE_CONFIG["TELEGRAM_LOGGER_ENABLED"] = (
+        False,
+        CONSTANCE_CONFIG["TELEGRAM_LOGGER_ENABLED"][1],
+        bool,
+    )
 
 PASSWORD_RESET_TIMEOUT = 3600
+
+# Silence auth.W004 since User.username uniqueness is enforced via partial UniqueConstraint for SafeDeleteModel
+SILENCED_SYSTEM_CHECKS = ["auth.W004"]

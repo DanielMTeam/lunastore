@@ -10,9 +10,10 @@ from django.apps import AppConfig
 from django.conf import settings
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
-from django.contrib.sessions.models import Session
+from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
+from django.utils import timezone
 
 from apps.marketplace.models import (
     Application, Category, Distribution,
@@ -35,10 +36,20 @@ log = logging.getLogger("user")
 
 @receiver([post_save, post_delete], sender=UserBan)
 def update_ipban_cache(sender: type, **kwargs: Any) -> None:
-    # update ip ban cache on save or delete of userban
+    # Keep revocation ordered with API-session issuance for this account.
     log.info(
         "[signal apps.user] 'UserBanForm' model changed, refreshing banned IPs cache...")
-    refresh_banned_ips_cache.enqueue()
+    from .models import APISession, User as UserModel
+    from .services.bans import active_bans
+    from apps.core.utils import force_logout
+
+    ban = kwargs["instance"]
+    if active_bans().filter(pk=ban.pk).exists():
+        with transaction.atomic():
+            UserModel.objects.all_with_deleted().select_for_update().get(pk=ban.user_id)
+            APISession.objects.filter(user_id=ban.user_id, revoked_at__isnull=True).update(revoked_at=timezone.now())
+        transaction.on_commit(lambda: force_logout(ban.user))
+    transaction.on_commit(lambda: refresh_banned_ips_cache.enqueue())
 
 
 @receiver([post_save, post_delete], sender=BlacklistedUsername)
@@ -272,26 +283,36 @@ def create_groups(sender: AppConfig, **kwargs: Any) -> None:
         log.info("users group created")
 
 
+@receiver(post_save, sender=DevRequestsModel)
+def notify_dev_request_created(sender, instance, created, **kwargs):
+    if created:
+        from apps.core.logger import TelegramLogger
+
+        TelegramLogger.dev_request_created(instance)
+
+
 @receiver(user_logged_in)
 def log_moderator_login(sender, request, user, **kwargs):
     try:
         from constance import config
-        if not getattr(config, 'LOG_MODERATOR_LOGINS', False):
-            return
+        from apps.core.logger import TelegramLogger, suppress_log_entry_telegram
 
         if user.is_superuser or user.is_staff or user.groups.filter(
                 name='Модераторы').exists():
             from apps.core.utils import get_client_ip
             ip_address = get_client_ip(request) if request else 'Unknown IP'
 
-            LogEntry.objects.create(
-                user_id=user.id,
-                content_type_id=ContentType.objects.get_for_model(user).pk,
-                object_id=str(user.id),
-                object_repr=str(user),
-                action_flag=CHANGE,
-                change_message=f"Вход в систему (IP: {ip_address})"
-            )
+            if getattr(config, 'LOG_MODERATOR_LOGINS', False):
+                with suppress_log_entry_telegram():
+                    LogEntry.objects.create(
+                        user_id=user.id,
+                        content_type_id=ContentType.objects.get_for_model(user).pk,
+                        object_id=str(user.id),
+                        object_repr=str(user),
+                        action_flag=CHANGE,
+                        change_message=f"Вход в систему (IP: {ip_address})"
+                    )
+                TelegramLogger.staff_login(success=True, user=user, ip=ip_address)
     except Exception as e:
         log.error(f"Failed to log moderator login: {e}")
 
@@ -300,6 +321,8 @@ def log_moderator_login(sender, request, user, **kwargs):
 def log_failed_login(sender, credentials, request, **kwargs):
     try:
         from constance import config
+        from apps.core.logger import TelegramLogger, suppress_log_entry_telegram
+
         if not getattr(config, 'LOG_MODERATOR_LOGINS', False):
             return
 
@@ -317,13 +340,15 @@ def log_failed_login(sender, credentials, request, **kwargs):
             from apps.core.utils import get_client_ip
             ip_address = get_client_ip(request) if request else 'Unknown IP'
 
-            LogEntry.objects.create(
-                user_id=user.id,
-                content_type_id=ContentType.objects.get_for_model(user).pk,
-                object_id=str(user.id),
-                object_repr=str(user),
-                action_flag=CHANGE,
-                change_message=f"Неудачная попытка входа (IP: {ip_address})"
-            )
+            with suppress_log_entry_telegram():
+                LogEntry.objects.create(
+                    user_id=user.id,
+                    content_type_id=ContentType.objects.get_for_model(user).pk,
+                    object_id=str(user.id),
+                    object_repr=str(user),
+                    action_flag=CHANGE,
+                    change_message=f"Неудачная попытка входа (IP: {ip_address})"
+                )
+            TelegramLogger.staff_login(success=False, user=user, ip=ip_address)
     except Exception as e:
         log.error(f"Failed to log failed login: {e}")

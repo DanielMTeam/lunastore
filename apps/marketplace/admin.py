@@ -1,24 +1,39 @@
-from unfold.contrib.forms.widgets import UnfoldAdminTextInputWidget
-from unfold.widgets import UnfoldAdminColorInputWidget
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
+from django.contrib.admin.models import CHANGE, DELETION
+from apps.core.logger import TelegramLogger, record_admin_log, record_admin_logs
 from django.core.exceptions import ImproperlyConfigured
 from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.urls import path, reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from urllib.parse import unquote
 from django.utils.safestring import mark_safe
-from unfold import admin as unfold_admin
-from unfold.decorators import action
+from django.utils.translation import gettext_lazy as _
+from lunastore.admin_site import LunaModelAdmin, action
 from apps.core.tasks import send_notification
 from safedelete.models import HARD_DELETE
 from lunastore.mixins import SafeDeleteAdmin
 from . import translation
-from .forms import ApplicationAdminForm, DistributionAdminForm, get_translated_widgets_dict
-from .widgets import UnfoldMarkdownTextareaWidget
+from .admin_comparison import RequestComparisonMixin
+from .admin_preview import RequestPreviewMixin
+from .forms import (
+    ApplicationAdminForm,
+    DistributionAdminForm,
+    build_lunabox_manifest,
+    get_translated_widgets_dict,
+    LUNABOX_PATH_REQUIRED_TYPES,
+    LUNABOX_TYPE_CHOICES,
+)
+from .widgets import LunaMarkdownTextareaWidget
 from .models import *
+from .services.moderation import (
+    approve_app_create_request,
+    approve_app_edit_request,
+    approve_dist_create_request,
+    approve_dist_edit_request,
+)
 from modeltranslation.admin import TabbedTranslationAdmin, TranslationTabularInline, TranslationStackedInline
 import logging
 import time
@@ -27,6 +42,19 @@ from uuid import uuid4
 
 
 logger = logging.getLogger(__name__)
+
+
+@admin.register(Platform)
+class PlatformAdmin(LunaModelAdmin):
+    list_display = ("name", "code")
+    search_fields = ("name", "code")
+    readonly_fields = ("code",)
+
+    def get_readonly_fields(self, request, obj=None):
+        return self.readonly_fields if obj else ()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 def _build_direct_cdn_download_url(obj) -> str | None:
@@ -69,19 +97,20 @@ def _build_direct_cdn_download_url(obj) -> str | None:
 
 def _render_distribution_security_check(obj, refresh_url: str | None = None) -> str:
     if not obj.cdn_hash:
-        return '<span class="text-gray-500 font-medium">Файл не загружался (только внешняя ссылка).</span>'
+        return '<div class="info_splash_noicon">Файл не загружался (только внешняя ссылка).</div>'
 
     if obj.virustotal_url:
         vt_link = format_html(
-            '<a href="{url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center rounded-md border border-blue-500/40 px-3 py-2 text-sm font-semibold text-blue-600 hover:text-blue-500 hover:border-blue-500/60 transition-colors">Перейти к отчету VirusTotal</a>',
+            '<a href="{url}" target="_blank" rel="noopener noreferrer" class="action_button">'
+            'Перейти к отчету VirusTotal</a>',
             url=obj.virustotal_url,
         )
         vt_link_text = format_html(
-            '<div class="mt-2 break-all text-xs text-gray-500 dark:text-gray-400">{url}</div>',
+            '<div class="luna-sec-url">{url}</div>',
             url=obj.virustotal_url,
         )
     else:
-        vt_link = '<span class="text-red-600 dark:text-red-400 font-bold">Ссылка VirusTotal не указана.</span>'
+        vt_link = '<div class="error_splash"><div class="error_icon_small"></div><div class="splash_text"><b>Ссылка VirusTotal не указана.</b></div></div>'
         vt_link_text = ""
 
     download_link_id = f"cdn_download_link_{obj.id}"
@@ -99,7 +128,7 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
         if refresh_url and obj.cdn_file_id:
             refresh_button = f"""
                 <button type="button" onclick="refreshCdnDownloadLink_{obj.id}()"
-                        class="rounded border border-gray-300 dark:border-base-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-100 dark:hover:bg-base-800 cursor-pointer">
+                        class="action_button action_button_secondary">
                     Обновить ссылку
                 </button>
             """
@@ -113,7 +142,7 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
                         }}
 
                         statusElem.textContent = "Обновление...";
-                        linkElem.classList.add("pointer-events-none", "opacity-70");
+                        linkElem.classList.add("luna-btn-disabled");
                         try {{
                             const refreshUrl = "{refresh_url}" + "?_ts=" + Date.now();
                             const response = await fetch(refreshUrl, {{
@@ -138,7 +167,7 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
                             statusElem.textContent = error.message || "Ошибка обновления ссылки";
                             return null;
                         }} finally {{
-                            linkElem.classList.remove("pointer-events-none", "opacity-70");
+                            linkElem.classList.remove("luna-btn-disabled");
                         }}
                     }}
 
@@ -155,13 +184,14 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
 
         download_link = format_html(
             """
-            <div class="flex flex-wrap items-center gap-2">
-                <a id="{link_id}" href="{download_href}" target="_blank" rel="noopener noreferrer" onclick="downloadWithFreshLink_{obj_id}(event)"
-                   class="inline-flex items-center rounded-md border border-emerald-500/40 px-3 py-2 text-sm font-semibold text-emerald-600 hover:text-emerald-500 hover:border-emerald-500/60 transition-colors">
+            <div class="luna-btn-row">
+                <a id="{link_id}" href="{download_href}" target="_blank" rel="noopener noreferrer"
+                   onclick="downloadWithFreshLink_{obj_id}(event)"
+                   class="action_button luna-btn-approve">
                     Скачать файл напрямую
                 </a>
                 {refresh_button}
-                <span id="{status_id}" class="text-xs text-gray-500 dark:text-gray-400"></span>
+                <span id="{status_id}" class="luna-muted"></span>
             </div>
             {refresh_script}
             """,
@@ -173,41 +203,43 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
             refresh_script=mark_safe(refresh_script),
         )
     elif obj.cdn_file_id:
-        download_link = '<span class="text-red-600 dark:text-red-400 text-sm">Не удалось сформировать прямую ссылку на CDN.</span>'
+        download_link = '<span class="status-text rejected">Не удалось сформировать прямую ссылку на CDN.</span>'
     else:
-        download_link = '<span class="text-gray-500 dark:text-gray-400 text-sm">Файл в CDN не найден.</span>'
+        download_link = '<span class="luna-muted">Файл в CDN не найден.</span>'
 
     input_id = f"vt_input_{obj.id}"
     result_id = f"vt_result_{obj.id}"
 
     html = f"""
-    <div class="p-4 rounded-lg border border-gray-200 dark:border-base-700 bg-gray-50 dark:bg-base-900/60">
-        <div class="mb-3">
-            <span class="text-sm text-gray-600 dark:text-gray-300">Хэш на CDN (LunaSpire):</span><br>
-            <code class="mt-1 inline-block break-all rounded border border-gray-200 dark:border-base-700 bg-white dark:bg-base-900 px-2 py-1 text-xs text-gray-800 dark:text-gray-100">{obj.cdn_hash}</code>
+    <div class="section luna-sec-box">
+        <div class="luna-sec-row">
+            <strong>Хэш на CDN (LunaSpire):</strong><br>
+            <code class="luna-code-block">{obj.cdn_hash}</code>
         </div>
 
-        <div class="mb-4 space-y-2">
-            {vt_link}
+        <div class="luna-sec-row">
+            <div class="luna-btn-row">{vt_link}</div>
             {vt_link_text}
-            <div>{download_link}</div>
+            <div style="margin-top: 8px;">{download_link}</div>
         </div>
 
-        <div class="mt-4 rounded-md border border-gray-200 dark:border-base-700 bg-white dark:bg-base-900 p-4">
-            <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">Вставьте хэш с VirusTotal для сверки:</label>
-            <div class="flex flex-wrap items-center gap-2">
+        <div class="info_splash_noicon" style="margin-bottom: 0;">
+            <label for="{input_id}" style="display: block; font-weight: bold; margin-bottom: 5px;">
+                Вставьте хэш с VirusTotal для сверки:
+            </label>
+            <div class="luna-btn-row">
                 <input
                     type="text"
                     id="{input_id}"
-                    class="w-full max-w-lg rounded border border-gray-300 dark:border-base-700 bg-white dark:bg-base-950 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:border-primary-600 focus:ring-primary-600 outline-none"
+                    class="input-text"
+                    style="flex: 1; min-width: 240px;"
                     placeholder="Вставьте хэш сюда..."
                 >
-                <button type="button" onclick="compareHashes_{obj.id}()"
-                        class="rounded bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700 cursor-pointer">
+                <button type="button" onclick="compareHashes_{obj.id}()" class="action_button">
                     Сверить
                 </button>
             </div>
-            <div id="{result_id}" class="mt-3 text-sm min-h-5"></div>
+            <div id="{result_id}" style="margin-top: 8px;"></div>
         </div>
 
         <script>
@@ -218,14 +250,14 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
                 const vtHash = inputElem.value.toLowerCase().trim();
 
                 if (!vtHash) {{
-                    resultElem.innerHTML = "<span class='text-gray-500 dark:text-gray-400'>Пожалуйста, вставьте хэш в поле.</span>";
+                    resultElem.innerHTML = "<div class='info_splash_noicon' style='margin:0;'>Пожалуйста, вставьте хэш в поле.</div>";
                     return;
                 }}
 
                 if (vtHash === cdnHash) {{
-                    resultElem.innerHTML = "<span class='text-green-600 dark:text-green-400 font-bold'>Хэши совпадают! Файл подлинный.</span>";
+                    resultElem.innerHTML = "<div class='good_splash' style='margin:0;'><div class='good_icon_small'></div><div class='splash_text'><b>Хэши совпадают! Файл подлинный.</b></div></div>";
                 }} else {{
-                    resultElem.innerHTML = "<span class='text-red-600 dark:text-red-400 font-bold'>Хэши не совпадают! Это другой файл.</span>";
+                    resultElem.innerHTML = "<div class='error_splash' style='margin:0;'><div class='error_icon_small'></div><div class='splash_text'><b>Хэши не совпадают! Это другой файл.</b></div></div>";
                 }}
             }}
         </script>
@@ -236,6 +268,10 @@ def _render_distribution_security_check(obj, refresh_url: str | None = None) -> 
 
 class DistributionRequestSecurityMixin:
     """Shared admin helpers for distribution request security checks."""
+
+    @admin.display(description=_("FORM_PLATFORMS"))
+    def platforms_display(self, obj):
+        return ", ".join(str(platform) for platform in obj.display_platforms)
 
     def get_urls(self):
         urls = super().get_urls()
@@ -300,6 +336,17 @@ class DistributionRequestSecurityMixin:
         refresh_url = self._get_security_check_refresh_url(obj)
         return mark_safe(_render_distribution_security_check(obj, refresh_url))
 
+    @admin.display(description="Инструкция для LunaBox")
+    def lunabox_manifest_display(self, obj):
+        if not obj.lunabox_manifest_is_filled:
+            return "-"
+        labels = dict(LUNABOX_TYPE_CHOICES)
+        label = labels.get(obj.lunabox_type, obj.lunabox_type)
+        path = obj.lunabox_path
+        if path:
+            return f"{label} — путь: {path}"
+        return label
+
 
 class DistributionInlineForm(forms.ModelForm):
     dist_file = forms.FileField(
@@ -308,32 +355,67 @@ class DistributionInlineForm(forms.ModelForm):
     )
     cdn_confirm_token = forms.CharField(
         widget=forms.HiddenInput(), required=False)
+    lunabox_type = forms.ChoiceField(
+        choices=LUNABOX_TYPE_CHOICES,
+        required=True,
+        initial="file",
+        label=_("PAGE_DIST_FORM_LUNABOX_TYPE_TITLE"))
+    lunabox_path = forms.CharField(
+        max_length=255,
+        required=False,
+        label=_("PAGE_DIST_FORM_LUNABOX_PATH_TITLE"),
+        widget=forms.TextInput(
+            attrs={"placeholder": "folder1/inst.exe"}))
 
     class Meta:
         model = Distribution
         fields = "__all__"
         widgets = get_translated_widgets_dict({
-            "changelog": UnfoldMarkdownTextareaWidget(attrs={"rows": 3}),
+            "changelog": LunaMarkdownTextareaWidget(attrs={"rows": 3}),
         })
         widgets["cdn_file_id"] = forms.HiddenInput()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["platforms"].required = True
+        if self.instance and self.instance.pk:
+            self.fields["lunabox_type"].initial = self.instance.lunabox_type
+            self.fields["lunabox_path"].initial = self.instance.lunabox_path
 
     def clean(self):
         from apps.core.mixins import CDNTokenValidationMixin
         mixin = CDNTokenValidationMixin()
         cleaned_data = super().clean()
+        platforms = cleaned_data.get("platforms")
+        if platforms:
+            self.instance.platform = platforms[0]
+            if self.instance.app_id and platforms.exclude(pk__in=self.instance.app.platforms.values("pk")).exists():
+                self.add_error("platforms", _("ERROR_DIST_PLATFORM_UNSUPPORTED"))
         cdn_token = cleaned_data.get("cdn_confirm_token")
         if cdn_token:
             decoded = mixin.validate_cdn_token(cdn_token)
             cleaned_data["cdn_file_id"] = decoded.get("file_id")
             self.instance.cdn_file_id = decoded.get("file_id")
+
+        lunabox_type = cleaned_data.get("lunabox_type")
+        lunabox_path = cleaned_data.get("lunabox_path") or ""
+        if lunabox_type in LUNABOX_PATH_REQUIRED_TYPES:
+            if not lunabox_path.strip():
+                self.add_error("lunabox_path", _("PAGE_DIST_FORM_LUNABOX_PATH_REQUIRED"))
+        else:
+            lunabox_path = ""
+        cleaned_data["lunabox_manifest"] = build_lunabox_manifest(
+            lunabox_type or "file", lunabox_path)
         return cleaned_data
 
     def save(self, commit=True):
         instance = super().save(commit=False)
+        instance.lunabox_manifest = self.cleaned_data.get("lunabox_manifest")
         if "cdn_file_id" in self.cleaned_data and self.cleaned_data["cdn_file_id"]:
             instance.cdn_file_id = self.cleaned_data["cdn_file_id"]
         if commit:
             instance.save()
+            self.save_m2m()
         return instance
 
 
@@ -342,25 +424,29 @@ class DistributionInline(TranslationStackedInline):
     form = DistributionInlineForm
     fields = (
         "version",
+        "platforms",
         "dist_file",
         "cdn_confirm_token",
         "cdn_file_id",
         "url",
         "changelog",
-        "published")
-    readonly_fields = ("published",)
+        "lunabox_type",
+        "lunabox_path",
+        "published_display")
+    readonly_fields = ("published_display",)
     extra = 0
 
-    class Media:
-        js = ("js/admin_inline_tabs.js",)
+    @admin.display(description="Опубликовано")
+    def published_display(self, obj):
+        return obj.published if obj and obj.pk else "—"
 
 
 @admin.register(Distribution)
 class DistributionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
     form = DistributionAdminForm
-    list_display = ("app", "version", "published", "download_preview")
+    list_display = ("app", "version", "published_display", "download_preview")
     list_filter = SafeDeleteAdmin.list_filter + ["app"]
-    readonly_fields = ("published", "download_preview")
+    readonly_fields = ("published_display", "download_preview")
     ordering = ["-published"]
 
     fieldsets = (
@@ -369,25 +455,31 @@ class DistributionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
             {
                 "fields": (
                     "app",
+                    "platforms",
                     "version",
                     "dist_file",
                     "cdn_confirm_token",
                     "cdn_file_id",
                     "url",
                     "changelog",
-                    "published",
+                    "lunabox_type",
+                    "lunabox_path",
+                    "published_display",
                 )
             },
         ),
     )
 
+    @admin.display(description="Опубликовано", ordering="published")
+    def published_display(self, obj):
+        return obj.published if obj and obj.pk else "—"
+
     class Media:
-        # markdown toolbar for changelog + cdn uploader + inline tabs
+        # markdown toolbar for changelog + cdn uploader
         js = (
             "js/markdown_client.js",
             "js/markdown_editor.js",
             "js/marketplace_cdn.js",
-            "js/admin_inline_tabs.js",
         )
 
     def render_change_form(
@@ -403,8 +495,8 @@ class DistributionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                                                                           'geo_domains',
                                                                           {}).get('SPIRE_URL',
                                                                                   settings.LUNASPIRE_URL)}/cdn/upload",
-                                                  "tokenUrl": "/method/user/getPublicUploadToken/",
-                                                  "privTokenUrl": "/method/user/getPrivateUploadToken/",
+                                                  "tokenUrl": reverse("web-public-upload-token"),
+                                                  "privTokenUrl": reverse("web-private-upload-token"),
                                                   "appId": obj.app_id if obj else None,
                                                   }),
                         "luna_i18n": json.dumps({"uploading": "Загрузка в LunaSpire...",
@@ -438,6 +530,7 @@ class DistributionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
 @admin.register(DistributionCreateRequests)
 class DistributionCreateAdmin(
+        RequestPreviewMixin,
         DistributionRequestSecurityMixin,
         SafeDeleteAdmin,
         TabbedTranslationAdmin):
@@ -454,15 +547,16 @@ class DistributionCreateAdmin(
         "app",
         "user",
         "status",
-        "version",
+        "version", "platforms_display",
         "cdn_file_id",
         "url",
         "changelog",
+        "lunabox_manifest_display",
         "security_check")
 
     fieldsets = (
         ("Информация о дистрибуции", {
-            "fields": ("app", "version", "changelog", "url", "cdn_file_id")
+            "fields": ("app", "platforms_display", "version", "changelog", "url", "cdn_file_id", "lunabox_manifest_display")
         }),
         ("Безопасность", {
             "fields": ("security_check",),
@@ -473,8 +567,7 @@ class DistributionCreateAdmin(
         }),
     )
 
-    @action(description="Одобрить заявку", icon="check_circle",
-            attrs={"class": "bg-success-600 text-white"})
+    @action(description="Одобрить заявку", variant="approve")
     def approve_request(self, request, object_id):
         req = self.get_object(request, object_id)
         if req.status == "approved":
@@ -482,43 +575,15 @@ class DistributionCreateAdmin(
             return redirect(
                 reverse("admin:marketplace_distributioncreaterequests_changelist"))
 
-        dist = Distribution(
-            app=req.app,
-            version=req.version,
-            cdn_file_id=req.cdn_file_id,
-            url=req.url,
-        )
+        dist = approve_dist_create_request(req, actor=request.user)
+        if dist is None:
+            self.message_user(
+                request,
+                "Не удалось одобрить заявку",
+                messages.ERROR)
+            return redirect(
+                reverse("admin:marketplace_distributioncreaterequests_changelist"))
 
-        for lang_code, _ in settings.LANGUAGES:
-            lang_field = f"changelog_{lang_code}"
-            val = getattr(req, lang_field, None)
-            setattr(dist, lang_field, val)
-
-        dist.save()
-
-        req.status = "approved"
-        req.save()
-
-        send_notification.enqueue(
-            user_id=req.user.id,
-            title_key="NOTIF_DISTREQ_ACCEPTED_TITLE",
-            content_key="NOTIF_DISTREQ_ACCEPTED_DESCRIPTION",
-            context={"app_name": req.app.title, "version": req.version},
-            meta={"icon": "help.png"}
-        )
-
-        from django.contrib.admin.models import LogEntry, CHANGE
-        from django.contrib.contenttypes.models import ContentType
-        LogEntry.objects.create(
-            user_id=request.user.id,
-            content_type_id=ContentType.objects.get_for_model(req).pk,
-            object_id=str(req.id),
-            object_repr=str(req),
-            action_flag=CHANGE,
-            change_message="status approved: Одобрена заявка на дистрибуцию"
-        )
-
-        req.delete(force_policy=HARD_DELETE)
         self.message_user(
             request,
             "Дистрибуция успешно создана и опубликована!",
@@ -526,8 +591,7 @@ class DistributionCreateAdmin(
         return redirect(
             reverse("admin:marketplace_distributioncreaterequests_changelist"))
 
-    @action(description="Отклонить заявку", icon="cancel",
-            attrs={"class": "bg-error-600 text-white"})
+    @action(description="Отклонить заявку", variant="danger")
     def reject_request(self, request, object_id):
         req = self.get_object(request, object_id)
         reason = request.POST.get("reject_reason", "Нарушение правил площадки")
@@ -544,6 +608,21 @@ class DistributionCreateAdmin(
                 "reason": reason},
             meta={
                 "icon": "help.png"})
+        record_admin_log(
+            request.user,
+            req,
+            f"status rejected: {reason}",
+            action_flag=CHANGE,
+        )
+        TelegramLogger.request_rejected(
+            kind="dist_create",
+            author=req.user,
+            actor=request.user,
+            app_title=str(req.app.title) if req.app else "",
+            app_id=req.app_id,
+            version=str(req.version),
+            reason=str(reason or ""),
+        )
         req.delete(force_policy=HARD_DELETE)
         self.message_user(
             request,
@@ -555,6 +634,8 @@ class DistributionCreateAdmin(
 
 @admin.register(DistributionEditRequests)
 class DistributionEditRequestAdmin(
+        RequestPreviewMixin,
+        RequestComparisonMixin,
         DistributionRequestSecurityMixin,
         SafeDeleteAdmin,
         TabbedTranslationAdmin):
@@ -581,14 +662,16 @@ class DistributionEditRequestAdmin(
         "user",
         "status",
         "version",
+        "platforms_display",
         "cdn_file_id",
         "url",
         "changelog",
+        "lunabox_manifest_display",
         "security_check")
 
     fieldsets = (
         ("Информация об изменениях", {
-            "fields": ("target_distribution", "version", "changelog", "url", "cdn_file_id")
+            "fields": ("target_distribution", "platforms_display", "version", "changelog", "url", "cdn_file_id", "lunabox_manifest_display")
         }),
         ("Безопасность", {
             "fields": ("security_check",),
@@ -599,8 +682,7 @@ class DistributionEditRequestAdmin(
         }),
     )
 
-    @action(description="Одобрить изменения", icon="check_circle",
-            attrs={"class": "bg-success-600 text-white"})
+    @action(description="Одобрить изменения", variant="approve")
     def approve_request(self, request, object_id):
         req = self.get_object(request, object_id)
         if req.status == "approved":
@@ -608,43 +690,15 @@ class DistributionEditRequestAdmin(
             return redirect(
                 reverse("admin:marketplace_distributioneditrequests_changelist"))
 
-        dist = req.target_distribution
-        dist.version = req.version
-        dist.url = req.url
+        dist = approve_dist_edit_request(req, actor=request.user)
+        if dist is None:
+            self.message_user(
+                request,
+                "Не удалось применить изменения: целевая дистрибуция не найдена",
+                messages.ERROR)
+            return redirect(
+                reverse("admin:marketplace_distributioneditrequests_changelist"))
 
-        if req.cdn_file_id:
-            dist.cdn_file_id = req.cdn_file_id
-
-        for lang_code, _ in settings.LANGUAGES:
-            lang_field = f"changelog_{lang_code}"
-            if hasattr(req, lang_field):
-                setattr(dist, lang_field, getattr(req, lang_field))
-
-        dist.save()
-
-        req.status = "approved"
-        req.save()
-
-        send_notification.enqueue(
-            user_id=req.user.id,
-            title_key="NOTIF_DISTEDITREQ_ACCEPTED_TITLE",
-            content_key="NOTIF_DISTEDITREQ_ACCEPTED_DESCRIPTION",
-            context={"app_name": req.app.title, "version": req.version},
-            meta={"icon": "help.png"}
-        )
-
-        from django.contrib.admin.models import LogEntry, CHANGE
-        from django.contrib.contenttypes.models import ContentType
-        LogEntry.objects.create(
-            user_id=request.user.id,
-            content_type_id=ContentType.objects.get_for_model(req).pk,
-            object_id=str(
-                req.id),
-            object_repr=str(req),
-            action_flag=CHANGE,
-            change_message="status approved: Одобрена заявка на изменение дистрибуции")
-
-        req.delete(force_policy=HARD_DELETE)
         self.message_user(
             request,
             "Изменения успешно применены к дистрибуции!",
@@ -652,8 +706,7 @@ class DistributionEditRequestAdmin(
         return redirect(
             reverse("admin:marketplace_distributioneditrequests_changelist"))
 
-    @action(description="Отклонить изменения", icon="cancel",
-            attrs={"class": "bg-error-600 text-white"})
+    @action(description="Отклонить изменения", variant="danger")
     def reject_request(self, request, object_id):
         req = self.get_object(request, object_id)
         reason = request.POST.get("reject_reason", "Нарушение правил площадки")
@@ -670,6 +723,21 @@ class DistributionEditRequestAdmin(
                 "reason": reason},
             meta={
                 "icon": "help.png"})
+        record_admin_log(
+            request.user,
+            req,
+            f"status rejected: {reason}",
+            action_flag=CHANGE,
+        )
+        TelegramLogger.request_rejected(
+            kind="dist_edit",
+            author=req.user,
+            actor=request.user,
+            app_title=str(req.app.title) if req.app else "",
+            app_id=req.app_id,
+            version=str(req.version),
+            reason=str(reason or ""),
+        )
         req.delete(force_policy=HARD_DELETE)
         self.message_user(request, "Правки отклонены", messages.INFO)
         return redirect(
@@ -678,7 +746,17 @@ class DistributionEditRequestAdmin(
 
 @admin.register(Category)
 class CategoryAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
-    pass
+    list_display = ("name", "icon", "is_admin_only", "banner_filename")
+    search_fields = ("name",)
+
+
+@admin.register(HomeCategoryBlock)
+class HomeCategoryBlockAdmin(LunaModelAdmin):
+    list_display = ("category", "sort_order", "is_enabled", "apps_limit")
+    list_editable = ("sort_order", "is_enabled", "apps_limit")
+    list_filter = ("is_enabled",)
+    autocomplete_fields = ("category",)
+    ordering = ("sort_order", "id")
 
 
 class BadgeAdminForm(forms.ModelForm):
@@ -686,16 +764,16 @@ class BadgeAdminForm(forms.ModelForm):
         model = Badge
         fields = "__all__"
         widgets = get_translated_widgets_dict({
-            'bg_color': UnfoldAdminColorInputWidget(),
-            'text_color': UnfoldAdminColorInputWidget(),
-            'border_color': UnfoldAdminColorInputWidget(),
-            'icon_class': UnfoldAdminTextInputWidget(),
-            'icon_text': UnfoldAdminTextInputWidget(),
+            'bg_color': forms.TextInput(attrs={'type': 'color'}),
+            'text_color': forms.TextInput(attrs={'type': 'color'}),
+            'border_color': forms.TextInput(attrs={'type': 'color'}),
+            'icon_class': forms.TextInput(attrs={'class': 'input-text'}),
+            'icon_text': forms.TextInput(attrs={'class': 'input-text'}),
         })
 
 
 @admin.register(Badge)
-class BadgeAdmin(unfold_admin.ModelAdmin, TabbedTranslationAdmin):
+class BadgeAdmin(LunaModelAdmin, TabbedTranslationAdmin):
     form = BadgeAdminForm
     list_display = (
         "name",
@@ -736,6 +814,7 @@ class ApplicationAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                     "title",
                     "user",
                     "categories",
+                    "platforms",
                     "badges",
                     "description",
                     "original_author",
@@ -748,7 +827,8 @@ class ApplicationAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                     "price",
                     "is_demo",
                     "is_under_dmca",
-                    "is_private"
+                    "is_private",
+                    "allow_community_distributions"
                 )
             },
         ),
@@ -773,6 +853,16 @@ class ApplicationAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
             "js/marketplace_cdn.js",
         )
 
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form_class = super().get_form(request, obj, change=change, **kwargs)
+
+        class RequestForm(form_class):
+            def __init__(self, *args, **form_kwargs):
+                super().__init__(*args, **form_kwargs)
+                self.user = request.user
+
+        return RequestForm
+
     def render_change_form(
             self,
             request,
@@ -786,8 +876,8 @@ class ApplicationAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                                                                           'geo_domains',
                                                                           {}).get('SPIRE_URL',
                                                                                   settings.LUNASPIRE_URL)}/cdn/upload",
-                                                  "tokenUrl": "/method/user/getPublicUploadToken/",
-                                                  "privTokenUrl": "/method/user/getPrivateUploadToken/",
+                                                  "tokenUrl": reverse("web-public-upload-token"),
+                                                  "privTokenUrl": reverse("web-private-upload-token"),
                                                   "appId": obj.id if obj else None,
                                                   }),
                         "luna_i18n": json.dumps({"uploading": "Загрузка в LunaSpire...",
@@ -806,12 +896,10 @@ class ApplicationAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
         super().save_model(request, obj, form, change)
 
     def display_screenshots(self, obj):
-        html = ""
-        if obj.screenshots:
-            for url in obj.screenshot_urls:
-                html += f'<img src="{url}" height="90" style="margin-right: 10px; border-radius: 4px; border: 1px solid #ccc; object-fit: cover;" />'
-
-        return mark_safe(html or "Нет скриншотов")
+        if not obj.screenshots:
+            return "Нет скриншотов"
+        return format_html_join("", "<img src=\"{}\" height=\"90\" style=\"margin-right: 10px; border-radius: 4px; border: 1px solid #ccc; object-fit: cover;\" />",
+                                ((url,) for url in obj.screenshot_urls))
 
     display_screenshots.short_description = "Предпросмотр"
 
@@ -837,16 +925,13 @@ class ApplicationAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
 
 @admin.register(AppCreateRequests)
-class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
+class AppCreateRequestsAdmin(RequestPreviewMixin, SafeDeleteAdmin, TabbedTranslationAdmin):
     change_list_template = "admin/decline_forms/change_list_custom.html"
     change_form_template = "admin/decline_forms/change_form_custom.html"
 
     list_display = ("id", "title", "user", "status")
     search_fields = ["title", "id"]
-    list_filter = SafeDeleteAdmin.list_filter + [
-        "id",
-        "status",
-    ]
+    list_filter = SafeDeleteAdmin.list_filter + ["status", "created_at"]
     actions = ["approve_request", "reject_request"]
     actions_detail = ["approve_request", "reject_request"]
     readonly_fields = (
@@ -854,6 +939,7 @@ class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
         "user",
         "status",
         "categories",
+        "platforms",
         "badges",
         "title",
         "description",
@@ -863,6 +949,7 @@ class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
         "price",
         "is_demo",
         "is_private",
+        "allow_community_distributions",
         "screenshots",
         "developer_site",
     )
@@ -899,9 +986,7 @@ class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
     user_info_link.short_description = ""
 
-    @action(description="Одобрить заявку",
-            icon="check_circle",
-            url_path="approve-request")
+    @action(description="Одобрить заявку", variant="approve", url_path="approve-request")
     def approve_request(self, request, object_id):
         req = self.get_object(request, object_id)
 
@@ -915,51 +1000,17 @@ class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                     "admin:marketplace_appcreaterequests_change",
                     args=[object_id]))
 
-        app = Application(
-            user=req.user,
-            price=req.price,
-            icon_id=req.icon_id,
-            icon_path=req.icon_path,
-            screenshots=req.screenshots,
-            developer_site=req.developer_site,
-            original_author=req.original_author,
-            is_demo=req.is_demo,
-            is_private=req.is_private
-        )
+        app = approve_app_create_request(req, actor=request.user)
+        if app is None:
+            self.message_user(
+                request,
+                "Не удалось одобрить заявку",
+                messages.ERROR)
+            return redirect(
+                reverse(
+                    "admin:marketplace_appcreaterequests_change",
+                    args=[object_id]))
 
-        # copy locale
-        trans_fields = ["title", "description", "requirements", "slogan"]
-        for field in trans_fields:
-            for lang_code, _ in settings.LANGUAGES:
-                lang_field = f"{field}_{lang_code}"
-                val = getattr(req, lang_field, None)
-                setattr(app, lang_field, val)
-
-        app.save()
-        app.categories.set(req.categories.all())
-        app.badges.set(req.badges.all())
-        req.status = "approved"
-        req.save()
-        send_notification.enqueue(
-            user_id=req.user.id,
-            title_key="NOTIF_APPREQ_ACCEPTED_TITLE",
-            content_key="NOTIF_APPREQ_ACCEPTED_DESCRIPTION",
-            context={"app_name": app.title},
-            meta={"icon": "help.png"}
-        )
-
-        from django.contrib.admin.models import LogEntry, CHANGE
-        from django.contrib.contenttypes.models import ContentType
-        LogEntry.objects.create(
-            user_id=request.user.id,
-            content_type_id=ContentType.objects.get_for_model(req).pk,
-            object_id=str(req.id),
-            object_repr=str(req),
-            action_flag=CHANGE,
-            change_message="status approved: Одобрена заявка на приложение"
-        )
-
-        req.delete()
         self.message_user(
             request,
             "Приложение(-ия) успешно создано!",
@@ -969,11 +1020,7 @@ class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                 "admin:marketplace_appcreaterequests_change",
                 args=[object_id]))
 
-    @action(
-        description="Отклонить заявку",
-        icon="cancel",
-        attrs={"class": "bg-error-600 text-white"},
-    )
+    @action(description="Отклонить заявку", variant="danger")
     def reject_request(self, request, object_id):
         req = self.get_object(request, object_id)
         reason = request.POST.get("reject_reason")
@@ -986,6 +1033,19 @@ class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
             context={"app_name": req.title, "reason": reason},
             meta={"icon": "help.png"}
         )
+        record_admin_log(
+            request.user,
+            req,
+            f"status rejected: {reason or ''}",
+            action_flag=CHANGE,
+        )
+        TelegramLogger.request_rejected(
+            kind="app_create",
+            author=req.user,
+            actor=request.user,
+            app_title=str(req.title or ""),
+            reason=str(reason or ""),
+        )
         req.delete()
         self.message_user(request, "Заявка отклонена", messages.INFO)
         return redirect(
@@ -996,6 +1056,7 @@ class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
     fieldsets = (("Основная информация по заявке",
                   {"fields": ("user",
                               "categories",
+                              "platforms",
                               "badges",
                               "title",
                               "slogan",
@@ -1003,6 +1064,7 @@ class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                               "price",
                               "is_demo",
                               "is_private",
+                              "allow_community_distributions",
                               "icon_path",
                               "screenshots",
                               "developer_site",
@@ -1020,26 +1082,20 @@ class AppCreateRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
 
 @admin.register(AppEditRequests)
-class AppEditRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
+class AppEditRequestsAdmin(RequestPreviewMixin, RequestComparisonMixin, SafeDeleteAdmin, TabbedTranslationAdmin):
     change_list_template = "admin/decline_forms/change_list_custom.html"
     change_form_template = "admin/decline_forms/change_form_custom.html"
 
     list_display = ("id", "title", "user", "status")
     search_fields = ["title", "id"]
-    tabs = [
-        ("info_tab", "Основная информация"),
-        ("user_tab", "Автор и статус"),
-    ]
-    list_filter = SafeDeleteAdmin.list_filter + [
-        "id",
-        "status",
-    ]
+    list_filter = SafeDeleteAdmin.list_filter + ["status", "created_at"]
     actions_detail = ["approve_request", "reject_request"]
     readonly_fields = (
         "user_info_link",
         "user",
         "status",
         "categories",
+        "platforms",
         "badges",
         "title",
         "original_author",
@@ -1050,16 +1106,20 @@ class AppEditRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
         "price",
         "is_demo",
         "is_private",
+        "allow_community_distributions",
         "display_screenshots",
         "developer_site",
     )
 
     def display_screenshots(self, obj):
-        html = ""
-        if obj.screenshots:
-            for url in obj.screenshot_urls:
-                html += f'<a href="{url}" target="_blank"><img src="{url}" height="90" style="margin-right: 10px; border-radius: 4px; border: 1px solid #ccc; object-fit: cover;" /></a>'
-        return mark_safe(html or "Нет скриншотов")
+        if not obj.screenshots:
+            return "Нет скриншотов"
+        return format_html_join(
+            "",
+            '<a href="{}" target="_blank" rel="noopener"><img src="{}" height="90" '
+            'style="margin-right: 10px; border-radius: 4px; border: 1px solid #ccc; object-fit: cover;" /></a>',
+            ((url, url) for url in obj.screenshot_urls),
+        )
 
     display_screenshots.short_description = "Скриншоты"
 
@@ -1095,11 +1155,7 @@ class AppEditRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
     user_info_link.short_description = ""
 
-    @action(
-        description="Одобрить заявку",
-        icon="check_circle",
-        attrs={"class": "bg-success-600 text-white"},
-    )
+    @action(description="Одобрить заявку", variant="approve")
     def approve_request(self, request, object_id):
         req = self.get_object(request, object_id)
 
@@ -1113,11 +1169,11 @@ class AppEditRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                     "admin:marketplace_appeditrequests_change",
                     args=[object_id]))
 
-        app = req.target_application
-        if not app:
+        app = approve_app_edit_request(req, actor=request.user)
+        if app is None:
             self.message_user(
                 request,
-                "Ошибка: Целевое приложение не найдено (возможно, удалено)",
+                "Заявка устарела, доступ сообщества отключён или приложение недоступно",
                 messages.ERROR,
             )
             return redirect(
@@ -1125,52 +1181,6 @@ class AppEditRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                     "admin:marketplace_appeditrequests_change",
                     args=[object_id]))
 
-        app.categories.set(req.categories.all())
-        app.badges.set(req.badges.all())
-        app.original_author = req.original_author
-        app.price = req.price
-        app.is_demo = req.is_demo
-        app.developer_site = req.developer_site
-        app.is_private = req.is_private
-
-        if req.icon_path:
-            app.icon_id = req.icon_id
-            app.icon_path = req.icon_path
-        if req.screenshots is not None:
-            app.screenshots = req.screenshots
-
-        trans_fields = ["title", "description", "requirements", "slogan"]
-        for field in trans_fields:
-            for lang_code, _ in settings.LANGUAGES:
-                lang_field = f"{field}_{lang_code}"
-
-                val = getattr(req, lang_field, None)
-                setattr(app, lang_field, val)
-
-        app.save()
-
-        req.status = "approved"
-        req.save()
-        send_notification.enqueue(
-            user_id=req.user.id,
-            title_key="NOTIF_APPEDITREQ_ACCEPTED_TITLE",
-            content_key="NOTIF_APPEDITREQ_ACCEPTED_DESCRIPTION",
-            context={"app_name": req.title},
-            meta={"icon": "help.png"}
-        )
-
-        from django.contrib.admin.models import LogEntry, CHANGE
-        from django.contrib.contenttypes.models import ContentType
-        LogEntry.objects.create(
-            user_id=request.user.id,
-            content_type_id=ContentType.objects.get_for_model(req).pk,
-            object_id=str(
-                req.id),
-            object_repr=str(req),
-            action_flag=CHANGE,
-            change_message="status approved: Одобрена заявка на изменение приложения")
-
-        req.delete()
         self.message_user(
             request,
             "Приложение успешно обновлено!",
@@ -1180,11 +1190,7 @@ class AppEditRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                 "admin:marketplace_appeditrequests_change",
                 args=[object_id]))
 
-    @action(
-        description="Отклонить заявку",
-        icon="cancel",
-        attrs={"class": "bg-error-600 text-white"},
-    )
+    @action(description="Отклонить заявку", variant="danger")
     def reject_request(self, request, object_id):
         req = self.get_object(request, object_id)
         req.status = "rejected"
@@ -1197,6 +1203,20 @@ class AppEditRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
             context={"app_name": req.title, "reason": reason},
             meta={"icon": "help.png"}
         )
+        record_admin_log(
+            request.user,
+            req,
+            f"status rejected: {reason or ''}",
+            action_flag=CHANGE,
+        )
+        TelegramLogger.request_rejected(
+            kind="app_edit",
+            author=req.user,
+            actor=request.user,
+            app_title=str(req.title or (req.target_application.title if req.target_application else "")),
+            app_id=req.target_application_id,
+            reason=str(reason or ""),
+        )
         req.delete()
         self.message_user(request, "Заявка отклонена", messages.INFO)
         return redirect(
@@ -1207,6 +1227,7 @@ class AppEditRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
     fieldsets = (("Основная информация по заявке",
                   {"fields": ("user",
                               "categories",
+                              "platforms",
                               "title",
                               "slogan",
                               "description",
@@ -1214,6 +1235,7 @@ class AppEditRequestsAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                               "price",
                               "is_demo",
                               "is_private",
+                              "allow_community_distributions",
                               "icon_path",
                               "screenshots",
                               "developer_site",
@@ -1238,7 +1260,7 @@ class AppReportRequestsAdmin(SafeDeleteAdmin):
         "user_link",
         "get_reason_display",
         "created_at")
-    list_filter = SafeDeleteAdmin.list_filter + ["id", "created_at", "reason"]
+    list_filter = SafeDeleteAdmin.list_filter + ["created_at", "reason"]
     actions_detail = ["resolve_report_detail", "dismiss_report_detail"]
     readonly_fields = (
         "user_info_link",
@@ -1250,21 +1272,35 @@ class AppReportRequestsAdmin(SafeDeleteAdmin):
         "created_at",
     )
 
-    @action(description="Пометить как решенное и удалить", icon="done_all")
+    @action(description="Пометить как решенное и удалить", variant="approve")
     def resolve_report_detail(self, request, object_id):
-        self._delete_report(request, object_id, "Жалоба обработана и удалена")
+        self._delete_report(request, object_id, "Жалоба обработана и удалена", resolved=True)
         return redirect(
             reverse("admin:marketplace_appreportrequests_changelist"))
 
-    @action(description="Ложная жалоба (удалить)", icon="close")
+    @action(description="Ложная жалоба (удалить)", variant="danger")
     def dismiss_report_detail(self, request, object_id):
-        self._delete_report(request, object_id, "Запись удалена")
+        self._delete_report(request, object_id, "Запись удалена", resolved=False)
         return redirect(
             reverse("admin:marketplace_appreportrequests_changelist"))
 
-    def _delete_report(self, request, object_id, message):
-        obj = AppReportRequests.objects.filter(id=object_id).first()
+    def _delete_report(self, request, object_id, message, resolved=True):
+        obj = AppReportRequests.objects.select_related("app", "user").filter(id=object_id).first()
         if obj:
+            record_admin_log(
+                request.user,
+                obj,
+                "report resolved" if resolved else "report dismissed",
+                action_flag=DELETION,
+            )
+            TelegramLogger.report_handled(
+                report_kind="app_report",
+                resolved=resolved,
+                actor=request.user,
+                reporter=obj.user,
+                app=obj.app,
+                description=obj.description,
+            )
             obj.delete(force_policy=HARD_DELETE)
             self.message_user(request, message, messages.SUCCESS)
 
@@ -1281,7 +1317,7 @@ class AppReportRequestsAdmin(SafeDeleteAdmin):
             args=[
                 obj.app.id])
         return format_html(
-            '<a href="{}" style="font-weight:bold; color: #3b82f6;">{}</a>',
+            '<a href="{}" class="luna-object-link">{}</a>',
             url,
             obj.app.title,
         )
@@ -1383,7 +1419,7 @@ class AppReportRequestsAdmin(SafeDeleteAdmin):
 @admin.register(ProblemReportRequests)
 class ProblemReportRequestsAdmin(SafeDeleteAdmin):
     list_display = ("id", "user_link", "created_at", "description")
-    list_filter = SafeDeleteAdmin.list_filter + ["id", "created_at"]
+    list_filter = SafeDeleteAdmin.list_filter + ["created_at"]
     actions_detail = ["resolve_report_detail", "dismiss_report_detail"]
     readonly_fields = (
         "user_info_link",
@@ -1392,21 +1428,34 @@ class ProblemReportRequestsAdmin(SafeDeleteAdmin):
         "created_at",
     )
 
-    @action(description="Пометить как решенное и удалить", icon="done_all")
+    @action(description="Пометить как решенное и удалить", variant="approve")
     def resolve_report_detail(self, request, object_id):
-        self._delete_report(request, object_id, "Жалоба обработана и удалена")
+        self._delete_report(request, object_id, "Жалоба обработана и удалена", resolved=True)
         return redirect(
             reverse("admin:marketplace_problemreportrequests_changelist"))
 
-    @action(description="Ложная жалоба (удалить)", icon="close")
+    @action(description="Ложная жалоба (удалить)", variant="danger")
     def dismiss_report_detail(self, request, object_id):
-        self._delete_report(request, object_id, "Запись удалена")
+        self._delete_report(request, object_id, "Запись удалена", resolved=False)
         return redirect(
             reverse("admin:marketplace_problemreportrequests_changelist"))
 
-    def _delete_report(self, request, object_id, message):
-        obj = ProblemReportRequests.objects.filter(id=object_id).first()
+    def _delete_report(self, request, object_id, message, resolved=True):
+        obj = ProblemReportRequests.objects.select_related("user").filter(id=object_id).first()
         if obj:
+            record_admin_log(
+                request.user,
+                obj,
+                "problem report resolved" if resolved else "problem report dismissed",
+                action_flag=DELETION,
+            )
+            TelegramLogger.report_handled(
+                report_kind="problem_report",
+                resolved=resolved,
+                actor=request.user,
+                reporter=obj.user,
+                description=obj.description,
+            )
             obj.delete(force_policy=HARD_DELETE)
             self.message_user(request, message, messages.SUCCESS)
 
@@ -1466,7 +1515,7 @@ class ProblemReportRequestsAdmin(SafeDeleteAdmin):
                  )
 
 
-class CollectionItemInline(unfold_admin.TabularInline):
+class CollectionItemInline(admin.TabularInline):
     model = CollectionItem
     extra = 0
     raw_id_fields = ("application",)
@@ -1491,8 +1540,376 @@ class CollectionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
 
 @admin.register(CollectionFavorite)
-class CollectionFavoriteAdmin(unfold_admin.ModelAdmin):
+class CollectionFavoriteAdmin(LunaModelAdmin):
     list_display = ("id", "user", "collection", "created_at")
     search_fields = ("user__username", "collection__title")
     raw_id_fields = ("user", "collection")
     readonly_fields = ("created_at",)
+
+
+@admin.register(Review)
+class ReviewAdmin(LunaModelAdmin):
+    list_before_template = "admin/marketplace/review/list_tools.html"
+    search_help_text = _("PAGE_ADMIN_PANEL_TEXT_AUTHOR_OR_APPLICATION")
+    list_select_related = ("application", "user")
+    list_display_links = ("text_preview",)
+    list_display = (
+        "app_link",
+        "user_link",
+        "rating_stars",
+        "text_preview",
+        "status_badge",
+        "risk_summary",
+        "created_date",
+    )
+    list_filter = (
+        "status",
+        "rating",
+        "created_at",
+    )
+    search_fields = (
+        "text",
+        "user__username",
+        "application__title",
+    )
+    raw_id_fields = ("application", "user", "moderated_by", "developer_reply_by")
+    readonly_fields = (
+        "created_at",
+        "updated_at",
+        "moderated_at",
+        "developer_reply_at",
+        "ai_score",
+        "ai_flags",
+        "ai_reason",
+        "ai_raw_response",
+    )
+    fieldsets = (
+        (_("PAGE_ADMIN_PANEL_REVIEW_DETAILS"), {
+            "fields": (
+                "application",
+                "user",
+                "rating",
+                "text",
+                "status",
+            ),
+        }),
+        (_("PAGE_ADMIN_PANEL_DEVELOPER_REPLY"), {
+            "fields": (
+                "developer_reply",
+                "developer_reply_by",
+                "developer_reply_at",
+            ),
+        }),
+        (_("PAGE_ADMIN_PANEL_AI_MODERATION_OPENROUTER"), {
+            "fields": (
+                "ai_score",
+                "ai_flags",
+                "ai_reason",
+                "ai_raw_response",
+            ),
+            "classes": ("collapse",),
+        }),
+        (_("PAGE_ADMIN_PANEL_MANUAL_MODERATION"), {
+            "fields": (
+                "moderated_by",
+                "moderated_at",
+                "moderation_note",
+            ),
+        }),
+        (_("PAGE_ADMIN_PANEL_TIMESTAMPS"), {
+            "fields": (
+                "created_at",
+                "updated_at",
+            ),
+            "classes": ("collapse",),
+        }),
+    )
+    list_per_page = 25
+    actions = ["approve_reviews", "reject_reviews", "recheck_ai_action"]
+    actions_detail = ["approve_detail", "reject_detail"]
+
+    def changelist_view(self, request, extra_context=None):
+        selected = request.GET.get("status__exact", "")
+        links = []
+        for value, title in (("", _("PAGE_ADMIN_PANEL_ALL")), (Review.STATUS_PENDING, _("PAGE_ADMIN_PANEL_AWAITING_REVIEW")),
+                             (Review.STATUS_APPROVED, _("PAGE_ADMIN_PANEL_FILTER_APPROVED")), (Review.STATUS_REJECTED, _("PAGE_ADMIN_PANEL_FILTER_REJECTED"))):
+            params = request.GET.copy()
+            params.pop("p", None)
+            params.pop("status__exact", None)
+            if value:
+                params["status__exact"] = value
+            links.append({"title": title, "url": "?" + params.urlencode(), "active": selected == value})
+        context = {**(extra_context or {}), "review_status_links": links,
+                   "review_pending_only": self.model is PendingReview, "review_has_filters": bool(request.GET)}
+        return super().changelist_view(request, extra_context=context)
+
+    def get_actions_detail(self, request, object_id):
+        actions = super().get_actions_detail(request, object_id)
+        if not object_id:
+            return actions
+        review = self.get_object(request, object_id)
+        if not review:
+            return actions
+        if review.status == Review.STATUS_APPROVED:
+            return [a for a in actions if getattr(a, "name", "") != "approve_detail"]
+        return actions
+
+    def _delete_reviews(self, queryset_or_ids):
+        if hasattr(queryset_or_ids, "values_list"):
+            app_ids = list(queryset_or_ids.values_list("application_id", flat=True).distinct())
+            count, _ = queryset_or_ids.delete()
+        else:
+            ids = list(queryset_or_ids)
+            qs = Review.objects.filter(id__in=ids)
+            app_ids = list(qs.values_list("application_id", flat=True).distinct())
+            count, _ = qs.delete()
+        for app in Application.objects.filter(id__in=app_ids):
+            app.update_rating_cache()
+        return count
+
+    def _apply_review_status(self, queryset_or_ids, status, user):
+        from django.utils import timezone
+        if hasattr(queryset_or_ids, "values_list"):
+            app_ids = list(queryset_or_ids.values_list("application_id", flat=True).distinct())
+            count = queryset_or_ids.update(
+                status=status,
+                moderated_by=user,
+                moderated_at=timezone.now(),
+            )
+        else:
+            ids = list(queryset_or_ids)
+            app_ids = list(Review.objects.filter(id__in=ids).values_list("application_id", flat=True).distinct())
+            count = Review.objects.filter(id__in=ids).update(
+                status=status,
+                moderated_by=user,
+                moderated_at=timezone.now(),
+            )
+        for app in Application.objects.filter(id__in=app_ids):
+            app.update_rating_cache()
+        return count
+
+    def get_changelist_url(self):
+        try:
+            return reverse("admin:marketplace_review_changelist")
+        except Exception:
+            return "/admin/marketplace/review/"
+
+    @action(description=_("PAGE_ADMIN_PANEL_APPROVE_SELECTED_REVIEWS"), variant="approve")
+    def approve_reviews(self, request, queryset):
+        reviews_list = list(queryset.select_related("application", "user"))
+        count = self._apply_review_status(queryset, Review.STATUS_APPROVED, request.user)
+        record_admin_logs(request.user, reviews_list, "review approved", action_flag=CHANGE)
+        TelegramLogger.reviews_moderated(
+            approved=True,
+            actor=request.user,
+            count=count,
+            review=reviews_list[0] if len(reviews_list) == 1 else None,
+        )
+        self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEWS_APPROVED_MESSAGE %(count)s") % {"count": count}, messages.SUCCESS)
+
+    @action(description=_("PAGE_ADMIN_PANEL_REJECT_SELECTED_REVIEWS"), variant="danger")
+    def reject_reviews(self, request, queryset):
+        reviews_list = list(queryset.select_related("application", "user"))
+        record_admin_logs(request.user, reviews_list, "review rejected", action_flag=DELETION)
+        count = self._delete_reviews(queryset)
+        TelegramLogger.reviews_moderated(
+            approved=False,
+            actor=request.user,
+            count=count,
+            review=reviews_list[0] if len(reviews_list) == 1 else None,
+        )
+        self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEWS_REJECTED_MESSAGE %(count)s") % {"count": count}, messages.WARNING)
+
+    @action(description=_("PAGE_ADMIN_PANEL_RECHECK_WITH_AI"))
+    def recheck_ai_action(self, request, queryset):
+        from .tasks import moderate_review_task
+        for review in queryset:
+            moderate_review_task.enqueue(review.id)
+        self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEWS_AI_RECHECK_MESSAGE %(count)s") % {"count": queryset.count()}, messages.INFO)
+
+    @action(description=_("PAGE_ADMIN_PANEL_APPROVE_REVIEW"), variant="approve")
+    def approve_detail(self, request, object_id):
+        rev = Review.objects.select_related("application", "user").filter(id=object_id).first()
+        changelist_url = self.get_changelist_url()
+        if rev and rev.status == Review.STATUS_APPROVED:
+            self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEW_IS_ALREADY_APPROVED"), messages.INFO)
+            return redirect(changelist_url)
+        count = self._apply_review_status([object_id], Review.STATUS_APPROVED, request.user)
+        if rev and count:
+            record_admin_log(request.user, rev, "review approved", action_flag=CHANGE)
+            TelegramLogger.reviews_moderated(
+                approved=True,
+                actor=request.user,
+                count=1,
+                review=rev,
+            )
+        self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEW_APPROVED"), messages.SUCCESS)
+        return redirect(changelist_url)
+
+    @action(description=_("PAGE_ADMIN_PANEL_REJECT_REVIEW"), variant="danger")
+    def reject_detail(self, request, object_id):
+        rev = Review.objects.select_related("application", "user").filter(id=object_id).first()
+        changelist_url = self.get_changelist_url()
+        if not rev:
+            self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEW_NOT_FOUND"), messages.INFO)
+            return redirect(changelist_url)
+        record_admin_log(request.user, rev, "review rejected", action_flag=DELETION)
+        TelegramLogger.reviews_moderated(
+            approved=False,
+            actor=request.user,
+            count=1,
+            review=rev,
+        )
+        self._delete_reviews([object_id])
+        self.message_user(request, _("PAGE_ADMIN_PANEL_REVIEW_REJECTED_AND_DELETED"), messages.WARNING)
+        return redirect(changelist_url)
+
+    def created_date(self, obj):
+        return obj.created_at
+    created_date.short_description = _("PAGE_ADMIN_PANEL_CREATED")
+    created_date.admin_order_field = "created_at"
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        labels = {
+            "application": _("PAGE_ADMIN_PANEL_APPLICATION"),
+            "user": _("PAGE_ADMIN_PANEL_AUTHOR"),
+            "rating": _("PAGE_ADMIN_PANEL_RATING"),
+            "text": _("PAGE_ADMIN_PANEL_TEXT"),
+            "status": _("PAGE_ADMIN_PANEL_STATUS"),
+            "developer_reply": _("PAGE_ADMIN_PANEL_DEVELOPER_REPLY"),
+            "developer_reply_by": _("PAGE_ADMIN_PANEL_REPLY_AUTHOR"),
+            "moderated_by": _("PAGE_ADMIN_PANEL_MODERATOR"),
+            "moderation_note": _("PAGE_ADMIN_PANEL_MODERATOR_NOTE"),
+        }
+        if field and db_field.name in labels:
+            field.label = labels[db_field.name]
+        return field
+
+    def app_link(self, obj):
+        if not obj.application:
+            return "---"
+        url = reverse("admin:marketplace_application_change", args=[obj.application.id])
+        return format_html(
+            '<a href="{}" class="luna-object-link">{}</a>',
+            url,
+            obj.application.title,
+        )
+    app_link.short_description = _("PAGE_ADMIN_PANEL_APPLICATION")
+
+    def user_link(self, obj):
+        if not obj.user:
+            return "---"
+        url = reverse("admin:user_user_change", args=[obj.user.id])
+        return format_html('<a href="{}">{}</a>', url, obj.user.username)
+    user_link.short_description = _("PAGE_ADMIN_PANEL_AUTHOR")
+
+    def rating_stars(self, obj):
+        return f"{obj.rating} ★"
+    rating_stars.short_description = _("PAGE_ADMIN_PANEL_RATING")
+    rating_stars.admin_order_field = "rating"
+
+    def text_preview(self, obj):
+        if not obj.text:
+            return format_html('<span class="luna-muted">{}</span>', _("PAGE_ADMIN_PANEL_REVIEW_NO_TEXT"))
+        return format_html('<span class="luna-review-preview" title="{}">{}</span>', obj.text, obj.text)
+    text_preview.short_description = _("PAGE_ADMIN_PANEL_TEXT")
+
+    def status_badge(self, obj):
+        statuses = {
+            Review.STATUS_APPROVED: ("approved", _("PAGE_ADMIN_PANEL_STATUS_APPROVED")),
+            Review.STATUS_PENDING: ("pending", _("PAGE_ADMIN_PANEL_STATUS_PENDING")),
+            Review.STATUS_REJECTED: ("rejected", _("PAGE_ADMIN_PANEL_STATUS_REJECTED")),
+        }
+        variant, label = statuses.get(obj.status, ("neutral", obj.get_status_display()))
+        return format_html(
+            '<span class="luna-badge luna-badge-{}">{}</span>', variant, label,
+        )
+    status_badge.short_description = _("PAGE_ADMIN_PANEL_STATUS")
+
+    def ai_score_badge(self, obj):
+        if obj.ai_score is None:
+            return format_html('<span class="luna-muted">{}</span>', _("PAGE_ADMIN_PANEL_NOT_SCORED"))
+        score = obj.ai_score
+        if score <= 0.30:
+            variant, label = "approved", _("PAGE_ADMIN_PANEL_LOW")
+        elif score >= 0.80:
+            variant, label = "rejected", _("PAGE_ADMIN_PANEL_HIGH")
+        else:
+            variant, label = "pending", _("PAGE_ADMIN_PANEL_MEDIUM")
+        score_text = f"{score:.2f}"
+        return format_html('<span class="luna-badge luna-badge-{}" title="{}">{} · {}</span>',
+                           variant, _("PAGE_ADMIN_PANEL_AI_SCORE_HELP"), label, score_text)
+    ai_score_badge.short_description = _("PAGE_ADMIN_PANEL_VIOLATION_RISK")
+
+    def ai_flags_display(self, obj):
+        if not obj.ai_flags:
+            label = _("PAGE_ADMIN_PANEL_NOT_SCORED") if obj.ai_score is None else _("PAGE_ADMIN_PANEL_NO_FLAGS")
+            return format_html('<span class="luna-muted">{}</span>', label)
+        labels = {
+            "suspicious_link": _("PAGE_ADMIN_PANEL_SUSPICIOUS_LINK"), "potential_piracy": _("PAGE_ADMIN_PANEL_POTENTIAL_PIRACY"),
+            "spam": _("PAGE_ADMIN_PANEL_SPAM"), "toxicity": _("PAGE_ADMIN_PANEL_TOXICITY"), "profanity": _("PAGE_ADMIN_PANEL_PROFANITY"),
+            "hate_speech": _("PAGE_ADMIN_PANEL_HATE_SPEECH"), "politics": _("PAGE_ADMIN_PANEL_POLITICAL_AGITATION"),
+            "extremism": _("PAGE_ADMIN_PANEL_EXTREMISM"), "prompt_injection": _("PAGE_ADMIN_PANEL_AI_PROMPT_INJECTION"),
+            "malicious": _("PAGE_ADMIN_PANEL_MALICIOUS_CONTENT"), "banned_phrase": _("PAGE_ADMIN_PANEL_BANNED_PHRASE"),
+            "prohibited_content": _("PAGE_ADMIN_PANEL_PROHIBITED_CONTENT"),
+        }
+        return format_html_join(" ", '<span class="luna-flag" title="{}">{}</span>',
+                                ((str(flag), labels.get(str(flag), str(flag))) for flag in obj.ai_flags))
+    ai_flags_display.short_description = _("PAGE_ADMIN_PANEL_RISK_SIGNALS")
+
+    def risk_summary(self, obj):
+        if obj.ai_flags:
+            return format_html('<div class="luna-risk-summary">{}<div>{}</div></div>',
+                               self.ai_score_badge(obj), self.ai_flags_display(obj))
+        return self.ai_score_badge(obj)
+    risk_summary.short_description = _("PAGE_ADMIN_PANEL_VIOLATION_RISK")
+    risk_summary.admin_order_field = "ai_score"
+
+
+@admin.register(PendingReview)
+class PendingReviewAdmin(ReviewAdmin):
+    list_display = (
+        "app_link",
+        "user_link",
+        "rating_stars",
+        "text_preview",
+        "risk_summary",
+        "created_date",
+    )
+    list_filter = (
+        "rating",
+        "created_at",
+    )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(status=Review.STATUS_PENDING)
+
+    def get_actions_detail(self, request, object_id):
+        return LunaModelAdmin.get_actions_detail(self, request, object_id)
+
+    def get_changelist_url(self):
+        try:
+            return reverse("admin:marketplace_pendingreview_changelist")
+        except Exception:
+            return "/admin/marketplace/pendingreview/"
+
+    def has_module_permission(self, request):
+        return request.user.has_perm("marketplace.view_review") or request.user.has_perm(
+            "marketplace.view_pendingreview"
+        )
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perm("marketplace.view_review") or request.user.has_perm(
+            "marketplace.view_pendingreview"
+        )
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.has_perm("marketplace.change_review") or request.user.has_perm(
+            "marketplace.change_pendingreview"
+        )
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.has_perm("marketplace.delete_review") or request.user.has_perm(
+            "marketplace.delete_pendingreview"
+        )

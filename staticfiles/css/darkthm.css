@@ -187,6 +187,11 @@ body {
     color: #fff !important;
 }
 
+a.distribution_nav_link {
+    color: #a9ceff;
+    text-decoration: underline;
+}
+
 .input-text {
     background: #5a5a5a !important;
     color: #fff !important;
@@ -221,15 +226,57 @@ body {
 
 .search_full input {
     border: 1px solid #4a4a4a !important;
-    background: #000 !important;
+    background-color: #000 !important;
     color: #fff !important;
     z-index: 0 !important;
 }
 
+.search_full input.search_icon,
+.search_page_tabs .search_suggest_wrap.search_form_field {
+    border: 1px solid #4a4a4a !important;
+    background: #000 url("../img/search_icon_small.png") no-repeat 4px 1px !important;
+}
+
+.search_page_tabs .search_form_input_cell input.search_suggest_input {
+    border: 0 !important;
+    background: transparent !important;
+    color: #fff !important;
+}
+
+.search_user_name a {
+    color: #8cb4ff !important;
+}
+
+.search_user_desc {
+    color: #ccc;
+}
+
+.search_suggest_dropdown {
+    background: #1a1a1a !important;
+    border-color: #4a4a4a !important;
+}
+
+.search_suggest_section_title {
+    background: #2a2a2a !important;
+    border-color: #4a4a4a !important;
+    color: #ddd !important;
+}
+
+.search_suggest_item {
+    color: #8cb4ff !important;
+    border-color: #333 !important;
+}
+
+.search_suggest_item:hover {
+    background: #2a3344 !important;
+}
+
 .search_icon {
-    background: url("../img/search_icon_small.png") no-repeat !important;
-    z-index: 10 !important;
-    position: static !important;
+    background-color: #000 !important;
+    background-image: url("../img/search_icon_small.png") !important;
+    background-repeat: no-repeat !important;
+    background-position: 4px center !important;
+    padding-left: 25px !important;
 }
 
 .profile_card {
@@ -291,6 +338,15 @@ body {
 
 .card h3 {
     color: #fff !important;
+}
+
+.card_other_button,
+.card_other_button a {
+    color: #7aa0e6 !important;
+}
+
+.card_other_button a:hover {
+    color: #a8c4f0 !important;
 }
 
 .action a {
@@ -398,8 +454,10 @@ body {
 }
 
 .appcat select {
-    background: none !important;
+    background: #323232 !important;
     border: 1px solid #000 !important;
+    color: #fff !important;
+    color-scheme: dark;
 }
 
 input[type="submit"] {
@@ -408,14 +466,102 @@ input[type="submit"] {
     color: #fff !important;
 }
 
-/* keep light-theme blue button inside review cards (card bg stays light) */
-.review_body input[type="submit"] {
-    border: 1px solid #7aa0e6 !important;
-    background: #2f78d6 !important;
+.review_body {
+    background: #323232 !important;
+    border: 1px solid #444 !important;
+}
+
+.review_body hr {
+    border: 0 !important;
+    border-bottom: 1px solid #444 !important;
+}
+
+.review_author a {
+    color: #eee !important;
+    text-decoration: underline !important;
+}
+
+.review_author a:hover {
+    color: #ffa84c !important;
+}
+
+.review_date {
+    color: #999 !important;
+}
+
+.review_author {
     color: #fff !important;
-    padding: 4px 6px !important;
-    font-size: 12px !important;
-    text-decoration: none !important;
+}
+
+.review_text {
+    color: #eee !important;
+}
+
+.review_actions {
+    color: #666 !important;
+}
+
+.review_actions a,
+.review_actions a:link,
+.review_actions a:visited {
+    color: #ccc !important;
+    text-decoration: underline !important;
+}
+
+.review_actions a:hover,
+.review_actions a:active {
+    color: #ffa84c !important;
+    text-decoration: underline !important;
+}
+
+.reply_adm_body {
+    border: 1px solid #444 !important;
+    background: #252525 !important;
+}
+
+.reply_adm_body .review_author {
+    color: #fff !important;
+}
+
+.reply_adm_body .review_date {
+    color: #999 !important;
+}
+
+.reply_adm_body hr {
+    border: 0 !important;
+    border-bottom: 1px solid #444 !important;
+}
+
+.reply_adm_text {
+    color: #eee !important;
+}
+
+.reply_form_wrap textarea {
+    background: #424242 !important;
+    border: 1px solid #222 !important;
+    color: #eee !important;
+}
+
+.st_rate_form_actions input[type="submit"],
+.reply_form_wrap input[type="submit"] {
+    background: #3c3c3c !important;
+    border: 1px solid #555 !important;
+    color: #eee !important;
+    padding: 3px 14px !important;
+    cursor: pointer !important;
+}
+
+.st_rate_form_actions input[type="submit"]:hover,
+.reply_form_wrap input[type="submit"]:hover {
+    background: #4a4a4a !important;
+    border-color: #ffa84c !important;
+    color: #fff !important;
+}
+
+.st_rate_form_actions input[type="submit"]:active,
+.reply_form_wrap input[type="submit"]:active {
+    background: #2a2a2a !important;
+    border-color: #ff8c1a !important;
 }
 
 .action_button {
@@ -463,8 +609,10 @@ input[type="submit"] {
 }
 
 .add_app_form select {
-    background: none !important;
+    background: #323232 !important;
     border: 1px solid #000 !important;
+    color: #fff !important;
+    color-scheme: dark;
 }
 
 .preview-container-box {
@@ -530,6 +678,55 @@ input[type="submit"] {
 
 .index_categories .empty {
     color: #999 !important;
+}
+
+.home_block {
+    background: #4a4a4a !important;
+    color: #fff !important;
+}
+
+.home_block_content {
+    background: #323232 !important;
+    border-color: #000 !important;
+}
+
+.home_item {
+    border-color: #555 !important;
+    background: #3a3a3a !important;
+}
+
+.home_item_name a {
+    color: #fff !important;
+}
+
+.home_item_name a:hover {
+    color: #ffa84c !important;
+}
+
+.home_item_desc {
+    color: #bebdbd !important;
+}
+
+.app_day_block_name {
+    color: #fff !important;
+}
+
+.app_day_block_desc {
+    color: #bebdbd !important;
+}
+
+.design_main_switch {
+    border-color: #000 !important;
+    background: #3a3a3a !important;
+}
+
+.design_switch_pic {
+    border-color: #777 !important;
+}
+
+.banner_image #welcome_home {
+    /* keep photographic banner; only ensure height matches light theme */
+    height: 150px !important;
 }
 
 .search_filter_title {
@@ -808,3 +1005,36 @@ textarea:focus {
     color: #d0d0d0 !important;
 }
 
+/* Storepage review form dark theme overrides */
+.st_rate_form_wrap {
+    border-top: 1px solid #444 !important;
+}
+
+.st_rate_form_text textarea {
+    background: #424242 !important;
+    border: 1px solid #222 !important;
+    color: #eee !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
+    resize: none !important;
+}
+
+.st_rate_form_text textarea:focus {
+    border-color: #ffa84c !important;
+    background-color: #383838 !important;
+}
+
+
+/* Application membership forms. */
+.app-rights .counter_list a,
+.app-rights .brief_admin a,
+.app-rights form a {
+    color: #fff !important;
+}
+
+.app-rights .pref_warn_label {
+    color: #ccc !important;
+}

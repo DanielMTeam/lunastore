@@ -5,15 +5,44 @@
 
 {% block title %}{% trans "PAGE_SEARCH_TITLE" %} - LunaStore{% endblock %}
 
+{% block page_styles %}
+<style type="text/css">
+    .search_page_tabs .search_filter_field {
+        width: 50%;
+        padding: 0 6px 8px;
+        vertical-align: top;
+    }
+    .search_page_tabs .search_filter_field label { display: block; margin-bottom: 4px; }
+    .search_page_tabs .search_filter_field select,
+    .search_page_tabs .search_filter_field input {
+        display: block;
+        width: 100%;
+        height: 24px;
+        box-sizing: border-box;
+        margin: 0;
+        font: 11px Tahoma, sans-serif;
+    }
+    .search_page_tabs .search_filter_free { vertical-align: bottom; padding: 0 6px 8px; }
+    .search_filter_free .search_filter_label { display: block; line-height: 24px; }
+    .search_page_tabs .search_filter_actions { padding: 0 6px 2px; text-align: right; }
+    .theme-classic-dark .search_filter_field select,
+    .theme-classic-dark .search_filter_field input {
+        background: #5a5a5a; color: #fff; border-color: #777;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="content">
+<link rel="stylesheet" href="{% static './css/tabs.css' %}">
+<link rel="stylesheet" href="{% static './css/profile.css' %}">
 
 <div class="list_settings">
     <div class="selector">
         <select onchange="location = '?{{ url_params_no_view|safe }}{% if url_params_no_view %}&{% endif %}view=' + this.value;">
-            <option value="" disabled selected>{% trans "PAGE_SEARCH_SORT_PLACEHOLDER" %}</option>
-            <option value="tiles">{% trans "PAGE_SEARCH_SORT_TILES" %}</option>
-            <option value="list">{% trans "PAGE_SEARCH_SORT_LIST" %}</option>
+            <option value="" disabled {% if not view_mode %}selected{% endif %}>{% trans "PAGE_SEARCH_SORT_PLACEHOLDER" %}</option>
+            <option value="tiles" {% if view_mode == 'tiles' %}selected{% endif %}>{% trans "PAGE_SEARCH_SORT_TILES" %}</option>
+            <option value="list" {% if view_mode == 'list' %}selected{% endif %}>{% trans "PAGE_SEARCH_SORT_LIST" %}</option>
         </select>
     </div>
 </div>
@@ -22,151 +51,252 @@
     <h2>{% trans "PAGE_SEARCH_HEADING" %}</h2>
 </div>
 
-<div class="section">
-    <form action="{% url 'search' %}" method="get" style="margin: 0; padding: 0;">
+<div class="tabs search_page_tabs">
+    <div class="tab-bar">
+        <a href="?{% if url_params_tabs %}{{ url_params_tabs|safe }}&amp;{% endif %}type=apps"
+           class="tab{% if search_type != 'users' %} active{% endif %}"
+           style="text-decoration:none; color:black; display:inline-block;">
+            <img src="{% static './img/tabs/programs.png' %}" class="tab-icon" alt="">
+            {% trans "PAGE_SEARCH_TAB_APPS" %}
+        </a>
+        <a href="?{% if url_params_tabs %}{{ url_params_tabs|safe }}&amp;{% endif %}type=users"
+           class="tab{% if search_type == 'users' %} active{% endif %}"
+           style="text-decoration:none; color:black; display:inline-block;">
+            <img src="{% static './img/tabs/account.png' %}" class="tab-icon" alt="">
+            {% trans "PAGE_SEARCH_TAB_USERS" %}
+        </a>
+    </div>
 
-        {% if view_mode == 'list' %}
-            <input type="hidden" name="view" value="list">
-        {% endif %}
+    <div class="tab-content" id="tab-view">
+        <form action="{% url 'search' %}" method="get" style="margin: 0; padding: 0;">
 
-        <div class="search_full" style="text-align: left; margin-bottom: 10px;">
-            <input type="text" name="q" id="q" class="search_icon"
-                   placeholder="{% trans 'PAGE_SEARCH_INPUT_PLACEHOLDER' %}"
-                   value="{{ request.GET.q }}">
-            <button type="submit">{% trans "PAGE_SEARCH_BTN_SUBMIT" %}</button>
-        </div>
+            {% if view_mode == 'list' %}
+                <input type="hidden" name="view" value="list">
+            {% endif %}
+            <input type="hidden" name="type" value="{{ search_type|default:'apps' }}">
 
-        <div class="info_splash info_splash_filters">
-
-            <div class="search_filter_title">
-                {% trans "PAGE_SEARCH_LINK_ADVANCED" %}
-            </div>
-
-            <table cellpadding="0" cellspacing="0" border="0" class="search_filter_table">
+            <table cellpadding="0" cellspacing="0" border="0" width="100%" class="search_form_table">
                 <tr>
-                    <td colspan="2" class="search_filter_td_top">
-
-                        <span class="search_filter_item">
-                            {% trans "PAGE_SEARCH_FILTER_AUTHOR_ID" %}:
-                            <input type="text" name="author" value="{{ f_author|default:'' }}"
-                                   oninput="this.value = this.value.replace(/[^0-9]/g, '');"
-                                   class="search_filter_input">
-                        </span>
-
-                        <span class="search_filter_item_last">
-                            {% trans "PAGE_SEARCH_FILTER_CATEGORY" %}:
-                            <select name="category" class="search_filter_select">
-                                <option value="">{% trans "PAGE_SEARCH_FILTER_CATEGORY_ALL" %}</option>
-                                {% for cat in categories %}
-                                    <option value="{{ cat.id }}" {% if request.GET.category == cat.id|stringformat:"s" %}selected{% endif %}>
-                                        {{ cat.name }}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </span>
-
+                    <td class="search_form_input_cell">
+                        <div class="search_suggest_wrap search_form_field">
+                            <input type="text" name="q" id="search_q" class="search_suggest_input"
+                                   placeholder="{% trans 'PAGE_SEARCH_INPUT_PLACEHOLDER' %}"
+                                   value="{{ request.GET.q }}"
+                                   autocomplete="off">
+                            <div class="search_suggest_dropdown" style="display: none;"></div>
+                        </div>
                     </td>
-                </tr>
-
-                <tr>
-                    <td valign="middle" class="search_filter_td_bottom">
-                        <label class="search_filter_label">
-                            <input type="checkbox" name="is_free" class="search_filter_checkbox" {% if request.GET.is_free == 'on' %}checked{% endif %}>
-                            <span class="search_filter_checkbox_text">{% trans "PAGE_SEARCH_FILTER_FREE" %}</span>
-                        </label>
-                    </td>
-
-                    <td align="right" valign="middle">
-                        <a href="{% url 'search' %}?view={{ view_mode }}"
-                           class="search_filter_reset_btn">
-                            {% trans "PAGE_SEARCH_BTN_RESET" %}
-                        </a>
+                    <td class="search_form_btn_cell" width="70">
+                        <button type="submit" class="search_form_btn">{% trans "PAGE_SEARCH_BTN_SUBMIT" %}</button>
                     </td>
                 </tr>
             </table>
-        </div>
-    </form>
-</div>
 
-<div class="section">
-    <br>
-    {% for app in results %}
-        <div class="card {% if view_mode == 'list' %}listview{% endif %}">
+            {% if search_type != 'users' %}
+            <div class="info_splash info_splash_filters">
 
-            {% if app.is_demo %}
-                {% if app.price > 0 %}
-                    <div class="badge demo">
-                        {% blocktranslate with price=app.price %}PAGE_SEARCH_BADGE_DEMO_PRICE {{ price }}{% endblocktranslate %}
-                    </div>
-                {% else %}
-                    <div class="badge demo">{% trans "PAGE_SEARCH_BADGE_DEMO" %}</div>
-                {% endif %}
-            {% elif not app.is_demo %}
-                {% if app.price > 0 %}
-                    <div class="badge paid">${{ app.price }}</div>
-                {% else %}
-                    <div class="badge free">{% trans "PAGE_SEARCH_BADGE_FREE" %}</div>
-                {% endif %}
-            {% endif %}
+                <div class="search_filter_title">
+                    {% trans "PAGE_SEARCH_LINK_ADVANCED" %}
+                </div>
 
-            {% if not app.is_under_dmca %}
-            <div class="action">
-                <a href="./app.php?id={{ app.id }}">{% trans "PAGE_SEARCH_BTN_DETAILS" %}</a>
+                <table cellpadding="0" cellspacing="0" border="0" class="search_filter_table">
+                    <tr>
+                        <td class="search_filter_field">
+                            <label for="search-platform">{% trans "FORM_PLATFORM" %}</label>
+                            <select name="platform" id="search-platform" class="search_filter_select">
+                                <option value="">{% trans "PAGE_SEARCH_FILTER_PLATFORM_ALL" %}</option>
+                                {% for platform in platforms %}
+                                    <option value="{{ platform.code }}"{% if selected_platform == platform.code %} selected{% endif %}>{{ platform.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td class="search_filter_field">
+                            <label for="search-category">{% trans "PAGE_SEARCH_FILTER_CATEGORY" %}</label>
+                            <select name="category" id="search-category" class="search_filter_select">
+                                <option value="">{% trans "PAGE_SEARCH_FILTER_CATEGORY_ALL" %}</option>
+                                {% for cat in categories %}
+                                    <option value="{{ cat.id }}"{% if request.GET.category == cat.id|stringformat:"s" %} selected{% endif %}>{{ cat.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="search_filter_field">
+                            <label for="search-author">{% trans "PAGE_SEARCH_FILTER_AUTHOR_ID" %}</label>
+                            <input type="text" name="author" id="search-author" value="{{ f_author|default:'' }}"
+                                   oninput="this.value = this.value.replace(/[^0-9]/g, '');" class="search_filter_input">
+                        </td>
+                        <td class="search_filter_free">
+                            <label class="search_filter_label">
+                                <input type="checkbox" name="is_free" class="search_filter_checkbox" {% if request.GET.is_free == 'on' %}checked{% endif %}>
+                                <span class="search_filter_checkbox_text">{% trans "PAGE_SEARCH_FILTER_FREE" %}</span>
+                            </label>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" class="search_filter_actions">
+                            <a href="{% url 'search' %}?view={{ view_mode }}"
+                               class="search_filter_reset_btn">
+                                {% trans "PAGE_SEARCH_BTN_RESET" %}
+                            </a>
+                        </td>
+                    </tr>
+                </table>
             </div>
             {% endif %}
+        </form>
 
-            {% if app.icon_path %}
-                <div class="card_icon"><img src="{{ app.icon_url }}" alt="{{ app.title }}" width="48" height="48"></div>
-            {% else %}
-                <div class="card_icon"><img src="{% static './img/noavatar_64.jpg' %}" alt="{{ app.title }}" width="48" height="48"></div>
-            {% endif %}
-
-            <div class="card_text">
-                <a href="/app.php?id={{ app.pk }}"><h3>{{ app.title }}</h3></a>
-                <p>{{ app.slogan|render_markdown }}</p>
-            </div>
-            <div class="rating {{ app.star_class }}" style="position: absolute; right: 5px; bottom: 20px;"></div>
+        {% if search_unavailable %}
+        <div class="search_error" style="margin-top: 10px;">
+            <span>{% trans "PAGE_SEARCH_MSG_UNAVAILABLE" %}</span>
         </div>
-
-    {% empty %}
-        <div style="clear:both"></div>
-        <div class="search_error">
-            <span>
-                {% if query %}
-                    {% blocktrans with q=query %}PAGE_SEARCH_MSG_NO_RESULTS {{ q }}{% endblocktrans %}
-                {% else %}
-                    {% trans "PAGE_SEARCH_MSG_NO_RESULTS_EMPTY" %}
-                {% endif %}
-                <br>
-                ＞︿＜
-            </span>
-        </div>
-    {% endfor %}
-    <div style="clear:both"></div>
-</div>
-
-{% if results.has_other_pages %}
-<div class="section">
-    <div class="paginator">
-        {% if results.has_previous %}
-            <a href="?{{ url_params }}&page={{ results.previous_page_number }}">&laquo;</a>
         {% endif %}
 
-        {% for num in results.paginator.page_range %}
-            {% if results.number == num %}
-                <a class="active" href="#">{{ num }}</a>
-            {% elif num > results.number|add:'-3' and num < results.number|add:'3' %}
-                <a href="?{{ url_params }}&page={{ num }}">{{ num }}</a>
-            {% endif %}
-        {% endfor %}
+        {% if search_type == 'users' %}
+            <div class="profile_block">{% trans "PAGE_SEARCH_TAB_USERS" %}</div>
+            <div class="profile_subblock">
+                {% trans "PAGE_SEARCH_USERS_COUNT" %}: {{ results.paginator.count }}
+            </div>
+            <div class="profile_block_content">
+                {% for user in results %}
+                    <div class="search_user_row">
+                        <div class="search_user_avatar">
+                            <a href="/profile.php?id={{ user.pk }}">
+                                <img src="{{ user.avatar_url }}" alt="{{ user.username }}" width="48" height="48" class="png-fix">
+                            </a>
+                        </div>
+                        <div class="search_user_body">
+                            <div class="search_user_name">
+                                <a href="/profile.php?id={{ user.pk }}">{{ user.username }}</a>
+                            </div>
+                            <div class="search_user_desc">
+                                {% if user.description %}
+                                    {{ user.description }}
+                                {% else %}
+                                    {% trans "CARD_USER_NO_DESC" %}
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div style="clear: both;"></div>
+                    </div>
+                {% empty %}
+                    {% if not search_unavailable %}
+                    <div class="search_error" style="border: 0; padding: 40px 20px;">
+                        <span>
+                            {% if query %}
+                                {% blocktrans with q=query %}PAGE_SEARCH_MSG_NO_USERS {{ q }}{% endblocktrans %}
+                            {% else %}
+                                {% trans "PAGE_SEARCH_MSG_NO_RESULTS_EMPTY" %}
+                            {% endif %}
+                            <br>
+                            (:-:)
+                        </span>
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="search_tab_results">
+            {% for app in results %}
+                <div class="card {% if view_mode == 'list' %}listview{% endif %}">
 
-        {% if results.has_next %}
-            <a href="?{{ url_params }}&page={{ results.next_page_number }}">&raquo;</a>
+                    {% if app.is_demo %}
+                        {% if app.price > 0 %}
+                            <div class="badge demo">
+                                {% blocktranslate with price=app.price %}PAGE_SEARCH_BADGE_DEMO_PRICE {{ price }}{% endblocktranslate %}
+                            </div>
+                        {% else %}
+                            <div class="badge demo">{% trans "PAGE_SEARCH_BADGE_DEMO" %}</div>
+                        {% endif %}
+                    {% elif not app.is_demo %}
+                        {% if app.price > 0 %}
+                            <div class="badge paid">${{ app.price }}</div>
+                        {% else %}
+                            <div class="badge free">{% trans "PAGE_SEARCH_BADGE_FREE" %}</div>
+                        {% endif %}
+                    {% endif %}
+
+                    {% if not app.is_under_dmca %}
+                    <div class="action">
+                        <a href="./app.php?id={{ app.id }}">{% trans "PAGE_SEARCH_BTN_DETAILS" %}</a>
+                    </div>
+                    {% endif %}
+
+                    {% if app.icon_path %}
+                        <div class="card_icon"><img src="{{ app.icon_url }}" alt="{{ app.title }}" width="48" height="48"></div>
+                    {% else %}
+                        <div class="card_icon"><img src="{% static './img/noavatar_64.jpg' %}" alt="{{ app.title }}" width="48" height="48"></div>
+                    {% endif %}
+
+                    <div class="card_text">
+                        <a href="/app.php?id={{ app.pk }}"><h3>{{ app.title }}</h3></a>
+                        {% if view_mode == 'list' %}
+                            {% if app.slogan|length >= 85 %}
+                            <p title="{{ app.slogan }}">
+                                {{ app.slogan|truncatechars:85|render_markdown }}
+                            </p>
+                            {% else %}
+                            <p>{{ app.slogan|render_markdown }}</p>
+                            {% endif %}
+                        {% else %}
+                            {% if app.slogan|length >= 45 %}
+                            <p title="{{ app.slogan }}">
+                                {{ app.slogan|truncatechars:45|render_markdown }}
+                            </p>
+                            {% else %}
+                            <p>{{ app.slogan|render_markdown }}</p>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                    <div class="rating {{ app.star_class }}" style="position: absolute; right: 5px; bottom: 20px;"></div>
+                </div>
+
+            {% empty %}
+                {% if not search_unavailable %}
+                <div style="clear:both"></div>
+                <div class="search_error">
+                    <span>
+                        {% if query %}
+                            {% blocktrans with q=query %}PAGE_SEARCH_MSG_NO_RESULTS {{ q }}{% endblocktrans %}
+                        {% else %}
+                            {% trans "PAGE_SEARCH_MSG_NO_RESULTS_EMPTY" %}
+                        {% endif %}
+                        <br>
+                        (:-:)
+                    </span>
+                </div>
+                {% endif %}
+            {% endfor %}
+            </div>
+        {% endif %}
+        <div style="clear:both"></div>
+
+        {% if results.has_other_pages %}
+        <div class="paginator" style="margin-top: 10px;">
+            {% if results.has_previous %}
+                <a href="?{{ url_params }}&page={{ results.previous_page_number }}">&laquo;</a>
+            {% endif %}
+
+            {% for num in results.paginator.page_range %}
+                {% if results.number == num %}
+                    <a class="active" href="#">{{ num }}</a>
+                {% elif num > results.number|add:'-3' and num < results.number|add:'3' %}
+                    <a href="?{{ url_params }}&page={{ num }}">{{ num }}</a>
+                {% endif %}
+            {% endfor %}
+
+            {% if results.has_next %}
+                <a href="?{{ url_params }}&page={{ results.next_page_number }}">&raquo;</a>
+            {% endif %}
+        </div>
         {% endif %}
     </div>
 </div>
-{% endif %}
 
 </div>
 </div>
+
+<script>
+window.SEARCH_SUGGEST_TYPE = "{{ search_type|default:'apps' }}";
+</script>
 {% endblock %}

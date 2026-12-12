@@ -113,6 +113,12 @@ jobs:
           OIDC_JWKS_ENDPOINT=
           LOGIN_REDIRECT_URL=/
           LOGOUT_REDIRECT_URL=/login.php
+          LUNAPASSPORT_ENABLED=False
+          LUNAPASSPORT_BASE_URL=
+          LUNAPASSPORT_CLIENT_ID=
+          LUNAPASSPORT_CLIENT_SECRET=
+          LUNAPASSPORT_REDIRECT_URI=
+          LUNAPASSPORT_AUTO_REGISTER=False
           EOF
           fi
 
@@ -154,7 +160,14 @@ jobs:
           OIDC_JWKS_ENDPOINT: ""
           LOGIN_REDIRECT_URL: /
           LOGOUT_REDIRECT_URL: /login.php
+          LUNAPASSPORT_ENABLED: "False"
+          LUNAPASSPORT_BASE_URL: ""
+          LUNAPASSPORT_CLIENT_ID: ""
+          LUNAPASSPORT_CLIENT_SECRET: ""
+          LUNAPASSPORT_REDIRECT_URI: ""
+          LUNAPASSPORT_AUTO_REGISTER: "False"
         run: |
+          python manage.py spectacular --urlconf apps.api.v3.openapi_urls --validate --fail-on-warn --file api-v3.yaml
           python manage.py test --noinput --keepdb
 
       - name: Clean up .env
@@ -177,6 +190,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          lfs: true
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -206,3 +220,20 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+  deploy:
+    needs: build
+    if: (github.ref == 'refs/heads/main' && github.event_name == 'push') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy LunaStore
+        env:
+          DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+        run: |
+          response=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$DEPLOY_URL")
+          
+          if [[ $response -eq 200 || $response -eq 202 ]]; then 
+            echo "Deployment successfully triggered!" 
+          else 
+            echo "Deployment failed with HTTP status code: $response" 
+            exit 1 
+          fi

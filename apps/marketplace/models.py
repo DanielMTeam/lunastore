@@ -3,13 +3,15 @@ import re
 import uuid
 
 from django.conf import settings
-from django.contrib.postgres.indexes import GinIndex
 from django.core.validators import MinValueValidator, MaxValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from safedelete.models import SOFT_DELETE, SOFT_DELETE_CASCADE, SafeDeleteModel
+from safedelete.queryset import SafeDeleteQueryset
+from safedelete.managers import SafeDeleteManager
 from django.utils.translation import get_language
+from .deletion import preserve_community_applications
 
 
 def get_icon_path(instance, filename):
@@ -50,6 +52,12 @@ class Category(SafeDeleteModel):
 
     def __repr__(self):
         return f"<Category {self.name}>"
+
+    @property
+    def banner_url(self) -> str | None:
+        if not self.banner_filename:
+            return None
+        return f"/staticfiles/img/categorybanner/{self.banner_filename.lstrip('/')}"
 
 
 class Badge(models.Model):
@@ -104,6 +112,19 @@ class Badge(models.Model):
         return f"<Badge {self.name}>"
 
 
+class Platform(models.Model):
+    code = models.SlugField(max_length=64, unique=True)
+    name = models.CharField(max_length=100)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = _("FORM_PLATFORM")
+        verbose_name_plural = _("FORM_PLATFORMS")
+
+    def __str__(self):
+        return self.name
+
+
 class BaseApplicationInfo(SafeDeleteModel):
     _safedelete_policy = SOFT_DELETE_CASCADE
 
@@ -112,6 +133,8 @@ class BaseApplicationInfo(SafeDeleteModel):
         verbose_name="Категории",
         blank=True,
         related_name="%(class)s_categories")
+    platforms = models.ManyToManyField(
+        Platform, verbose_name=_("FORM_PLATFORMS"), related_name="%(class)s_platforms")
     badges = models.ManyToManyField(
         "Badge",
         verbose_name="Бейджики",
@@ -146,6 +169,8 @@ class BaseApplicationInfo(SafeDeleteModel):
         default=False, verbose_name="Приложение приватное?")
     allow_reviews = models.BooleanField(
         default=True, verbose_name="Разрешить отзывы")
+    allow_community_distributions = models.BooleanField(
+        default=False, verbose_name="Разрешить сторонние дистрибуции")
 
     class Meta:
         abstract = True
@@ -153,49 +178,103 @@ class BaseApplicationInfo(SafeDeleteModel):
     @property
     def icon_url(self) -> str:
         if self.icon_path:
-            from apps.core.local import get_geo_spire_url
-            base_url = get_geo_spire_url(
-                getattr(
-                    settings,
-                    "LUNASPIRE_URL",
-                    "")).rstrip("/")
-            protocol_relative_url = base_url.replace(
-                "https:", "").replace("http:", "")
+            from apps.core.local import spire_media_url
 
-            path = self.icon_path.lstrip("/")
-            return f"{protocol_relative_url}/{path}"
+            return spire_media_url(self.icon_path)
         return "/staticfiles/img/noavatar_64.jpg"
 
     @property
     def screenshot_urls(self) -> list[str]:
-        from apps.core.local import get_geo_spire_url
-        base_url = get_geo_spire_url(
-            getattr(
-                settings,
-                "LUNASPIRE_URL",
-                "")).rstrip("/")
-        protocol_relative_url = base_url.replace(
-            "https:", "").replace("http:", "")
+        from apps.core.local import spire_media_url
 
-        urls = []
-        for path in self.screenshots or []:
-            clean_path = path.lstrip("/")
-            urls.append(f"{protocol_relative_url}/{clean_path}")
-        return urls
+        return [spire_media_url(path) for path in self.screenshots or []]
 
 
-class Application(BaseApplicationInfo, SafeDeleteModel):
+class ApplicationQuerySet(SafeDeleteQueryset):
+    @transaction.atomic
+    def delete(self, force_policy=None):
+        list(self.select_for_update().values_list("pk", flat=True))
+        protected = self.filter(community_protected=True)
+        if protected.exists():
+            raise models.ProtectedError("Community applications cannot be deleted", set(protected))
+        return super().delete(force_policy=force_policy)
+
+    def with_rating(self):
+        from django.db.models import Avg
+        return self.annotate(cached_avg_rating=Avg("reviews__rating"))
+
+
+class ApplicationManager(SafeDeleteManager):
+    _queryset_class = ApplicationQuerySet
+
+    def with_rating(self):
+        return self.get_queryset().with_rating()
+
+
+class Application(BaseApplicationInfo):
     _safedelete_policy = SOFT_DELETE_CASCADE
+
+    objects = ApplicationManager()
+
+    community_protected = models.BooleanField(default=False, db_default=False, editable=False)
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        if self.pk and not self.community_protected:
+            # Retention is permanent, including saves made from a stale instance.
+            self.community_protected = bool(
+                type(self).objects.all_with_deleted().select_for_update().filter(pk=self.pk)
+                .values_list("community_protected", flat=True).first()
+            )
+        if self.allow_community_distributions:
+            self.community_protected = True
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = set(kwargs["update_fields"]) | {"community_protected"}
+        return super().save(*args, **kwargs)
+
+    @transaction.atomic
+    def delete(self, *args, **kwargs):
+        protected = type(self).objects.all_with_deleted().select_for_update().filter(
+            pk=self.pk,
+        ).values_list("community_protected", flat=True).first()
+        if protected:
+            raise models.ProtectedError("Community applications cannot be deleted", {self})
+        return super().delete(*args, **kwargs)
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=preserve_community_applications,
+        null=True,
+        blank=True,
         related_name="applications",
         verbose_name="Автор",
     )
 
     is_under_dmca = models.BooleanField(default=False)
     published = models.DateTimeField(auto_now=True)
+    rating_cache = models.FloatField(
+        default=0.0,
+        db_index=True,
+        verbose_name="Кэш среднего рейтинга",
+    )
+    reviews_count = models.PositiveIntegerField(
+        default=0,
+        verbose_name="Количество отзывов",
+    )
+
+    def update_rating_cache(self):
+        from django.db.models import Avg, Count
+        from .models import Review
+        agg = self.reviews.filter(status=Review.STATUS_APPROVED).aggregate(avg=Avg("rating"), count=Count("id"))
+        avg_val = round(agg["avg"] or 0.0, 1)
+        count_val = agg["count"] or 0
+        self.rating_cache = avg_val
+        self.reviews_count = count_val
+        Application.objects.all_with_deleted().filter(pk=self.pk).update(
+            rating_cache=avg_val,
+            reviews_count=count_val,
+        )
+        return avg_val
 
     @property
     def is_translated_to_current_lang(self):
@@ -206,15 +285,10 @@ class Application(BaseApplicationInfo, SafeDeleteModel):
 
     @property
     def avg_rating(self):
-        if hasattr(self, 'cached_avg_rating'):
+        if hasattr(self, "cached_avg_rating"):
             avg = self.cached_avg_rating
-        else:
-            from django.db.models import Avg
-            from .models import Review
-            avg = self.reviews.aggregate(Avg('rating'))['rating__avg']
-        if avg:
-            return round(avg, 1)
-        return 0
+            return round(avg, 1) if avg else 0
+        return self.rating_cache
 
     @property
     def star_class(self):
@@ -233,13 +307,6 @@ class Application(BaseApplicationInfo, SafeDeleteModel):
             ("set_dmca_flag", "Can set DMCA flag on application"),
             ("set_demo_flag", "Can set demo flag on application"),
         ]
-        indexes = [
-            GinIndex(
-                name="app_trgm_idx",
-                fields=["title", "description", "slogan"],
-                opclasses=["gin_trgm_ops", "gin_trgm_ops", "gin_trgm_ops"],
-            ),
-        ]
 
     def __str__(self):
         return self.title
@@ -247,6 +314,22 @@ class Application(BaseApplicationInfo, SafeDeleteModel):
 
 class BaseDistributionInfo(SafeDeleteModel):
     _safedelete_policy = SOFT_DELETE
+
+    platform = models.ForeignKey(Platform, on_delete=models.PROTECT, verbose_name=_("FORM_PLATFORM"))
+    platforms = models.ManyToManyField(
+        Platform, related_name="%(class)s_supported_platforms", verbose_name=_("FORM_PLATFORMS"), blank=True,
+    )
+
+    @property
+    def display_platforms(self):
+        platforms = list(self.platforms.all())
+        return platforms or ([self.platform] if self.platform_id else [])
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        super().clean()
+        if self.app_id and self.platform_id and not self.app.platforms.filter(pk=self.platform_id).exists():
+            raise ValidationError({"platform": _("ERROR_DIST_PLATFORM_UNSUPPORTED")})
 
     app = models.ForeignKey(
         'Application',
@@ -266,11 +349,22 @@ class BaseDistributionInfo(SafeDeleteModel):
     changelog = models.CharField(
         max_length=210,
         verbose_name="Список изменений")
-    release_description = models.TextField(
-        max_length=1500,
-        blank=True,
+    lunabox_manifest = models.JSONField(
+        verbose_name="Инструкция для лунной коробки как ставить приложение - {\"type\":\"program\",\"path\":\"\"}",
+        default=None,
         null=True,
-        verbose_name="Описание релиза"
+        blank=True,
+        # None - manifest not configured yet (user should fill it via new distribution form)
+        # types:
+        # file - means, just download it and do nothing
+        # installer - means it is installer and should be executed right after download
+        # program - means it is already installed, and lunastore should use it directly without installing
+        # path should be empty only if <type_of_file> is not in archive, for example:
+        # lunabox downloaded tits.zip (this is example name for distribution)
+        # and it sees that path is not empty, it checks if archive type supported (only zip rn)
+        # and if supported it will extract it and
+        # install folder1/inst.exe if path = "folder1/inst.exe" it is should be relative to archive
+        # {"type":"program","path":""}
     )
 
     class Meta:
@@ -300,6 +394,28 @@ class BaseDistributionInfo(SafeDeleteModel):
         # check if file is hosted externally
         return not bool(self.cdn_file_id) and bool(self.url)
 
+    @property
+    def lunabox_manifest_is_filled(self) -> bool:
+        # manifest is configured only when 'type' is known and set by the user
+        manifest = self.lunabox_manifest or {}
+        return bool(manifest.get("type"))
+
+    @property
+    def lunabox_type(self) -> str:
+        manifest = self.lunabox_manifest or {}
+        mtype = manifest.get("type", "file")
+        path = manifest.get("path") or ""
+        if mtype == "program":
+            return "app_zip" if path else "program"
+        if mtype == "installer":
+            return "installer_zip" if path else "installer"
+        return "file"
+
+    @property
+    def lunabox_path(self) -> str:
+        manifest = self.lunabox_manifest or {}
+        return manifest.get("path") or ""
+
 
 class Distribution(BaseDistributionInfo):
     published = models.DateTimeField(auto_now=True)
@@ -311,6 +427,11 @@ class Distribution(BaseDistributionInfo):
 
 
 class DistributionCreateRequests(BaseDistributionInfo):
+
+    request_origin = models.CharField(
+        max_length=12, default="legacy", db_default="legacy", editable=False,
+        choices=[(value, value) for value in ("legacy", "owner", "admin", "editor", "community")],
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -377,6 +498,11 @@ class AppCreateRequests(BaseApplicationInfo, SafeDeleteModel):
 
 
 class DistributionEditRequests(BaseDistributionInfo):
+
+    request_origin = models.CharField(
+        max_length=12, default="legacy", db_default="legacy", editable=False,
+        choices=[(value, value) for value in ("legacy", "owner", "admin", "editor", "community")],
+    )
     target_distribution = models.ForeignKey(
         'Distribution',
         on_delete=models.CASCADE,
@@ -424,6 +550,11 @@ class DistributionEditRequests(BaseDistributionInfo):
 
 
 class AppEditRequests(BaseApplicationInfo, SafeDeleteModel):
+
+    request_origin = models.CharField(
+        max_length=12, default="legacy", db_default="legacy", editable=False,
+        choices=[(value, value) for value in ("legacy", "owner", "admin", "editor", "community")],
+    )
     _safedelete_policy = SOFT_DELETE
 
     target_application = models.ForeignKey(
@@ -539,8 +670,16 @@ class ProblemReportRequests(SafeDeleteModel):
         return f"Жалоба #{self.id} на проблему"
 
 
-# TODO: create the authorization-specific models
 class Review(models.Model):
+    STATUS_APPROVED = "approved"
+    STATUS_PENDING = "pending"
+    STATUS_REJECTED = "rejected"
+    STATUS_CHOICES = (
+        (STATUS_APPROVED, _("PAGE_APP_REVIEW_STATUS_APPROVED")),
+        (STATUS_PENDING, _("PAGE_APP_REVIEW_STATUS_PENDING")),
+        (STATUS_REJECTED, _("PAGE_APP_REVIEW_STATUS_REJECTED")),
+    )
+
     application = models.ForeignKey(
         Application,
         on_delete=models.CASCADE,
@@ -557,21 +696,127 @@ class Review(models.Model):
         validators=[MinValueValidator(1), MaxValueValidator(5)],
         verbose_name="Оценка"
     )
+    text = models.TextField(
+        blank=True,
+        default="",
+        max_length=2000,
+        verbose_name="Текст отзыва",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_APPROVED,
+        db_default=STATUS_APPROVED,
+        db_index=True,
+        verbose_name="Статус",
+    )
+    ai_score = models.FloatField(
+        null=True,
+        blank=True,
+        verbose_name="AI индекс нарушений (0.0 - 1.0)",
+    )
+    ai_flags = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name="AI флаги нарушений",
+    )
+    ai_reason = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        verbose_name="Причина вердикта ИИ",
+    )
+    ai_raw_response = models.JSONField(
+        null=True,
+        blank=True,
+        verbose_name="Сырой ответ ИИ",
+    )
+    moderated_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Дата модерации",
+    )
+    moderated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="moderated_reviews",
+        verbose_name="Модератор",
+    )
+    moderation_note = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        verbose_name="Заметка модератора",
+    )
+    developer_reply = models.TextField(
+        blank=True,
+        default="",
+        max_length=2000,
+        verbose_name="Ответ разработчика",
+    )
+    developer_reply_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Дата ответа разработчика",
+    )
+    developer_reply_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="developer_replies",
+        verbose_name="Автор ответа",
+    )
     created_at = models.DateTimeField(
         auto_now_add=True,
-        verbose_name="Дата создания"
+        verbose_name="Дата создания",
+    )
+    updated_at = models.DateTimeField(
+        auto_now=True,
+        verbose_name="Дата обновления",
     )
 
     class Meta:
-        unique_together = ('application', 'user')
-        verbose_name = "Оценка"
-        verbose_name_plural = "Оценки"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["application", "user"],
+                name="unique_review_application_user",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["application", "status"]),
+        ]
+        verbose_name = _("Отзыв")
+        verbose_name_plural = _("Отзывы")
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.application_id:
+            self.application.update_rating_cache()
+
+    def delete(self, *args, **kwargs):
+        try:
+            app = self.application
+        except Exception:
+            app = None
+        super().delete(*args, **kwargs)
+        if app:
+            try:
+                app.update_rating_cache()
+            except Exception:
+                pass
 
     def __str__(self):
-        return f"Оценка {
-            self.rating} от {
-            self.user} для {
-            self.application.title}"
+        return f"Отзыв {self.rating}★ от {self.user} для {self.application.title}"
+
+
+class PendingReview(Review):
+    class Meta:
+        proxy = True
+        verbose_name = "Отзыв на модерации"
+        verbose_name_plural = "Отзывы на модерации"
 
 
 # user-owned app collection (system likes or custom)
@@ -612,14 +857,25 @@ class Collection(SafeDeleteModel):
 
     # return up to 'limit' application icon urls for the 2x2 mosaic
     def mosaic_icons(self, limit: int = 4) -> list[str]:
+        from .services.visibility import public_app_filter
+
         icons: list[str] = []
         try:
-            items = (
-                self.items.select_related("application")
-                .order_by("-added_at")[:limit]
-            )
-            for item in items:
-                icons.append(item.application.icon_url)
+            if hasattr(self, '_prefetched_objects_cache') and 'items' in self._prefetched_objects_cache:
+                for item in self.items.all():
+                    app = getattr(item, "application", None)
+                    if app and not (app.deleted or app.is_private or app.is_under_dmca):
+                        icons.append(app.icon_url)
+                        if len(icons) >= limit:
+                            break
+            else:
+                items = (
+                    self.items.filter(public_app_filter("application__"))
+                    .select_related("application")
+                    .order_by("-added_at")[:limit]
+                )
+                for item in items:
+                    icons.append(item.application.icon_url)
         except Exception:
             import logging
 
@@ -703,7 +959,12 @@ class CollectionItem(models.Model):
     class Meta:
         verbose_name = "Элемент коллекции"
         verbose_name_plural = "Элементы коллекций"
-        unique_together = ("collection", "application")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["collection", "application"],
+                name="unique_collectionitem_collection_application",
+            )
+        ]
         ordering = ["-added_at"]
 
     def __str__(self) -> str:
@@ -729,8 +990,71 @@ class CollectionFavorite(models.Model):
     class Meta:
         verbose_name = "Избранная коллекция"
         verbose_name_plural = "Избранные коллекции"
-        unique_together = ("user", "collection")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "collection"],
+                name="unique_collectionfavorite_user_collection",
+            )
+        ]
         ordering = ["-created_at"]
 
     def __str__(self) -> str:
         return f"{self.user_id}:{self.collection_id}"
+
+
+# admin-configured category blocks for the rich homepage (not API)
+# managed in admin, rendered to users via index_rich.html
+class HomeCategoryBlock(models.Model):
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.CASCADE,
+        related_name="home_blocks",
+        verbose_name="Категория",
+    )
+    sort_order = models.PositiveIntegerField(
+        default=0,
+        verbose_name="Порядок",
+        help_text="Меньше значение — выше на главной",
+    )
+    is_enabled = models.BooleanField(default=True, verbose_name="Включён")
+    apps_limit = models.PositiveSmallIntegerField(
+        default=4,
+        verbose_name="Кол-во приложений",
+        help_text="Сколько карточек показывать в блоке (макс. 24)",
+        validators=[
+            MinValueValidator(1),
+            MaxValueValidator(24),
+        ],
+    )
+
+    class Meta:
+        verbose_name = "Блок категории на главной"
+        verbose_name_plural = "Блоки категорий на главной"
+        ordering = ["sort_order", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.category} (#{self.sort_order})"
+
+
+class ApplicationAccess(models.Model):
+    class Role(models.TextChoices):
+        ADMIN = "admin", _("PAGE_ADMIN_APP_RIGHTS_ROLE_ADMIN")
+        EDITOR = "editor", _("PAGE_ADMIN_APP_RIGHTS_ROLE_EDITOR")
+
+    application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name="access_entries")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="application_access")
+    role = models.CharField(max_length=12, choices=Role.choices)
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="granted_application_access",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["application", "user"], name="unique_application_access_user"),
+            models.CheckConstraint(condition=models.Q(role__in=["admin", "editor"]), name="valid_application_access_role"),
+        ]
+
+    def __str__(self):
+        return f"{self.application_id}:{self.user_id}:{self.role}"

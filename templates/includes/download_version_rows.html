@@ -1,0 +1,43 @@
+{% load i18n markdown_tags %}
+{% for dist in distributions %}
+<tr>
+    <td>{% if dist.is_latest %}<b>{{ dist.version }}</b>{% else %}{{ dist.version }}{% endif %} — {% for platform in dist.platforms %}{{ platform }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+    <td>{{ dist.published }}</td>
+    <td>
+        {% if dist.has_download %}
+            {% if is_preview %}
+                {% if dist.preview_url %}
+                    <a href="{{ dist.preview_url }}" target="_blank" rel="noopener noreferrer">{% trans "PAGE_DOWNLOAD_DL_ACTION" %}</a>
+                {% else %}
+                    <span>{% trans "PAGE_DOWNLOAD_DL_ACTION" %}{% if dist.cdn_file_id %} (CDN #{{ dist.cdn_file_id }}){% endif %}</span>
+                {% endif %}
+            {% elif is_proxy_enabled and dist.is_external %}
+                <a href="{{ dist.link }}?proxy=1">{% trans "PAGE_DOWNLOAD_DL_ACTION" %} (proxy)</a><br>
+                <a href="{{ dist.link }}" style="font-size: 0.9em; color: #666;">{% trans "PAGE_DOWNLOAD_DL_ACTION" %}</a>
+            {% else %}
+                <a href="{{ dist.link }}">{% trans "PAGE_DOWNLOAD_DL_ACTION" %}</a>
+            {% endif %}
+        {% else %}
+            —
+        {% endif %}
+        {% if not is_preview and can_submit_distribution %}
+        <br><a href="{% url 'distribution_edit' dist_pk=dist.id %}">{% trans "COMMUNITY_PROPOSE_EDIT" %}</a>
+        {% endif %}
+    </td>
+</tr>
+<tr class="changelog-row">
+    <td colspan="3">
+        <small>
+            {% if dist.changelog %}
+                {{ dist.changelog|render_markdown }}
+            {% else %}
+                {% trans "PAGE_DOWNLOAD_NO_NOTES" %}
+            {% endif %}
+        </small>
+    </td>
+</tr>
+{% empty %}
+<tr>
+    <td colspan="3">{% trans "PAGE_DOWNLOAD_NO_DISTRIBUTIONS" %}</td>
+</tr>
+{% endfor %}

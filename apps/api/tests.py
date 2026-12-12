@@ -1,99 +1,129 @@
 from rest_framework.test import APITestCase
 from rest_framework import status
 from django.test import override_settings
+from unittest.mock import patch
 from apps.user.models import User
-from apps.marketplace.models import Application, Category, Collection, CollectionItem
+from apps.marketplace.models import Application, Collection, CollectionItem
+from apps.core.search import SearchUnavailableError
 import logging
 
 logger = logging.getLogger('api_tests')
 
 
-@override_settings(ROOT_URLCONF='lunastore.urls_api')
-class APIViewsTest(APITestCase):
+@override_settings(
+    ROOT_URLCONF='lunastore.urls_api',
+    MEILISEARCH_ENABLED=True,
+    RATELIMIT_BACKEND='memory',
+)
+class SearchAPITest(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        logger.info('[API] Creating test data for API endpoints...')
-        cls.user = User.objects.create(
-            username='ApiUser',
-            password='ApiPassword123!',
-            is_active=True
-        )
+        with override_settings(MEILISEARCH_ENABLED=False):
+            cls.user = User.objects.create(
+                username='SearchApiUser',
+                password='ApiPassword123!',
+                email='searchapi@example.com',
+                is_active=True,
+            )
+            cls.app = Application.objects.create(
+                user=cls.user,
+                title='SearchableCleaner',
+                description='Cleans via search API',
+                slogan='Find me',
+                price=0,
+                is_private=False,
+                is_under_dmca=False,
+            )
 
-        cls.category = Category.objects.create(
-            name='Utilities',
-            description='System utilities'
-        )
-
-        cls.app = Application.objects.create(
-            user=cls.user,
-            title='SuperCleaner',
-            description='Cleans your system beautifully.',
-            slogan='Clean fast',
-            price=0,
-            is_under_dmca=False
-        )
-        cls.app.categories.add(cls.category)
-
-        cls.dmca_app = Application.objects.create(
-            user=cls.user,
-            title='PirateApp',
-            description='This app is under DMCA',
-            is_under_dmca=True
-        )
-        cls.dmca_app.categories.add(cls.category)
-
-    def test_get_profile_info_success(self):
-        url = '/method/user/getProfileInfo/'
-        response = self.client.get(url, {'id': self.user.id})
-
+    @patch('apps.api.v2.views.SearchService.search_user_ids')
+    def test_v2_user_search_paginated(self, mock_search):
+        mock_search.return_value = ([self.user.id], 1)
+        response = self.client.get('/v2/user/search/', {'query': 'SearchApi'})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data['username'], 'ApiUser')
+        self.assertEqual(response.data['count'], 1)
+        self.assertIn('results', response.data)
+        self.assertEqual(response.data['results'][0]['username'], 'SearchApiUser')
 
-    def test_get_profile_info_missing_id(self):
-        url = '/method/user/getProfileInfo/'
-        response = self.client.get(url)
+    @patch('apps.api.v2.views.SearchService.search_application_ids')
+    def test_v2_marketplace_search_paginated(self, mock_search):
+        mock_search.return_value = ([self.app.id], 1)
+        response = self.client.get(
+            '/v2/marketplace/search/', {'query': 'Searchable'}
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(response.data['results'][0]['title'], 'SearchableCleaner')
 
+    def test_v2_marketplace_search_missing_query(self):
+        response = self.client.get('/v2/marketplace/search/')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(response.data['status'], 'error')
-        self.assertEqual(response.data['error_code'], 2)
+        self.assertEqual(response.data['error'], 'Query parameter is required')
 
-    def test_get_profile_info_not_found(self):
-        url = '/method/user/getProfileInfo/'
-        response = self.client.get(url, {'id': 9999})
+    @patch('apps.api.v2.views.SearchService.search_application_ids')
+    def test_v2_marketplace_search_unavailable(self, mock_search):
+        mock_search.side_effect = SearchUnavailableError('down')
+        response = self.client.get(
+            '/v2/marketplace/search/', {'query': 'Searchable'}
+        )
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(response.data['error'], 'Search service unavailable')
 
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-
-    def test_get_app_info_success(self):
-        url = '/method/marketplace/getAppInfo/'
-        response = self.client.get(url, {'id': self.app.id})
-
+    @patch('apps.api.v2.views.SearchService.suggest')
+    def test_v2_search_suggest(self, mock_suggest):
+        mock_suggest.return_value = {
+            'apps': [{'id': self.app.id, 'title': 'SearchableCleaner',
+                      'icon_url': '', 'url': f'/app.php?id={self.app.id}'}],
+            'users': [],
+        }
+        response = self.client.get('/v2/search/suggest/', {'query': 'Search'})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data['title'], 'SuperCleaner')
+        self.assertEqual(len(response.data['apps']), 1)
+        self.assertEqual(response.data['users'], [])
 
-    def test_get_app_info_dmca(self):
-        url = '/method/marketplace/getAppInfo/'
-        response = self.client.get(url, {'id': self.dmca_app.id})
+    @override_settings(MEILISEARCH_ENABLED=False)
+    def test_v2_database_fallback_pagination_and_filters(self):
+        Application.objects.create(user=self.user, title='SearchableSecond', price=10)
+        response = self.client.get('/v2/marketplace/search/', {
+            'query': 'Searchable', 'limit': 1, 'offset': 1,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['count'], 2)
+        self.assertEqual(response.data['results'][0]['title'], 'SearchableSecond')
+        self.assertIsNone(response.data['next'])
+        self.assertIsNotNone(response.data['previous'])
+        response = self.client.get('/v2/marketplace/search/', {'query': 'Searchable', 'is_free': 'true'})
+        self.assertEqual(response.data['count'], 1)
 
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(response.data['status'], 'error')
-        self.assertEqual(response.data['error_code'], 2001)
+    @override_settings(MEILISEARCH_ENABLED=False)
+    def test_v2_user_and_suggest_database_fallback(self):
+        response = self.client.get('/v2/user/search/', {'query': 'SearchApi'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['count'], 1)
+        response = self.client.get('/v2/search/suggest/', {'query': 'Searchable'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['apps'][0]['id'], self.app.pk)
 
-    def test_heartbeat(self):
-        url = '/method/service/heartbeat/'
-        response = self.client.get(url)
+    @override_settings(MEILISEARCH_ENABLED=False)
+    def test_v2_huge_search_offset_returns_empty_page(self):
+        for url, query in (('/v2/user/search/', 'SearchApi'), ('/v2/marketplace/search/', 'Searchable')):
+            with self.subTest(url=url):
+                response = self.client.get(url, {'query': query, 'offset': str(10 ** 100)})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data['count'], 1)
+                self.assertEqual(response.data['results'], [])
+                self.assertIsNone(response.data['next'])
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data['status'], 'ok')
-        self.assertIn('version', response.data)
-
-    def test_kunyakin_easter_egg(self):
-        url = '/method/service/kunyakin/'
-        response = self.client.get(url)
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(
-            response.data['answer'],
-            'влад кунякин пробудил шаринган')
+    @patch('apps.core.search.service.get_meili_client')
+    def test_v2_suggest_excludes_stale_private_app_and_inactive_user(self, get_client):
+        get_client.return_value.multi_search.return_value = {'results': [
+            {'indexUid': 'applications', 'hits': [{'id': self.app.pk, 'title': 'Previously public'}]},
+            {'indexUid': 'users', 'hits': [{'id': self.user.pk, 'username': 'Previously active'}]},
+        ]}
+        Application.objects.filter(pk=self.app.pk).update(is_private=True)
+        User.objects.filter(pk=self.user.pk).update(is_active=False)
+        response = self.client.get('/v2/search/suggest/', {'query': 'Search'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {'apps': [], 'users': []})
 
 
 @override_settings(ROOT_URLCONF='lunastore.urls_api')

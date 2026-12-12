@@ -4,6 +4,7 @@ import uuid
 from urllib.parse import urlparse
 
 import jwt
+import pyotp
 from captcha.fields import CaptchaField
 from constance import config
 from django import forms
@@ -26,9 +27,36 @@ from .models import (
     Collection,
 )
 from apps.core.mixins import CDNTokenValidationMixin
-from apps.marketplace.widgets import UnfoldMarkdownTextareaWidget
+from apps.marketplace.widgets import LunaMarkdownTextareaWidget
+from apps.user.forms import PasswordConfirmationForm
 
 _TRANS_FIELDS = ["title", "slogan", "description", "requirements", "changelog"]
+
+
+class CommunityAccessConfirmationForm(PasswordConfirmationForm):
+    enabled = forms.ChoiceField(
+        choices=(("1", _("COMMUNITY_ENABLE")), ("0", _("COMMUNITY_DISABLE"))),
+        label=_("COMMUNITY_ACCESS_TITLE"),
+        widget=forms.Select(attrs={"class": "input-text"}),
+    )
+    totp_code = forms.RegexField(
+        regex=r"^[0-9]{6}$",
+        max_length=6,
+        label=_("PAGE_2FA_ENTER_CODE"),
+        widget=forms.TextInput(attrs={"class": "input-text", "autocomplete": "one-time-code"}),
+    )
+
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(user, *args, **kwargs)
+        self.fields["password"].widget.attrs["class"] = "input-text"
+        if not user.totp_enabled:
+            self.fields.pop("totp_code")
+
+    def clean_totp_code(self):
+        code = self.cleaned_data["totp_code"]
+        if not self.user.totp_secret or not pyotp.TOTP(self.user.totp_secret).verify(code):
+            raise ValidationError(_("ERROR_2FA_INVALID_CODE"))
+        return code
 
 
 def get_translated_fields_list(base_fields):
@@ -105,6 +133,10 @@ class AppScreenshotForm(TranslationModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+        for i in range(1, config.SCREENSHOT_COUNT + 1):
+            self.fields[f"screenshot_{i}"] = forms.ImageField(required=False, label=f"Скриншот {i}")
+            self.fields[f"clear_screenshot_{i}"] = forms.BooleanField(required=False, label="Удалить")
 
         if 'categories' in self.fields:
             from .models import Category
@@ -203,18 +235,11 @@ class AppScreenshotForm(TranslationModelForm):
         return app_instance
 
 
-# module-level field registration: use os.getenv() because constance
-# backend may not be available yet during import
-_SCREENSHOT_COUNT_DEFAULT = int(os.getenv("SCREENSHOT_COUNT", "3"))
-for i in range(1, _SCREENSHOT_COUNT_DEFAULT + 1):
-    AppScreenshotForm.declared_fields[f"screenshot_{i}"] = forms.ImageField(
-        required=False, label=f"Скриншот {i}"
-    )
-    AppScreenshotForm.declared_fields[f"clear_screenshot_{i}"] = forms.BooleanField(
-        required=False, label="Удалить")
-
-
 class AppCreateForm(forms.ModelForm, CDNTokenValidationMixin):
+    @property
+    def screenshot_limit(self):
+        return config.SCREENSHOT_COUNT
+
     upload_screenshots = MultipleFileField(
         widget=MultipleFileInput(
             attrs={
@@ -262,6 +287,7 @@ class AppCreateForm(forms.ModelForm, CDNTokenValidationMixin):
         model = AppCreateRequests
         _base_names = [
             "categories",
+            "platforms",
             "title",
             "slogan",
             "original_author",
@@ -321,10 +347,15 @@ class AppCreateForm(forms.ModelForm, CDNTokenValidationMixin):
     def clean(self):
         cleaned_data = super().clean()
 
+        cleaned_data["cdn_icon_path"] = None
+        cleaned_data["cdn_screenshots_data"] = []
+        if self.errors:
+            return cleaned_data
+
         # validate icon token
         icon_token = cleaned_data.get("cdn_icon_confirm_token")
         if icon_token:
-            decoded = self.validate_cdn_token(icon_token)
+            decoded = self.validate_cdn_token(icon_token, expected_object="icon", expected_mode="public")
             # request path (path) because it's an image
             info = self.get_cdn_file_info(
                 decoded.get("file_id"), fields="path")
@@ -336,9 +367,11 @@ class AppCreateForm(forms.ModelForm, CDNTokenValidationMixin):
         if scr_tokens_json:
             try:
                 token_list = json.loads(scr_tokens_json)
+                if not isinstance(token_list, list) or len(token_list) > config.SCREENSHOT_COUNT:
+                    raise ValidationError(_("ERROR_CDN_CHECKSUM_MISMATCH_SCREENSHOTS"))
                 safe_paths = []
                 for token in token_list:
-                    decoded = self.validate_cdn_token(token)
+                    decoded = self.validate_cdn_token(token, expected_object="screenshot", expected_mode="public")
                     info = self.get_cdn_file_info(
                         decoded.get("file_id"), fields="path")
                     if info.get("path"):
@@ -397,6 +430,10 @@ class AppCreateForm(forms.ModelForm, CDNTokenValidationMixin):
         self.user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
 
+        if not self.is_bound and not self.initial.get("platforms"):
+            from .models import Platform
+            self.initial["platforms"] = list(Platform.objects.filter(code="windows_xp").values_list("pk", flat=True))
+
         if 'categories' in self.fields:
             from .models import Category
             self.fields['categories'].queryset = Category.objects.filter(
@@ -446,21 +483,30 @@ class AppEditForm(AppCreateForm):
 
         self.fields.pop("captcha", None)
         self.fields.pop("agree_with_site_rules", None)
+        if target_app and target_app.community_protected:
+            self.fields.pop("is_private", None)
 
     def clean(self):
         # read the raw submitted value before the parent overwrites it
         original_json = self.data.get("cdn_screenshots_data")
-        print(
-            "DEBUG: cdn_screenshots_data is:",
-            repr(original_json),
-            "all data:",
-            self.data.keys())
 
         cleaned_data = super().clean()
+
+        if not original_json and hasattr(self, "target_app"):
+            cleaned_data["cdn_screenshots_data"] = self.target_app.screenshots
+
+        platforms = cleaned_data.get("platforms")
+        if platforms is not None and hasattr(self, "target_app"):
+            selected = set(platforms.values_list("pk", flat=True))
+            used = self.target_app.distributions.values_list("platform_id", "platforms__pk")
+            if any(pk not in selected for pair in used for pk in pair if pk is not None):
+                self.add_error("platforms", _("ERROR_APP_PLATFORM_IN_USE"))
 
         if original_json and hasattr(self, "target_app"):
             try:
                 original_paths = json.loads(original_json)
+                if not isinstance(original_paths, list) or len(original_paths) > config.SCREENSHOT_COUNT:
+                    raise ValidationError(_("ERROR_CDN_CHECKSUM_MISMATCH_SCREENSHOTS"))
 
                 safe_new_paths = cleaned_data.get("cdn_screenshots_data", [])
                 if not isinstance(safe_new_paths, list):
@@ -504,6 +550,85 @@ class AppEditForm(AppCreateForm):
         if commit:
             submission.save()
 
+        return submission
+
+
+class DelegatedAppEditForm(AppEditForm):
+    """Restrict fields before validation; never trust submitted capabilities."""
+
+    def __init__(self, *args, **kwargs):
+        from .services.access import application_role
+        super().__init__(*args, **kwargs)
+        self.access_role = application_role(self.target_app, self.user)
+        self.fields.pop("allow_community_distributions", None)
+        if self.access_role == "editor":
+            for name in ("is_private", "allow_reviews", "upload_screenshots", "cdn_screenshots_tokens",
+                         "cdn_screenshots_data", "screenshots_data", "screenshots"):
+                self.fields.pop(name, None)
+
+    def save(self, commit=True):
+        submission = super().save(commit=False)
+        if self.access_role == "editor":
+            submission.screenshots = self.target_app.screenshots
+            submission.is_private = self.target_app.is_private
+            submission.allow_reviews = self.target_app.allow_reviews
+        submission.allow_community_distributions = self.target_app.allow_community_distributions
+        if commit:
+            submission.save()
+        return submission
+
+
+class ApplicationAccessForm(forms.Form):
+    username = forms.CharField(
+        max_length=150, label=_("FORM_APP_RIGHTS_USERNAME"),
+        widget=forms.TextInput(attrs={
+            "class": "input-text search_suggest_input", "autocomplete": "off",
+            "data-suggest-type": "users", "data-suggest-select": "username",
+        }),
+    )
+    role = forms.ChoiceField(
+        label=_("FORM_APP_RIGHTS_ROLE"), widget=forms.RadioSelect,
+        choices=(("admin", _("PAGE_ADMIN_APP_RIGHTS_ROLE_ADMIN")),
+                 ("editor", _("PAGE_ADMIN_APP_RIGHTS_ROLE_EDITOR")),
+                 ("none", _("PAGE_ADMIN_APP_RIGHTS_ROLE_NONE"))),
+    )
+
+    def __init__(self, *args, target_user=None, **kwargs):
+        self.target_user = target_user
+        super().__init__(*args, **kwargs)
+        if target_user is not None:
+            self.fields.pop("username")
+        else:
+            self.fields["role"].choices = [
+                (value, label) for value, label in self.fields["role"].choices if value != "none"
+            ]
+
+    def clean(self):
+        from apps.user.models import User
+        from .services.access import user_can_access
+        data = super().clean()
+        if self.target_user is None and data.get("username"):
+            self.target_user = User.objects.filter(username=data["username"]).first()
+        if self.target_user is None or (data.get("role") != "none" and not user_can_access(self.target_user)):
+            raise ValidationError(_("ERROR_APP_RIGHTS_USER"))
+        return data
+
+
+class CommunityAppEditForm(AppEditForm):
+    """Proposals may change content, but never application access settings."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in ("is_private", "allow_reviews", "allow_community_distributions"):
+            self.fields.pop(field, None)
+
+    def save(self, commit=True):
+        submission = super().save(commit=False)
+        submission.is_private = self.target_app.is_private
+        submission.allow_reviews = self.target_app.allow_reviews
+        submission.allow_community_distributions = self.target_app.allow_community_distributions
+        if commit:
+            submission.save()
         return submission
 
 
@@ -557,10 +682,19 @@ class ApplicationAdminForm(forms.ModelForm, CDNTokenValidationMixin):
         fields = "__all__"
         # use textarea so admin save keeps newlines/indentation
         widgets = get_translated_widgets_dict({
-            "description": UnfoldMarkdownTextareaWidget(attrs={"rows": 10}),
-            "requirements": UnfoldMarkdownTextareaWidget(attrs={"rows": 8}),
-            "slogan": UnfoldMarkdownTextareaWidget(attrs={"rows": 3}),
+            "description": LunaMarkdownTextareaWidget(attrs={"rows": 10}),
+            "requirements": LunaMarkdownTextareaWidget(attrs={"rows": 8}),
+            "slogan": LunaMarkdownTextareaWidget(attrs={"rows": 3}),
         })
+
+    def clean_platforms(self):
+        platforms = self.cleaned_data["platforms"]
+        if self.instance.pk:
+            selected = set(platforms.values_list("pk", flat=True))
+            used = self.instance.distributions.values_list("platform_id", "platforms__pk")
+            if any(pk not in selected for pair in used for pk in pair if pk is not None):
+                raise ValidationError(_("ERROR_APP_PLATFORM_IN_USE"))
+        return platforms
 
     def save(self, commit=True):
         app_instance = super().save(commit=False)
@@ -593,10 +727,15 @@ class ApplicationAdminForm(forms.ModelForm, CDNTokenValidationMixin):
     def clean(self):
         cleaned_data = super().clean()
 
+        cleaned_data["cdn_icon_path"] = None
+        cleaned_data["cdn_screenshots_data"] = []
+        if self.errors:
+            return cleaned_data
+
         # validate icon token
         icon_token = cleaned_data.get("cdn_icon_confirm_token")
         if icon_token:
-            decoded = self.validate_cdn_token(icon_token)
+            decoded = self.validate_cdn_token(icon_token, expected_object="icon", expected_mode="public")
             info = self.get_cdn_file_info(
                 decoded.get("file_id"), fields="path")
             cleaned_data["cdn_icon_path"] = info.get("path")
@@ -606,19 +745,56 @@ class ApplicationAdminForm(forms.ModelForm, CDNTokenValidationMixin):
         if scr_tokens_json:
             try:
                 token_list = json.loads(scr_tokens_json)
+                if not isinstance(token_list, list) or len(token_list) > config.SCREENSHOT_COUNT:
+                    raise ValidationError(_("ERROR_CDN_CHECKSUM_MISMATCH_SCREENSHOTS"))
                 safe_paths = []
                 for token in token_list:
-                    decoded = self.validate_cdn_token(token)
+                    decoded = self.validate_cdn_token(token, expected_object="screenshot", expected_mode="public")
                     info = self.get_cdn_file_info(
                         decoded.get("file_id"), fields="path")
                     if info.get("path"):
                         safe_paths.append(info.get("path"))
 
                 cleaned_data["cdn_screenshots_data"] = safe_paths
-            except (json.JSONDecodeError, ValidationError):
-                pass
+            except (json.JSONDecodeError, ValidationError) as exc:
+                raise ValidationError(_("ERROR_CDN_CHECKSUM_MISMATCH_SCREENSHOTS")) from exc
 
         return cleaned_data
+
+
+ALLOWED_EXTENSIONS = ["exe", "zip", "rar", "7z"]
+
+# UI-level types for the lunabox manifest. Stored values:
+#   program        - self contained app (already installed, use directly)
+#   installer      - installer, executed right after download
+#   app_zip        - self contained app inside a zip archive (requires path)
+#   installer_zip  - installer inside a zip archive (requires path)
+#   file           - other file, download and do nothing
+LUNABOX_TYPE_CHOICES = [
+    ("program", _("PAGE_DIST_FORM_LUNABOX_TYPE_PROGRAM")),
+    ("installer", _("PAGE_DIST_FORM_LUNABOX_TYPE_INSTALLER")),
+    ("app_zip", _("PAGE_DIST_FORM_LUNABOX_TYPE_APP_ZIP")),
+    ("installer_zip", _("PAGE_DIST_FORM_LUNABOX_TYPE_INSTALLER_ZIP")),
+    ("file", _("PAGE_DIST_FORM_LUNABOX_TYPE_FILE")),
+]
+
+# UI types that require a path inside the archive
+LUNABOX_PATH_REQUIRED_TYPES = ("app_zip", "installer_zip")
+
+
+def build_lunabox_manifest(lunabox_type, lunabox_path=""):
+    """Convert the UI-level type to the manifest dict stored on the model."""
+    path = (lunabox_path or "").strip()
+
+    if lunabox_type == "app_zip":
+        return {"type": "program", "path": path}
+    if lunabox_type == "installer_zip":
+        return {"type": "installer", "path": path}
+    if lunabox_type == "program":
+        return {"type": "program", "path": ""}
+    if lunabox_type == "installer":
+        return {"type": "installer", "path": ""}
+    return {"type": "file", "path": ""}
 
 
 class DistributionAdminForm(forms.ModelForm):
@@ -628,27 +804,70 @@ class DistributionAdminForm(forms.ModelForm):
     )
     cdn_confirm_token = forms.CharField(
         widget=forms.HiddenInput(), required=False)
+    lunabox_type = forms.ChoiceField(
+        choices=LUNABOX_TYPE_CHOICES,
+        required=True,
+        initial="file",
+        label=_("PAGE_DIST_FORM_LUNABOX_TYPE_TITLE"))
+    lunabox_path = forms.CharField(
+        max_length=255,
+        required=False,
+        label=_("PAGE_DIST_FORM_LUNABOX_PATH_TITLE"),
+        widget=forms.TextInput(
+            attrs={"placeholder": "folder1/inst.exe"}))
 
     class Meta:
         model = Distribution
         fields = "__all__"
         widgets = get_translated_widgets_dict({
-            "changelog": UnfoldMarkdownTextareaWidget(attrs={"rows": 3}),
+            "changelog": LunaMarkdownTextareaWidget(attrs={"rows": 3}),
         })
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["platforms"].required = True
+        if self.instance and self.instance.pk:
+            self.fields["lunabox_type"].initial = self.instance.lunabox_type
+            self.fields["lunabox_path"].initial = self.instance.lunabox_path
 
     def clean(self):
         from apps.core.mixins import CDNTokenValidationMixin
         mixin = CDNTokenValidationMixin()
         cleaned_data = super().clean()
+        platforms = cleaned_data.get("platforms")
+        if platforms:
+            self.instance.platform = platforms[0]
+            app = cleaned_data.get("app")
+            if app and app.pk and platforms.exclude(pk__in=app.platforms.values("pk")).exists():
+                self.add_error("platforms", _("ERROR_DIST_PLATFORM_UNSUPPORTED"))
         cdn_token = cleaned_data.get("cdn_confirm_token")
         if cdn_token:
             decoded = mixin.validate_cdn_token(cdn_token)
             cleaned_data["cdn_file_id"] = decoded.get("file_id")
             self.instance.cdn_file_id = decoded.get("file_id")
+
+        lunabox_type = cleaned_data.get("lunabox_type")
+        lunabox_path = cleaned_data.get("lunabox_path") or ""
+        if lunabox_type in LUNABOX_PATH_REQUIRED_TYPES:
+            if not lunabox_path.strip():
+                self.add_error(
+                    "lunabox_path",
+                    ValidationError(_("PAGE_DIST_FORM_LUNABOX_PATH_REQUIRED")))
+        else:
+            lunabox_path = ""
+        cleaned_data["lunabox_manifest"] = build_lunabox_manifest(
+            lunabox_type or "file", lunabox_path)
         return cleaned_data
 
-
-ALLOWED_EXTENSIONS = ["exe", "zip", "rar", "7z"]
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        instance.lunabox_manifest = self.cleaned_data.get("lunabox_manifest")
+        if "cdn_file_id" in self.cleaned_data and self.cleaned_data["cdn_file_id"]:
+            instance.cdn_file_id = self.cleaned_data["cdn_file_id"]
+        if commit:
+            instance.save()
+            self.save_m2m()
+        return instance
 
 
 class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
@@ -667,14 +886,71 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
             attrs={
                 "class": "input-text"}))
 
+    lunabox_type = forms.ChoiceField(
+        choices=LUNABOX_TYPE_CHOICES,
+        required=True,
+        initial="file",
+        label=_("PAGE_DIST_FORM_LUNABOX_TYPE_TITLE"),
+        widget=forms.Select(
+            attrs={
+                "class": "input-text"}))
+
+    lunabox_path = forms.CharField(
+        max_length=255,
+        required=False,
+        label=_("PAGE_DIST_FORM_LUNABOX_PATH_TITLE"),
+        widget=forms.TextInput(
+            attrs={
+                "class": "input-text",
+                "placeholder": "folder1/inst.exe"}))
+
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop('user', None)
+        self.app = kwargs.pop('app', None)
         # the target distribution for edit mode
         self.target_dist = kwargs.pop('target_dist', None)
+        data = args[0] if args else kwargs.get("data")
+        if data is not None and "platforms" not in data and data.get("platform"):
+            data = data.copy()
+            if hasattr(data, "setlist"):
+                data.setlist("platforms", [data.get("platform")])
+            else:
+                data["platforms"] = [data["platform"]]
+            if args:
+                args = (data,) + args[1:]
+            else:
+                kwargs["data"] = data
         super().__init__(*args, **kwargs)
+        app = self.app or (self.target_dist.app if self.target_dist else None)
+        platform_field = self.fields["platforms"]
+        if app:
+            platform_field.queryset = app.platforms.all()
+        platform_field.widget.attrs["class"] = "input-text"
+        platform_field.required = True
+        if self.target_dist and not self.is_bound:
+            self.initial["platforms"] = [platform.pk for platform in self.target_dist.display_platforms]
 
     def clean(self):
         cleaned_data = super().clean()
+
+        platforms = cleaned_data.get("platforms")
+        if platforms:
+            self.instance.platform = platforms[0]
+
+        lunabox_type = cleaned_data.get("lunabox_type")
+        lunabox_path = cleaned_data.get("lunabox_path") or ""
+
+        if lunabox_type in LUNABOX_PATH_REQUIRED_TYPES:
+            if not lunabox_path.strip():
+                self.add_error(
+                    "lunabox_path",
+                    ValidationError(_("PAGE_DIST_FORM_LUNABOX_PATH_REQUIRED")))
+        else:
+            lunabox_path = ""
+
+        cleaned_data["lunabox_manifest"] = build_lunabox_manifest(
+            lunabox_type or "file", lunabox_path)
+
         cdn_token = cleaned_data.get("cdn_confirm_token")
         url = cleaned_data.get("url")
 
@@ -689,16 +965,19 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
             if not cleaned_data.get("virustotal_url"):
                 raise ValidationError(_("ERROR_DIST_FORM_NO_VT_LINK"))
 
-            decoded = self.validate_cdn_token(cdn_token)
+            app_id = self.target_dist.app_id if self.target_dist else getattr(self.app, "pk", None)
+            if app_id is None:
+                raise ValidationError(_("ERROR_CDN_TOKEN_INVALID"))
+            decoded = self.validate_cdn_token(cdn_token, expected_object=app_id, expected_mode="private")
             file_id = decoded.get("file_id")
+            if not isinstance(file_id, int) or isinstance(file_id, bool) or file_id <= 0:
+                raise ValidationError(_("ERROR_CDN_TOKEN_INVALID"))
 
             cleaned_data["cdn_file_id"] = file_id
 
             # go to CDN and get hash
             info = self.get_cdn_file_info(file_id, fields="hash")
-            print(f"info: {info}")
             extracted_hash = info.get("hash")
-            print(f"extracted_hash: {extracted_hash}")
             if not extracted_hash:
                 raise ValidationError(_("ERROR_DIST_FORM_CDN_INFO_FAIL"))
 
@@ -707,7 +986,6 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
             if self.target_dist:
                 cleaned_data["cdn_file_id"] = self.target_dist.cdn_file_id
                 cleaned_data["url"] = url or self.target_dist.url
-        print(f"cleaned_data: {cleaned_data}")
         return cleaned_data
 
     def get_trans_fields(self):
@@ -746,7 +1024,8 @@ class DistributionCreateForm(BaseDistributionForm):
     class Meta:
         model = DistributionCreateRequests
         fields = get_translated_fields_list(
-            ["version", "url", "changelog"]) + ["virustotal_url"]
+            ["version", "url", "changelog", "platforms"]) + [
+            "virustotal_url", "lunabox_type", "lunabox_path"]
         widgets = get_translated_widgets_dict(
             {
                 "version": forms.TextInput(
@@ -762,6 +1041,7 @@ class DistributionCreateForm(BaseDistributionForm):
     def save(self, commit=True):
         instance = super().save(commit=False)
         instance.cdn_file_id = self.cleaned_data.get("cdn_file_id")
+        instance.lunabox_manifest = self.cleaned_data.get("lunabox_manifest")
 
         if "cdn_hash_extracted" in self.cleaned_data:
             true_hash = self.cleaned_data["cdn_hash_extracted"]
@@ -769,6 +1049,7 @@ class DistributionCreateForm(BaseDistributionForm):
 
         if commit:
             instance.save()
+            self.save_m2m()
         return instance
 
 
@@ -776,7 +1057,8 @@ class DistributionEditForm(BaseDistributionForm):
     class Meta:
         model = DistributionEditRequests
         fields = get_translated_fields_list(
-            ["version", "url", "changelog"]) + ["virustotal_url"]
+            ["version", "url", "changelog", "platforms"]) + [
+            "virustotal_url", "lunabox_type", "lunabox_path"]
         widgets = get_translated_widgets_dict(
             {
                 "version": forms.TextInput(
@@ -794,6 +1076,7 @@ class DistributionEditForm(BaseDistributionForm):
         instance.target_distribution = self.target_dist
         instance.user = self.user
         instance.cdn_file_id = self.cleaned_data.get("cdn_file_id")
+        instance.lunabox_manifest = self.cleaned_data.get("lunabox_manifest")
 
         # write true hash from CDN
         if "cdn_hash_extracted" in self.cleaned_data:
@@ -802,6 +1085,7 @@ class DistributionEditForm(BaseDistributionForm):
 
         if commit:
             instance.save()
+            self.save_m2m()
         return instance
 
 

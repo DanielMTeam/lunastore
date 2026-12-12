@@ -10,6 +10,21 @@ msgstr ""
 msgid " SITE_DESCRIPTION"
 msgstr "LunaStore. Apps catalog for your old PC. Download apps, leave reviews and join the community of old PC fans."
 
+msgid "%(counter)s PAGE_COLLECTION_APPS_ONE"
+msgid_plural "%(counter)s PAGE_COLLECTION_APPS_MANY"
+msgstr[0] "%(counter)s app"
+msgstr[1] "%(counter)s apps"
+
+msgid "%(counter)s PAGE_COLLECTION_COUNT_ONE"
+msgid_plural "%(counter)s PAGE_COLLECTION_COUNT_MANY"
+msgstr[0] "Total of %(counter)s collection"
+msgstr[1] "Total of %(counter)s collections"
+
+msgid "%(counter)s PAGE_COLLECTION_SAVES_ONE"
+msgid_plural "%(counter)s PAGE_COLLECTION_SAVES_MANY"
+msgstr[0] "%(counter)s save"
+msgstr[1] "%(counter)s saves"
+
 msgid "%(counter)s PAGE_PROFILE_STATS_APP"
 msgid_plural "%(counter)s PAGE_PROFILE_STATS_APPS"
 msgstr[0] "%(counter)s apps,"
@@ -159,6 +174,12 @@ msgstr "sign up"
 msgid "BASE_SEARCHBTN"
 msgstr "search"
 
+msgid "BASE_SIDEBAR_ACCOUNT_ADMINBTN"
+msgstr "Admin panel"
+
+msgid "BASE_SIDEBAR_ACCOUNT_COLLECTIONS"
+msgstr "Collections"
+
 msgid "BASE_SIDEBAR_ACCOUNT_INVITEBTN"
 msgstr "Invite"
 
@@ -180,6 +201,9 @@ msgstr "Edit page"
 msgid "BASE_SIDEBAR_APP_INSTALL"
 msgstr "Install"
 
+msgid "BASE_SIDEBAR_APP_PAGE"
+msgstr "Application"
+
 msgid "BASE_SIDEBAR_APP_REPORT"
 msgstr "Report"
 
@@ -191,6 +215,12 @@ msgstr "Home page"
 
 msgid "BASE_SIDEBAR_CATEGORIES_TITLE"
 msgstr "Categories"
+
+msgid "BASE_THEME_DISABLE"
+msgstr "Disable dark theme"
+
+msgid "BASE_THEME_ENABLE"
+msgstr "Enable dark theme"
 
 msgid "CARD_USER_NO_DESC"
 msgstr "Profile bio missing"
@@ -270,6 +300,9 @@ msgstr "The new email is the same as the current one."
 msgid "ERROR_EMAIL_NO_ALIASES"
 msgstr "Email aliases with the \"+\" sign are prohibited."
 
+msgid "ERROR_HOME_LAYOUT_INVALID"
+msgstr "Invalid homepage layout"
+
 msgid "ERROR_INVALID_FILE_FORMAT"
 msgstr "Error: Invalid file format!"
 
@@ -329,6 +362,27 @@ msgstr "Invalid Telegram username format. Please provide a username without link
 
 msgid "ERROR_RATE_LIMIT_EXCEEDED"
 msgstr "You are sending requests too frequently. Please wait a while before continuing."
+
+msgid "ERROR_USERNAME_ALREADY_IN_USE"
+msgstr "This username is already taken."
+
+msgid "ERROR_USERNAME_BLACKLISTED"
+msgstr "This username is not allowed."
+
+msgid "ERROR_USERNAME_CHANGE_COOLDOWN"
+msgstr "Username can only be changed once a year."
+
+msgid "ERROR_USERNAME_EMPTY"
+msgstr "Username cannot be empty."
+
+msgid "ERROR_USERNAME_INVALID_CHARS"
+msgstr "Username may contain only English letters, numbers, and . _ - characters."
+
+msgid "ERROR_USERNAME_INVALID_DOTS"
+msgstr "Username cannot start or end with a dot, or contain consecutive dots."
+
+msgid "ERROR_USERNAME_NO_LETTERS"
+msgstr "Username must contain at least one English letter."
 
 msgid "ERROR_YOURE_NOT_OWNER_OF_APP"
 msgstr "You're not an administrator of this application."
@@ -402,8 +456,29 @@ msgstr "Screenshots"
 msgid "File extension “%(extension)s” is not allowed. Allowed extensions are: “%(allowed_extensions)s”."
 msgstr "Extension “%(extension)s” is not allowed. Allowed extensions: “%(allowed_extensions)s”."
 
+msgid "INDEX_APP_OF_THE_DAY"
+msgstr "App of the day"
+
 msgid "INDEX_CATEGORY_PROMPT"
 msgstr "Or select a category:"
+
+msgid "INDEX_CONFIGURE_HOME"
+msgstr "Customize homepage"
+
+msgid "INDEX_EDITOR_CHOICE"
+msgstr "Editor's choice"
+
+msgid "INDEX_FOR_YOU"
+msgstr "For you"
+
+msgid "INDEX_MONTHLY_TOP_DESC"
+msgstr "Most downloaded over the last month"
+
+msgid "INDEX_MONTHLY_TOP_TITLE"
+msgstr "Apps of the month"
+
+msgid "INDEX_NO_APPS"
+msgstr "No apps found"
 
 msgid "INDEX_NO_CATEGORIES"
 msgstr "No categories added yet"
@@ -416,6 +491,15 @@ msgstr "Example: Total Commander"
 
 msgid "INDEX_SEARCH_SECTION_TITLE"
 msgstr "Search catalog"
+
+msgid "INDEX_SEE_ALL"
+msgstr "all"
+
+msgid "INDEX_SEE_MORE"
+msgstr "More..."
+
+msgid "INDEX_STORE_LISTING_TITLE"
+msgstr "Catalog"
 
 msgid "INDEX_WELCOME_TEXT"
 msgstr "Welcome to LunaStore!<br>A collection of apps and extensions for a comfortable experience with this OS"
@@ -467,6 +551,9 @@ msgstr "'s all empty..."
 
 msgid "INFO_EMAIL_WAS_CHANGED"
 msgstr "Your email has been successfully changed."
+
+msgid "INFO_HOME_LAYOUT_UPDATED"
+msgstr "Homepage layout saved"
 
 msgid "INFO_MAXIMUM_AVATAR_SIZE"
 msgstr "Maximum file size: 2 MB."
@@ -528,6 +615,18 @@ msgstr "New version addition request has been submitted for moderation."
 msgid "MSG_DIST_EDIT_REQ_SENT"
 msgstr "Version change request has been submitted for moderation."
 
+msgid "MSG_TRUSTED_AUTO_APPROVED_APP"
+msgstr "Your application submission has been approved automatically, the application is now published."
+
+msgid "MSG_TRUSTED_AUTO_APPROVED_APP_EDIT"
+msgstr "Data update request has been approved automatically, the changes have been applied."
+
+msgid "MSG_TRUSTED_AUTO_APPROVED_DIST"
+msgstr "New version addition request has been approved automatically, the distribution is now created."
+
+msgid "MSG_TRUSTED_AUTO_APPROVED_DIST_EDIT"
+msgstr "Version change request has been approved automatically, the changes have been applied."
+
 msgid "NOTIFICATIONS_LOADING"
 msgstr "Loading notifications..."
 
@@ -574,16 +673,16 @@ msgid "NOTIF_DEVSTATUS_SEND_TITLE"
 msgstr "Developer status"
 
 msgid "NOTIF_DISTEDITREQ_ACCEPTED_DESCRIPTION"
-msgstr "Your request to update version %(version)s for application \"%(app_name)s\" has been approved by a moderator."
+msgstr "Your request to edit version %(version)s for application \"%(app_name)s\" has been approved by a moderator."
 
 msgid "NOTIF_DISTEDITREQ_ACCEPTED_TITLE"
-msgstr "Version update approved!"
+msgstr "Version change approved!"
 
 msgid "NOTIF_DISTEDITREQ_DECLINED_DESCRIPTION"
-msgstr "Unfortunately, your request to update version %(version)s for \"%(app_name)s\" has been declined. Reason: %(reason)s"
+msgstr "Unfortunately, your request to edit version %(version)s for \"%(app_name)s\" has been declined. Reason: %(reason)s"
 
 msgid "NOTIF_DISTEDITREQ_DECLINED_TITLE"
-msgstr "Version update request declined"
+msgstr "Version edit request declined"
 
 msgid "NOTIF_DISTREQ_ACCEPTED_DESCRIPTION"
 msgstr "Your request to publish version %(version)s for application \"%(app_name)s\" has been approved by a moderator."
@@ -602,6 +701,12 @@ msgstr "Your account was logged into • Device: %(browser)s (%(os)s) • IP add
 
 msgid "NOTIF_LOGIN_TITLE"
 msgstr "New account login"
+
+msgid "NOTIF_LUNABOX_MANIFEST_DESCRIPTION"
+msgstr "App \"%(app_name)s\" has distributions without a specified type. Set the type and path so LunaBox can install the app. %(count)s unfilled."
+
+msgid "NOTIF_LUNABOX_MANIFEST_TITLE"
+msgstr "Fill in distribution info"
 
 msgid "NOTIF_WELCOME_DESCRIPTION"
 msgstr "Thanks for registering! We are very pleased that you care about the app directory. We hope you really enjoy it!"
@@ -680,6 +785,30 @@ msgstr "Manage 2FA code login"
 
 msgid "PAGE_2FA_TITLE"
 msgstr "Two-factor authentication"
+
+msgid "PAGE_400_BROWSER_TITLE"
+msgstr "Bad Request"
+
+msgid "PAGE_400_DEFAULT_MESSAGE"
+msgstr "The request could not be processed. Please check the data and try again."
+
+msgid "PAGE_403_BROWSER_TITLE"
+msgstr "Access denied"
+
+msgid "PAGE_403_DEFAULT_MESSAGE"
+msgstr "You do not have access to this page"
+
+msgid "PAGE_404_BROWSER_TITLE"
+msgstr "Page not found"
+
+msgid "PAGE_500_BROWSER_TITLE"
+msgstr "Internal server error"
+
+msgid "PAGE_500_DEFAULT_MESSAGE"
+msgstr "An internal error has occurred. Please try your request again later. "
+
+msgid "PAGE_502_BROWSER_TITLE"
+msgstr "Something went wrong..."
 
 msgid "PAGE_ADDAPP_BACKBTN"
 msgstr "Back"
@@ -819,6 +948,9 @@ msgstr "publication"
 msgid "PAGE_ADDAPP_SUCCESS"
 msgstr "Your application submission has been sent successfully."
 
+msgid "PAGE_ADMIN_APP_BACKTOAPP"
+msgstr "Back to page"
+
 msgid "PAGE_ADMIN_APP_CATEGORY"
 msgstr "Category:"
 
@@ -945,8 +1077,74 @@ msgstr "The slogan will be displayed on the app page, on the homepage, and in se
 msgid "PAGE_ADMIN_APP_SLOGANDESC_2"
 msgstr "Brevity is the soul of wit :)"
 
+msgid "PAGE_ADMIN_APP_STATS_30_DAYS"
+msgstr "Visual statistics for 14 days"
+
+msgid "PAGE_ADMIN_APP_STATS_COUNT"
+msgstr "Count"
+
+msgid "PAGE_ADMIN_APP_STATS_COUNTRY"
+msgstr "Country"
+
+msgid "PAGE_ADMIN_APP_STATS_DETAILED"
+msgstr "Detailed stats"
+
+msgid "PAGE_ADMIN_APP_STATS_DISTRIBUTIONS"
+msgstr "Downloads by distribution (versions)"
+
+msgid "PAGE_ADMIN_APP_STATS_DIST_GENERAL"
+msgstr "Main"
+
+msgid "PAGE_ADMIN_APP_STATS_DOWNLOADS"
+msgstr "Downloads"
+
+msgid "PAGE_ADMIN_APP_STATS_DOWNLOADS_HINT"
+msgstr "Statistics are recorded after clicking the \"Install\" button on the app page"
+
+msgid "PAGE_ADMIN_APP_STATS_ENGAGEMENT"
+msgstr "Activity"
+
+msgid "PAGE_ADMIN_APP_STATS_NO_DATA"
+msgstr "No data"
+
+msgid "PAGE_ADMIN_APP_STATS_OS"
+msgstr "Operating system"
+
+msgid "PAGE_ADMIN_APP_STATS_SHARE"
+msgstr "Share"
+
+msgid "PAGE_ADMIN_APP_STATS_TOP_COUNTRIES"
+msgstr "Top 10 countries over 30 days"
+
+msgid "PAGE_ADMIN_APP_STATS_TOP_OS"
+msgstr "Top 10 OS over the last 30 days"
+
+msgid "PAGE_ADMIN_APP_STATS_TOTAL_DOWNLOADS"
+msgstr "Number of downloads"
+
+msgid "PAGE_ADMIN_APP_STATS_TOTAL_LIKES"
+msgstr "Total likes"
+
+msgid "PAGE_ADMIN_APP_STATS_TOTAL_RATES"
+msgstr "Total ratings"
+
+msgid "PAGE_ADMIN_APP_STATS_TOTAL_VIEWS"
+msgstr "Total views"
+
+msgid "PAGE_ADMIN_APP_STATS_UNIQUE_DOWNLOADERS"
+msgstr "Unique app downloaders"
+
+msgid "PAGE_ADMIN_APP_STATS_UNIQUE_VIEWERS"
+msgstr "Unique views"
+
+msgid "PAGE_ADMIN_APP_STATS_VIEWS"
+msgstr "Views"
+
 msgid "PAGE_ADMIN_APP_TAB_DISTRIBUTIONS"
 msgstr "Files"
+
+msgid "PAGE_ADMIN_APP_TAB_STATS"
+msgstr "Stats"
 
 msgid "PAGE_ADMIN_APP_TITLE"
 msgstr "Application name:"
@@ -959,6 +1157,447 @@ msgstr "Translating information about your app can increase its recognition amon
 
 msgid "PAGE_ADMIN_APP_WARN_SCRN"
 msgstr "Warning: Uploading new files will remove current screenshots!"
+
+msgid "PAGE_ADMIN_PANEL_ACTIVITY_LOG"
+msgstr "Activity log"
+
+msgid "PAGE_ADMIN_PANEL_AFTER_APPROVAL"
+msgstr "After approval"
+
+msgid "PAGE_ADMIN_PANEL_AI_MODERATION_OPENROUTER"
+msgstr "AI moderation (OpenRouter)"
+
+msgid "PAGE_ADMIN_PANEL_AI_PROMPT_INJECTION"
+msgstr "AI prompt injection"
+
+msgid "PAGE_ADMIN_PANEL_AI_SCORE_HELP"
+msgstr "AI score from 0 to 1: higher values indicate greater violation risk."
+
+msgid "PAGE_ADMIN_PANEL_ALL"
+msgstr "All"
+
+msgid "PAGE_ADMIN_PANEL_ALL_REQUESTS_PROCESSED"
+msgstr "All requests processed"
+
+msgid "PAGE_ADMIN_PANEL_ALL_REVIEWS"
+msgstr "All reviews"
+
+msgid "PAGE_ADMIN_PANEL_APPLICATION"
+msgstr "Application"
+
+msgid "PAGE_ADMIN_PANEL_APPLICATIONS"
+msgstr "Applications"
+
+msgid "PAGE_ADMIN_PANEL_APPLICATION_AUTHOR"
+msgstr "Application author"
+
+msgid "PAGE_ADMIN_PANEL_APPLICATION_CHANGES"
+msgstr "Application changes"
+
+msgid "PAGE_ADMIN_PANEL_APPLICATION_REPORTS"
+msgstr "Application reports"
+
+msgid "PAGE_ADMIN_PANEL_APPROVE_REVIEW"
+msgstr "Approve review"
+
+msgid "PAGE_ADMIN_PANEL_APPROVE_SELECTED_REVIEWS"
+msgstr "Approve selected reviews"
+
+msgid "PAGE_ADMIN_PANEL_AUTHOR"
+msgstr "Author"
+
+msgid "PAGE_ADMIN_PANEL_AWAITING_REVIEW"
+msgstr "Awaiting review"
+
+msgid "PAGE_ADMIN_PANEL_BADGES"
+msgstr "Badges"
+
+msgid "PAGE_ADMIN_PANEL_BANNED_PHRASE"
+msgstr "Banned phrase"
+
+msgid "PAGE_ADMIN_PANEL_BANNERS"
+msgstr "Banners"
+
+msgid "PAGE_ADMIN_PANEL_BANS"
+msgstr "Bans"
+
+msgid "PAGE_ADMIN_PANEL_BLOCKED_USERNAMES"
+msgstr "Blocked usernames"
+
+msgid "PAGE_ADMIN_PANEL_BULK_SCAN"
+msgstr "Bulk scan"
+
+msgid "PAGE_ADMIN_PANEL_CANCEL"
+msgstr "Cancel"
+
+msgid "PAGE_ADMIN_PANEL_CATALOG"
+msgstr "Catalog"
+
+msgid "PAGE_ADMIN_PANEL_CATEGORIES"
+msgstr "Categories"
+
+msgid "PAGE_ADMIN_PANEL_CDN_FILE"
+msgstr "CDN file"
+
+msgid "PAGE_ADMIN_PANEL_CHANGELOG"
+msgstr "Changelog"
+
+msgid "PAGE_ADMIN_PANEL_CHOOSE_SECTION"
+msgstr "Choose an available section in the sidebar."
+
+msgid "PAGE_ADMIN_PANEL_COMPARISON_NO_CHANGES"
+msgstr "No differences from the current values."
+
+msgid "PAGE_ADMIN_PANEL_COMPARISON_PROCESSED_HELP"
+msgstr "This request has been processed. The comparison uses the current object version."
+
+msgid "PAGE_ADMIN_PANEL_CREATED"
+msgstr "Created"
+
+msgid "PAGE_ADMIN_PANEL_CURRENT"
+msgstr "Current"
+
+msgid "PAGE_ADMIN_PANEL_DASHBOARD"
+msgstr "Dashboard"
+
+msgid "PAGE_ADMIN_PANEL_DASHBOARD_DESCRIPTION"
+msgstr "Queues and tools available to your account."
+
+msgid "PAGE_ADMIN_PANEL_DEMO_VERSION"
+msgstr "Demo version"
+
+msgid "PAGE_ADMIN_PANEL_DESCRIPTION"
+msgstr "Description"
+
+msgid "PAGE_ADMIN_PANEL_DEVELOPER_REPLY"
+msgstr "Developer reply"
+
+msgid "PAGE_ADMIN_PANEL_DEVELOPER_REQUESTS"
+msgstr "Developer requests"
+
+msgid "PAGE_ADMIN_PANEL_DEVELOPER_WEBSITE"
+msgstr "Developer website"
+
+msgid "PAGE_ADMIN_PANEL_DISTRIBUTIONS"
+msgstr "Distributions"
+
+msgid "PAGE_ADMIN_PANEL_DISTRIBUTION_CHANGES"
+msgstr "Distribution changes"
+
+msgid "PAGE_ADMIN_PANEL_DOWNLOAD_LINK"
+msgstr "Download link"
+
+msgid "PAGE_ADMIN_PANEL_EXTREMISM"
+msgstr "Extremism"
+
+msgid "PAGE_ADMIN_PANEL_FIELD"
+msgstr "Field"
+
+msgid "PAGE_ADMIN_PANEL_FILTER_APPROVED"
+msgstr "Approved"
+
+msgid "PAGE_ADMIN_PANEL_FILTER_REJECTED"
+msgstr "Rejected"
+
+msgid "PAGE_ADMIN_PANEL_GROUPS"
+msgstr "Groups"
+
+msgid "PAGE_ADMIN_PANEL_HATE_SPEECH"
+msgstr "Hate speech"
+
+msgid "PAGE_ADMIN_PANEL_HIGH"
+msgstr "High"
+
+msgid "PAGE_ADMIN_PANEL_HOMEPAGE_SECTIONS"
+msgstr "Homepage sections"
+
+msgid "PAGE_ADMIN_PANEL_ICON"
+msgstr "Icon"
+
+msgid "PAGE_ADMIN_PANEL_ICON_ID"
+msgstr "Icon ID"
+
+msgid "PAGE_ADMIN_PANEL_INVITATIONS"
+msgstr "Invitations"
+
+msgid "PAGE_ADMIN_PANEL_LEGAL_DOCUMENTS"
+msgstr "Legal documents"
+
+msgid "PAGE_ADMIN_PANEL_LOW"
+msgstr "Low"
+
+msgid "PAGE_ADMIN_PANEL_LUNABOX_MANIFEST"
+msgstr "LunaBox manifest"
+
+msgid "PAGE_ADMIN_PANEL_MALICIOUS_CONTENT"
+msgstr "Malicious content"
+
+msgid "PAGE_ADMIN_PANEL_MANUAL_MODERATION"
+msgstr "Manual moderation"
+
+msgid "PAGE_ADMIN_PANEL_MEDIUM"
+msgstr "Medium"
+
+msgid "PAGE_ADMIN_PANEL_MODERATION"
+msgstr "Moderation"
+
+msgid "PAGE_ADMIN_PANEL_MODERATOR"
+msgstr "Moderator"
+
+msgid "PAGE_ADMIN_PANEL_MODERATOR_DASHBOARD"
+msgstr "Moderator dashboard"
+
+msgid "PAGE_ADMIN_PANEL_MODERATOR_NOTE"
+msgstr "Moderator note"
+
+msgid "PAGE_ADMIN_PANEL_NEW_APPLICATIONS"
+msgstr "New applications"
+
+msgid "PAGE_ADMIN_PANEL_NEW_DISTRIBUTIONS"
+msgstr "New distributions"
+
+msgid "PAGE_ADMIN_PANEL_NEW_TODAY"
+msgstr "New today"
+
+msgid "PAGE_ADMIN_PANEL_NO"
+msgstr "No"
+
+msgid "PAGE_ADMIN_PANEL_NOSPAM_EVENTS"
+msgstr "noSpam events"
+
+msgid "PAGE_ADMIN_PANEL_NOSPAM_RULES"
+msgstr "noSpam rules"
+
+msgid "PAGE_ADMIN_PANEL_NOTIFICATION_BROADCAST"
+msgstr "Notification broadcast"
+
+msgid "PAGE_ADMIN_PANEL_NOT_PROVIDED"
+msgstr "Not provided"
+
+msgid "PAGE_ADMIN_PANEL_NOT_SCORED"
+msgstr "Not scored"
+
+msgid "PAGE_ADMIN_PANEL_NO_DATE_PROVIDED"
+msgstr "No date provided"
+
+msgid "PAGE_ADMIN_PANEL_NO_FLAGS"
+msgstr "No flags"
+
+msgid "PAGE_ADMIN_PANEL_NO_TEXT"
+msgstr "No text"
+
+msgid "PAGE_ADMIN_PANEL_OLDEST_REQUEST"
+msgstr "Oldest request:"
+
+msgid "PAGE_ADMIN_PANEL_OPEN_QUEUE"
+msgstr "Open queue"
+
+msgid "PAGE_ADMIN_PANEL_OVERVIEW"
+msgstr "Overview"
+
+msgid "PAGE_ADMIN_PANEL_POLITICAL_AGITATION"
+msgstr "Political agitation"
+
+msgid "PAGE_ADMIN_PANEL_POTENTIAL_PIRACY"
+msgstr "Potential piracy"
+
+msgid "PAGE_ADMIN_PANEL_PRICE"
+msgstr "Price"
+
+msgid "PAGE_ADMIN_PANEL_PRIVATE_APPLICATION"
+msgstr "Private application"
+
+msgid "PAGE_ADMIN_PANEL_PROBLEM_REPORTS"
+msgstr "Problem reports"
+
+msgid "PAGE_ADMIN_PANEL_PROFANITY"
+msgstr "Profanity"
+
+msgid "PAGE_ADMIN_PANEL_PROHIBITED_CONTENT"
+msgstr "Prohibited content"
+
+msgid "PAGE_ADMIN_PANEL_PROPOSED_CHANGES"
+msgstr "Proposed changes"
+
+msgid "PAGE_ADMIN_PANEL_QUEUES_EMPTY_DESCRIPTION"
+msgstr "There are no pending requests in your queues."
+
+msgid "PAGE_ADMIN_PANEL_RATING"
+msgstr "Rating"
+
+msgid "PAGE_ADMIN_PANEL_REASON_FOR_REJECTION"
+msgstr "Reason for rejection"
+
+msgid "PAGE_ADMIN_PANEL_RECHECK_WITH_AI"
+msgstr "Recheck with AI"
+
+msgid "PAGE_ADMIN_PANEL_REJECTION_REASON_HELP"
+msgstr "Provide a reason. It will be sent to the user in a notification."
+
+msgid "PAGE_ADMIN_PANEL_REJECTION_REASON_PLACEHOLDER"
+msgstr "Describe what needs to be fixed"
+
+msgid "PAGE_ADMIN_PANEL_REJECTION_REASON_REQUIRED"
+msgstr "Provide a reason for rejection."
+
+msgid "PAGE_ADMIN_PANEL_REJECT_REQUEST"
+msgstr "Reject request"
+
+msgid "PAGE_ADMIN_PANEL_REJECT_REVIEW"
+msgstr "Reject review"
+
+msgid "PAGE_ADMIN_PANEL_REJECT_SELECTED_REVIEWS"
+msgstr "Reject selected reviews"
+
+msgid "PAGE_ADMIN_PANEL_REPLY_AUTHOR"
+msgstr "Reply author"
+
+msgid "PAGE_ADMIN_PANEL_REQUIREMENTS"
+msgstr "Requirements"
+
+msgid "PAGE_ADMIN_PANEL_RESET_SEARCH_AND_FILTERS"
+msgstr "Reset search and filters"
+
+msgid "PAGE_ADMIN_PANEL_REVIEWS"
+msgstr "Reviews"
+
+msgid "PAGE_ADMIN_PANEL_REVIEWS_AI_RECHECK_MESSAGE %(count)s"
+msgstr "AI recheck queued for %(count)s reviews"
+
+msgid "PAGE_ADMIN_PANEL_REVIEWS_APPROVED_MESSAGE %(count)s"
+msgstr "Reviews approved: %(count)s"
+
+msgid "PAGE_ADMIN_PANEL_REVIEWS_AWAITING_MODERATION"
+msgstr "Reviews awaiting moderation"
+
+msgid "PAGE_ADMIN_PANEL_REVIEWS_REJECTED_MESSAGE %(count)s"
+msgstr "Reviews rejected and deleted: %(count)s"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_APPROVED"
+msgstr "Review approved"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_DETAILS"
+msgstr "Review details"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_IS_ALREADY_APPROVED"
+msgstr "Review is already approved"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_NOT_FOUND"
+msgstr "Review not found"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_NO_TEXT"
+msgstr "(no text)"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_REJECTED_AND_DELETED"
+msgstr "Review rejected and deleted"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_REJECTION_HELP"
+msgstr "Rejecting deletes the review. Open the text to read it in full."
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_STATUS"
+msgstr "Review status"
+
+msgid "PAGE_ADMIN_PANEL_RISK_SIGNALS"
+msgstr "Risk signals"
+
+msgid "PAGE_ADMIN_PANEL_SCREENSHOTS"
+msgstr "Screenshots"
+
+msgid "PAGE_ADMIN_PANEL_SEARCH"
+msgstr "Search"
+
+msgid "PAGE_ADMIN_PANEL_SEARCH_PLACEHOLDER"
+msgstr "Type to search"
+
+msgid "PAGE_ADMIN_PANEL_SEARCH_SECTIONS"
+msgstr "Search sections"
+
+msgid "PAGE_ADMIN_PANEL_SEARCH_SECTIONS_PLACEHOLDER"
+msgstr "Search sections..."
+
+msgid "PAGE_ADMIN_PANEL_SECURITY"
+msgstr "Security"
+
+msgid "PAGE_ADMIN_PANEL_SETTINGS"
+msgstr "Settings"
+
+msgid "PAGE_ADMIN_PANEL_SITE_SETTINGS"
+msgstr "Site settings"
+
+msgid "PAGE_ADMIN_PANEL_SITE_SUBHEADER"
+msgstr "Administration"
+
+msgid "PAGE_ADMIN_PANEL_SITE_TITLE"
+msgstr "LunaStore administration"
+
+msgid "PAGE_ADMIN_PANEL_SLOGAN"
+msgstr "Slogan"
+
+msgid "PAGE_ADMIN_PANEL_SPAM"
+msgstr "Spam"
+
+msgid "PAGE_ADMIN_PANEL_START_WITH_THE_OLDEST_REQUESTS"
+msgstr "Start with the oldest requests"
+
+msgid "PAGE_ADMIN_PANEL_STATISTICS"
+msgstr "Statistics"
+
+msgid "PAGE_ADMIN_PANEL_STATUS"
+msgstr "Status"
+
+msgid "PAGE_ADMIN_PANEL_STATUS_APPROVED"
+msgstr "Approved"
+
+msgid "PAGE_ADMIN_PANEL_STATUS_PENDING"
+msgstr "Awaiting review"
+
+msgid "PAGE_ADMIN_PANEL_STATUS_REJECTED"
+msgstr "Rejected"
+
+msgid "PAGE_ADMIN_PANEL_SUSPICIOUS_LINK"
+msgstr "Suspicious link"
+
+msgid "PAGE_ADMIN_PANEL_TEXT"
+msgstr "Text"
+
+msgid "PAGE_ADMIN_PANEL_TEXT_AUTHOR_OR_APPLICATION"
+msgstr "Text, author or application"
+
+msgid "PAGE_ADMIN_PANEL_THEME_DARK"
+msgstr "Dark"
+
+msgid "PAGE_ADMIN_PANEL_THEME_LIGHT"
+msgstr "Light"
+
+msgid "PAGE_ADMIN_PANEL_THEME_SYSTEM"
+msgstr "System"
+
+msgid "PAGE_ADMIN_PANEL_TIMESTAMPS"
+msgstr "Timestamps"
+
+msgid "PAGE_ADMIN_PANEL_TITLE"
+msgstr "Title"
+
+msgid "PAGE_ADMIN_PANEL_TOTAL_APPLICATIONS"
+msgstr "Total applications"
+
+msgid "PAGE_ADMIN_PANEL_TOTAL_USERS"
+msgstr "Total users"
+
+msgid "PAGE_ADMIN_PANEL_TOXICITY"
+msgstr "Toxicity"
+
+msgid "PAGE_ADMIN_PANEL_USERS"
+msgstr "Users"
+
+msgid "PAGE_ADMIN_PANEL_VERSION"
+msgstr "Version"
+
+msgid "PAGE_ADMIN_PANEL_VIOLATION_RISK"
+msgstr "Violation risk"
+
+msgid "PAGE_ADMIN_PANEL_YES"
+msgstr "Yes"
 
 msgid "PAGE_API_EXPIRES"
 msgstr "Expires:"
@@ -989,6 +1628,9 @@ msgstr "Report application"
 
 msgid "PAGE_APP_ACTION_SITE"
 msgstr "Go to the developer's official website"
+
+msgid "PAGE_APP_ADD_TO_COLLECTION"
+msgstr "add"
 
 msgid "PAGE_APP_BTN_BACK"
 msgstr "Back"
@@ -1061,6 +1703,12 @@ msgstr "Sign in to leave a rating..."
 msgid "PAGE_APP_RATING_NO_REVIEWS"
 msgstr "No ratings"
 
+msgid "PAGE_APP_RATING_SELECT_REQUIRED"
+msgstr "Please select a rating (1-5 stars)"
+
+msgid "PAGE_APP_RATING_SUCCESS"
+msgstr "Your rating has been saved."
+
 msgid "PAGE_APP_RATING_USERS"
 msgstr "User ratings"
 
@@ -1069,6 +1717,75 @@ msgstr "Your rating:"
 
 msgid "PAGE_APP_RATING_YOUR_REVIEW"
 msgstr "(your rating)"
+
+msgid "PAGE_APP_REVIEW_ACTION_DELETE"
+msgstr "delete"
+
+msgid "PAGE_APP_REVIEW_ACTION_EDIT"
+msgstr "edit"
+
+msgid "PAGE_APP_REVIEW_ACTION_REPLY"
+msgstr "reply to review"
+
+msgid "PAGE_APP_REVIEW_APPROVED"
+msgstr "Your review has been successfully published."
+
+msgid "PAGE_APP_REVIEW_CONFIRM_DELETE"
+msgstr "Are you sure you want to delete this review?"
+
+msgid "PAGE_APP_REVIEW_CONFIRM_DELETE_REPLY"
+msgstr "Are you sure you want to delete the developer reply?"
+
+msgid "PAGE_APP_REVIEW_DEV_REPLY"
+msgstr "Developer response"
+
+msgid "PAGE_APP_REVIEW_PENDING"
+msgstr "Your review has been sent to moderators for review."
+
+msgid "PAGE_APP_REVIEW_PLACEHOLDER"
+msgstr "Write your review (optional, up to 2000 characters)..."
+
+msgid "PAGE_APP_REVIEW_REJECTED_GENERIC"
+msgstr "Your review was automatically rejected due to disallowed language or spam."
+
+msgid "PAGE_APP_REVIEW_REPLY_DELETED"
+msgstr "Developer response removed."
+
+msgid "PAGE_APP_REVIEW_REPLY_DELETE_DENIED"
+msgstr "You do not have permission to delete this response."
+
+msgid "PAGE_APP_REVIEW_REPLY_DENIED"
+msgstr "You do not have permission to reply to this review."
+
+msgid "PAGE_APP_REVIEW_REPLY_EMPTY"
+msgstr "Response text cannot be empty."
+
+msgid "PAGE_APP_REVIEW_REPLY_PLACEHOLDER"
+msgstr "Write an official developer response (up to 2000 chars)..."
+
+msgid "PAGE_APP_REVIEW_REPLY_SUBMIT"
+msgstr "Post response"
+
+msgid "PAGE_APP_REVIEW_REPLY_SUCCESS"
+msgstr "Developer response published successfully."
+
+msgid "PAGE_APP_REVIEW_REPLY_UPDATE"
+msgstr "Update response"
+
+msgid "PAGE_APP_REVIEW_STATUS_APPROVED"
+msgstr "Review approved"
+
+msgid "PAGE_APP_REVIEW_STATUS_PENDING"
+msgstr "Review pending moderation"
+
+msgid "PAGE_APP_REVIEW_STATUS_REJECTED"
+msgstr "Review rejected"
+
+msgid "PAGE_APP_REVIEW_SUBMIT_BTN"
+msgstr "Submit review"
+
+msgid "PAGE_APP_REVIEW_UPDATE_BTN"
+msgstr "Update review"
 
 msgid "PAGE_APP_SECTION_ACTIONS"
 msgstr "Actions"
@@ -1084,6 +1801,9 @@ msgstr "System requirements "
 
 msgid "PAGE_APP_SECTION_SCREENSHOTS"
 msgstr "Screenshots"
+
+msgid "PAGE_APP_TO_COLLECTION"
+msgstr "to collection"
 
 msgid "PAGE_BADBROSER_DESC_3"
 msgstr "Thank you for your understanding."
@@ -1144,6 +1864,177 @@ msgstr "Show content as list"
 
 msgid "PAGE_CATEGORY_SHOWCONTENTASTILES"
 msgstr "Show content as tiles"
+
+msgid "PAGE_COLLECTION_ACTION_DELETE"
+msgstr "delete"
+
+msgid "PAGE_COLLECTION_ACTION_EDIT"
+msgstr "edit"
+
+msgid "PAGE_COLLECTION_ACTION_FAVORITE"
+msgstr "add to favourites"
+
+msgid "PAGE_COLLECTION_ACTION_REMOVE_APP"
+msgstr "remove"
+
+msgid "PAGE_COLLECTION_ACTION_STATS"
+msgstr "stats"
+
+msgid "PAGE_COLLECTION_ACTION_UNFAVORITE"
+msgstr "remove from favorites"
+
+msgid "PAGE_COLLECTION_ACTION_VIEW"
+msgstr "view"
+
+msgid "PAGE_COLLECTION_ADD_NO_CUSTOM"
+msgstr "No custom collections. Create a new one:"
+
+msgid "PAGE_COLLECTION_ADD_TITLE"
+msgstr "Add to collection"
+
+msgid "PAGE_COLLECTION_APPS_EMPTY"
+msgstr "There are currently no apps in this collection."
+
+msgid "PAGE_COLLECTION_BACK_TO_VIEW"
+msgstr "Back to collection view"
+
+msgid "PAGE_COLLECTION_BTN_ADD_APP"
+msgstr "Add"
+
+msgid "PAGE_COLLECTION_BTN_CANCEL"
+msgstr "Cancel"
+
+msgid "PAGE_COLLECTION_BTN_CREATE"
+msgstr "Create new collection"
+
+msgid "PAGE_COLLECTION_BTN_DELETE"
+msgstr "Delete"
+
+msgid "PAGE_COLLECTION_BTN_SAVE"
+msgstr "Save"
+
+msgid "PAGE_COLLECTION_DATE_CREATED"
+msgstr "Date created:"
+
+msgid "PAGE_COLLECTION_DATE_UPDATED"
+msgstr "Date updated"
+
+msgid "PAGE_COLLECTION_DELETE_CONFIRM_TEXT %(title)s"
+msgstr "Are you sure you want to delete the collection «%(title)s»?"
+
+msgid "PAGE_COLLECTION_DELETE_CONFIRM_TITLE"
+msgstr "Delete collection"
+
+msgid "PAGE_COLLECTION_EDIT_TITLE"
+msgstr "Editing a collection"
+
+msgid "PAGE_COLLECTION_EMPTY"
+msgstr "There are currently no collections."
+
+msgid "PAGE_COLLECTION_ERROR_ADD_APP"
+msgstr "Failed to add app to collection."
+
+msgid "PAGE_COLLECTION_ERROR_DELETE"
+msgstr "Failed to delete collection."
+
+msgid "PAGE_COLLECTION_ERROR_DELETE_SYSTEM"
+msgstr "You cannot delete a system collection."
+
+msgid "PAGE_COLLECTION_ERROR_EDIT_SYSTEM"
+msgstr "You cannot edit a system collection."
+
+msgid "PAGE_COLLECTION_ERROR_FAVORITE"
+msgstr "Failed to update favorites."
+
+msgid "PAGE_COLLECTION_ERROR_FAVORITE_OWN"
+msgstr "You cannot add your own collection to favorites."
+
+msgid "PAGE_COLLECTION_ERROR_PRIVATE"
+msgstr "This collection is private."
+
+msgid "PAGE_COLLECTION_ERROR_REMOVE_APP"
+msgstr "Failed to remove app from collection."
+
+msgid "PAGE_COLLECTION_ERROR_SAVE"
+msgstr "Failed to save collection."
+
+msgid "PAGE_COLLECTION_FIELD_DESC"
+msgstr "Description"
+
+msgid "PAGE_COLLECTION_FIELD_DESC_HINT"
+msgstr "Briefly describe what is included in the collection"
+
+msgid "PAGE_COLLECTION_FIELD_PUBLIC"
+msgstr "Public collection"
+
+msgid "PAGE_COLLECTION_FIELD_TITLE"
+msgstr "Title"
+
+msgid "PAGE_COLLECTION_FIELD_TITLE_HINT"
+msgstr "Enter the collection name in the required languages"
+
+msgid "PAGE_COLLECTION_LIKES_DESC"
+msgstr "Use \"Add to collection\" on app pages to save them for quick access"
+
+msgid "PAGE_COLLECTION_LIKES_TITLE"
+msgstr "Liked applications"
+
+msgid "PAGE_COLLECTION_MSG_APP_ADDED"
+msgstr "App added to collection."
+
+msgid "PAGE_COLLECTION_MSG_APP_ALREADY"
+msgstr "The app is already in this collection."
+
+msgid "PAGE_COLLECTION_MSG_APP_NOT_IN"
+msgstr "The app is not in this collection."
+
+msgid "PAGE_COLLECTION_MSG_APP_REMOVED"
+msgstr "App removed from collection."
+
+msgid "PAGE_COLLECTION_MSG_DELETED"
+msgstr "Collection removed."
+
+msgid "PAGE_COLLECTION_MSG_FAVORITED"
+msgstr "Collection added to favorites."
+
+msgid "PAGE_COLLECTION_MSG_SAVED"
+msgstr "Collection saved."
+
+msgid "PAGE_COLLECTION_MSG_UNFAVORITED"
+msgstr "Collection removed from favorites."
+
+msgid "PAGE_COLLECTION_STATS_30_DAYS"
+msgstr "Activity statistics for 14 days"
+
+msgid "PAGE_COLLECTION_STATS_FAVORITES"
+msgstr "Favorites saves"
+
+msgid "PAGE_COLLECTION_STATS_TOTAL_FAVORITES"
+msgstr "Total saves"
+
+msgid "PAGE_COLLECTION_STATS_TOTAL_ITEM_ADDS"
+msgstr "Applications added"
+
+msgid "PAGE_COLLECTION_STATS_VIEWS"
+msgstr "Views"
+
+msgid "PAGE_COLLECTION_SYSTEM_BADGE"
+msgstr "system"
+
+msgid "PAGE_COLLECTION_TAB_LIKED"
+msgstr "Favorite collections"
+
+msgid "PAGE_COLLECTION_TAB_MINE"
+msgstr "My collections"
+
+msgid "PAGE_COLLECTION_TAB_STATS"
+msgstr "Stats"
+
+msgid "PAGE_COLLECTION_TAB_VIEW"
+msgstr "View"
+
+msgid "PAGE_COLLECTION_TITLE"
+msgstr "Collections"
 
 msgid "PAGE_DEBUG_DESC"
 msgstr "This page is used EXCLUSIVELY for testing and gathering information for a more accurate bug report. If you see this page, it means that the DEBUG variable in your settings.py is set to True."
@@ -1322,6 +2213,36 @@ msgstr "No file selected."
 msgid "PAGE_DIST_FORM_FILE_UPLOADING"
 msgstr "Uploading..."
 
+msgid "PAGE_DIST_FORM_LUNABOX_PATH_DESC"
+msgstr "Example: folder1/inst.exe. Relative to the zip archive contents; applies to 'App in zip archive' and 'Installer in zip archive' types."
+
+msgid "PAGE_DIST_FORM_LUNABOX_PATH_REQUIRED"
+msgstr "The path inside the archive is required for 'App in zip archive' and 'Installer in zip archive' types."
+
+msgid "PAGE_DIST_FORM_LUNABOX_PATH_TITLE"
+msgstr "Path relative to the archive:"
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_APP_ZIP"
+msgstr "App in zip archive"
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_DESC"
+msgstr "Defines what LunaBox should do with the file."
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_FILE"
+msgstr "Other file (just download, do nothing)"
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_INSTALLER"
+msgstr "Installer (must be run to install)"
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_INSTALLER_ZIP"
+msgstr "Installer in zip archive"
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_PROGRAM"
+msgstr "Self contained app (already installed, run directly)"
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_TITLE"
+msgstr "Distribution type:"
+
 msgid "PAGE_DIST_FORM_SAVE"
 msgstr "Save changes"
 
@@ -1402,6 +2323,12 @@ msgstr "Uploaded versions"
 
 msgid "PAGE_DOWNLOAD_VERSION_LIST"
 msgstr "Version list"
+
+msgid "PAGE_ERROR_BROWSER_TITLE"
+msgstr "Error"
+
+msgid "PAGE_ERROR_HEADING"
+msgstr "Error"
 
 msgid "PAGE_FAQ_A_ACC_BENEFITS"
 msgstr "With an account, you will be able to leave reviews for applications, present yourself well in this emerging community, and upload your own applications to the public catalog after strict moderation."
@@ -1494,7 +2421,7 @@ msgid "PAGE_FAQ_Q_LEGAL"
 msgstr "\"Hmm, and is this legal?\""
 
 msgid "PAGE_FAQ_Q_WHY_EXIST"
-msgstr "Why does this website exist/"
+msgstr "Why does this website exist?"
 
 msgid "PAGE_FAQ_RULESTAB"
 msgstr "Rules"
@@ -1537,6 +2464,9 @@ msgstr "Support center"
 
 msgid "PAGE_FAQ_TOOLTIP_EASTEREGG"
 msgstr "WORKAROUNDS BICYCLES YOOO"
+
+msgid "PAGE_HOME_BROWSER_TITLE"
+msgstr "Home"
 
 msgid "PAGE_INVITE_ADMINSTATUS"
 msgstr "Moderator"
@@ -1627,6 +2557,15 @@ msgstr "You don't have an account?"
 
 msgid "PAGE_LOGIN_MAIN_TITLE"
 msgstr "Sign in"
+
+msgid "PAGE_LOGIN_OR_DIVIDER"
+msgstr "or"
+
+msgid "PAGE_LOGIN_PASSPORT_BTN"
+msgstr "Sign in with LunaPassport"
+
+msgid "PAGE_LOGIN_PASSPORT_PENDING_HINT"
+msgstr "To link LunaPassport, sign in to the LunaStore account for:"
 
 msgid "PAGE_LOGIN_PASSWORD_LABEL"
 msgstr "Password:"
@@ -1862,6 +2801,12 @@ msgstr "Since this user is banned, we recommend not to communicate with them, es
 msgid "PAGE_PROFILE_BANNED_INTRO"
 msgstr "This user has been banned."
 
+msgid "PAGE_PROFILE_COLLECTIONS_EMPTY"
+msgstr "This user currently does not public collections."
+
+msgid "PAGE_PROFILE_COLLECTIONS_TITLE"
+msgstr "User's collections"
+
 msgid "PAGE_PROFILE_CONTACT_INFO"
 msgstr "Contact information"
 
@@ -1907,6 +2852,9 @@ msgstr "member since"
 msgid "PAGE_PROFILE_TAB_APPS"
 msgstr "Apps"
 
+msgid "PAGE_PROFILE_TAB_COLLECTIONS"
+msgstr "Collections"
+
 msgid "PAGE_PROFILE_TAB_MAIN"
 msgstr "Main"
 
@@ -1934,6 +2882,9 @@ msgstr "Have an invite code? Click"
 msgid "PAGE_REGISTER_HAVE_INVITE_TITLE"
 msgstr "Do you have an invitation?"
 
+msgid "PAGE_REGISTER_HELP_CODE"
+msgstr "Leave blank if you don't have one"
+
 msgid "PAGE_REGISTER_HELP_EMAIL"
 msgstr "Will be used to log in to the account and to recover the password"
 
@@ -1948,6 +2899,9 @@ msgstr "Minimum 2 characters. This username will be how others find you. It cann
 
 msgid "PAGE_REGISTER_INFO_SPLASH"
 msgstr "By creating an account, you can publish your own apps, leave reviews for existing software, and maintain your personal library of favorites. Registration is open and free."
+
+msgid "PAGE_REGISTER_LABEL_CODE"
+msgstr "Invite code:"
 
 msgid "PAGE_REGISTER_LABEL_EMAIL"
 msgstr "E-mail:"
@@ -2075,6 +3029,15 @@ msgstr "No results found for \"%(q)s\""
 msgid "PAGE_SEARCH_MSG_NO_RESULTS_EMPTY"
 msgstr "No results found for your search"
 
+msgid "PAGE_SEARCH_MSG_NO_USERS"
+msgstr "No users found for \"%(q)s\""
+
+msgid "PAGE_SEARCH_MSG_NO_USERS %(q)s"
+msgstr "No users found for \"%(q)s\""
+
+msgid "PAGE_SEARCH_MSG_UNAVAILABLE"
+msgstr "Search is temporarily unavailable. Please try again later."
+
 msgid "PAGE_SEARCH_SORT_LIST"
 msgstr "Show content as list"
 
@@ -2084,8 +3047,35 @@ msgstr "Show content as..."
 msgid "PAGE_SEARCH_SORT_TILES"
 msgstr "Show content as tiles"
 
+msgid "PAGE_SEARCH_SUGGEST_APPS"
+msgstr "Apps"
+
+msgid "PAGE_SEARCH_SUGGEST_USERS"
+msgstr "Users"
+
+msgid "PAGE_SEARCH_TAB_APPS"
+msgstr "Apps"
+
+msgid "PAGE_SEARCH_TAB_USERS"
+msgstr "Users"
+
 msgid "PAGE_SEARCH_TITLE"
 msgstr "Search"
+
+msgid "PAGE_SEARCH_USERS_COUNT"
+msgstr "Found"
+
+msgid "PAGE_SECURITY_WARN_NEW_SESSION_DESC"
+msgstr "password and email changes are unavailable for new devices (less than 24 hours)."
+
+msgid "PAGE_SECURITY_WARN_TITLE"
+msgstr "For security reasons"
+
+msgid "PAGE_SETTINGS_ACTIVE_SESSIONS_DESC"
+msgstr "Devices where you are currently logged into your account."
+
+msgid "PAGE_SETTINGS_ACTIVITY"
+msgstr "Activity"
 
 msgid "PAGE_SETTINGS_BTN_DELETE"
 msgstr "Delete account"
@@ -2096,11 +3086,29 @@ msgstr "Save"
 msgid "PAGE_SETTINGS_BTN_UPLOAD"
 msgstr "Upload"
 
+msgid "PAGE_SETTINGS_CURRENT_SESSION"
+msgstr "Current session"
+
 msgid "PAGE_SETTINGS_DELETE_WARNING"
 msgstr "If you do not wish to use the site, you have the right to delete your account. <br><br>However, please be aware that this action will result in the deletion of your profile data <b>WITHOUT the possibility of recovery</b>. Access to managed app pages will be lost, and sent feedback will be anonymized.<br><br>"
 
+msgid "PAGE_SETTINGS_DEV_STATUS_GET"
+msgstr "Get"
+
 msgid "PAGE_SETTINGS_DEV_STATUS_HAS"
 msgstr "present"
+
+msgid "PAGE_SETTINGS_HOME_LAYOUT_COMPACT"
+msgstr "Compact"
+
+msgid "PAGE_SETTINGS_HOME_LAYOUT_INFO"
+msgstr "You can switch the homepage between the rich and compact layouts."
+
+msgid "PAGE_SETTINGS_HOME_LAYOUT_RICH"
+msgstr "Rich"
+
+msgid "PAGE_SETTINGS_HOME_LAYOUT_TITLE"
+msgstr "Homepage layout"
 
 msgid "PAGE_SETTINGS_HTML_TITLE"
 msgstr "Account Settings"
@@ -2165,6 +3173,33 @@ msgstr "Username:"
 msgid "PAGE_SETTINGS_LABEL_WEBSITE"
 msgstr "Website:"
 
+msgid "PAGE_SETTINGS_PASSPORT_CONFIRM"
+msgstr "Confirm link"
+
+msgid "PAGE_SETTINGS_PASSPORT_DESC"
+msgstr "Link your LunaPassport account to sign in to LunaStore via OAuth."
+
+msgid "PAGE_SETTINGS_PASSPORT_LINK"
+msgstr "Link LunaPassport"
+
+msgid "PAGE_SETTINGS_PASSPORT_LINKED_AS"
+msgstr "Linked as:"
+
+msgid "PAGE_SETTINGS_PASSPORT_PENDING"
+msgstr "Pending link confirmation for:"
+
+msgid "PAGE_SETTINGS_PASSPORT_TITLE"
+msgstr "LunaPassport"
+
+msgid "PAGE_SETTINGS_PASSPORT_UNLINK"
+msgstr "Unlink"
+
+msgid "PAGE_SETTINGS_PASSPORT_UNLINK_NEED_PASSWORD"
+msgstr "Set an account password before unlinking LunaPassport."
+
+msgid "PAGE_SETTINGS_SECTION_ACTIVE_SESSIONS"
+msgstr "Active sessions"
+
 msgid "PAGE_SETTINGS_SECTION_AVATAR"
 msgstr "Edit avatar"
 
@@ -2192,11 +3227,17 @@ msgstr "Apps"
 msgid "PAGE_SETTINGS_TAB_SECURITY"
 msgstr "Security"
 
+msgid "PAGE_SETTINGS_TAB_UI"
+msgstr "Look"
+
 msgid "PAGE_SETTINGS_TERMINATE_SESSION"
-msgstr "Terminate session"
+msgstr "End session"
 
 msgid "PAGE_SETTINGS_TITLE"
 msgstr "Settings"
+
+msgid "PAGE_SETTINGS_UNKNOWN_DEVICE"
+msgstr "Unknown device"
 
 msgid "PAGE_SETTINGS_WARN_USERNAME_FROZEN"
 msgstr "Username cannot be changed after registration"
@@ -2258,342 +3299,910 @@ msgstr "Incorrect username or password."
 msgid "VIEW_LOGIN_SUCCESS"
 msgstr "Login successful! Welcome, %(username)s!"
 
-msgid "%(counter)s PAGE_COLLECTION_APPS_ONE"
-msgid_plural "%(counter)s PAGE_COLLECTION_APPS_MANY"
-msgstr[0] "%(counter)s app"
-msgstr[1] "%(counter)s apps"
+msgid "VIEW_PASSPORT_ALREADY_LINKED_OTHER"
+msgstr "Your account already has a different LunaPassport linked."
 
-msgid "%(counter)s PAGE_COLLECTION_COUNT_ONE"
-msgid_plural "%(counter)s PAGE_COLLECTION_COUNT_MANY"
-msgstr[0] "Total %(counter)s collection"
-msgstr[1] "Total %(counter)s collections"
+msgid "VIEW_PASSPORT_EMAIL_ALREADY_EXISTS"
+msgstr "An account with this email already exists. Registration via LunaPassport is not available."
 
-msgid "BASE_SIDEBAR_ACCOUNT_COLLECTIONS"
-msgstr "Collections"
+msgid "VIEW_PASSPORT_EMAIL_EXISTS_LOGIN"
+msgstr "An account with this email already exists. Sign in to confirm linking LunaPassport."
 
-msgid "PAGE_APP_TO_COLLECTION"
-msgstr "to collection"
+msgid "VIEW_PASSPORT_EMAIL_MISMATCH"
+msgstr "LunaPassport email does not match this LunaStore account. Link cancelled."
 
-msgid "PAGE_APP_ADD_TO_COLLECTION"
-msgstr "add"
+msgid "VIEW_PASSPORT_INVITES_REQUIRED"
+msgstr "Registration requires an invite. Sign in to an existing account and link LunaPassport in settings."
 
-msgid "PAGE_COLLECTION_ACTION_DELETE"
-msgstr "delete"
+msgid "VIEW_PASSPORT_LINKED_OK"
+msgstr "LunaPassport linked successfully."
 
-msgid "PAGE_COLLECTION_ACTION_EDIT"
+msgid "VIEW_PASSPORT_LINK_LOGIN_REQUIRED"
+msgstr "Sign in first to link LunaPassport."
+
+msgid "VIEW_PASSPORT_NEED_ACCOUNT"
+msgstr "Sign in or register, then link LunaPassport in security settings."
+
+msgid "VIEW_PASSPORT_NOT_LINKED"
+msgstr "LunaPassport is not linked."
+
+msgid "VIEW_PASSPORT_NO_PENDING"
+msgstr "No pending LunaPassport link."
+
+msgid "VIEW_PASSPORT_OAUTH_DENIED"
+msgstr "LunaPassport denied sign-in: %(detail)s"
+
+msgid "VIEW_PASSPORT_REGISTER_BLOCKED"
+msgstr "Could not create an account via LunaPassport."
+
+msgid "VIEW_PASSPORT_STATE_MISMATCH"
+msgstr "OAuth security check failed (state). Please try again."
+
+msgid "VIEW_PASSPORT_SUB_TAKEN"
+msgstr "This LunaPassport is already linked to another LunaStore account."
+
+msgid "VIEW_PASSPORT_TOKEN_FAILED"
+msgstr "Could not complete LunaPassport sign-in. Try again later."
+
+msgid "VIEW_PASSPORT_UNLINKED_OK"
+msgstr "LunaPassport unlinked."
+
+msgid "VIEW_PASSPORT_UNLINK_NEED_PASSWORD"
+msgstr "Cannot unlink LunaPassport until the account has a password. Set a password first."
+
+msgid "SET_APP_ALLOW_COMMUNITY_DISTRIBUTIONS"
+msgstr "Allow community distributions?"
+
+msgid "SET_APP_ALLOW_COMMUNITY_DISTRIBUTIONS_TOOLTIP"
+msgstr "Users with developer status can add distributions for this application."
+
+msgid "COMMUNITY_DISTRIBUTIONS_ARE_NOT_ALLOWED"
+msgstr "Community distributions are not allowed for this application."
+
+msgid "COMMUNITY_ENABLE"
+msgstr "Enable proposals"
+
+msgid "COMMUNITY_DISABLE"
+msgstr "Disable proposals"
+
+msgid "COMMUNITY_ACCESS_TITLE"
+msgstr "Community"
+
+msgid "COMMUNITY_AUTHOR"
+msgstr "Community"
+
+msgid "COMMUNITY_PENDING_PROPOSAL"
+msgstr "A proposal is already awaiting moderation. Please wait for a decision."
+
+msgid "COMMUNITY_PUBLIC_APP_REQUIRED"
+msgstr "Community contributions require a public application without DMCA restrictions."
+
+msgid "COMMUNITY_ACCESS_SAVED"
+msgstr "Community contribution settings saved."
+
+msgid "COMMUNITY_ACCESS_EXPLANATION"
+msgstr "Developers can propose changes to application information and distributions. Moderators review every proposal. You retain control of the application. Confirm your password and 2FA code, if enabled, to change this mode."
+
+msgid "COMMUNITY_RETENTION_WARNING"
+msgstr "Once enabled, the application cannot be deleted or made private, even after proposals are disabled. Deleting your account leaves the application and distributions in the catalog without an owner."
+
+msgid "COMMUNITY_PROPOSAL_EXPLANATION"
+msgstr "You are proposing changes. They appear in the catalog only after moderator approval."
+
+msgid "COMMUNITY_PROPOSE_EDIT"
+msgstr "Propose a change"
+
+#: templates/del_acc.html
+#, python-format
+msgid "COMMUNITY_ACCOUNT_RETENTION_WARNING %(count)s"
+msgstr "Community applications: %(count)s"
+
+#: templates/admin_app.html
+msgid "COMMUNITY_PROTECTED_APP_NOTICE"
+msgstr "Community contributions have been enabled for this application. You retain management access, but cannot delete the application or make it private, even if proposals are disabled. If you delete your account, the application and its distributions will remain in the catalog without an owner."
+
+#: templates/del_acc.html
+msgid "COMMUNITY_ACCOUNT_RETENTION_DESCRIPTION"
+msgstr "Will remain in the catalog without an owner, along with their distributions. You will lose management access."
+
+
+msgid "THEME_CLASSIC_LIGHT"
+msgstr "Classic light"
+
+
+msgid "THEME_CLASSIC_DARK"
+msgstr "Classic dark"
+
+
+msgid "THEME_WINDOWS7"
+msgstr "Windows 7"
+
+
+msgid "PAGE_SETTINGS_THEME_TITLE"
+msgstr "Appearance theme"
+
+
+msgid "ERROR_THEME_UNSUPPORTED"
+msgstr "The Windows 7 theme requires a browser supporting border-image and background-size: cover, with JavaScript enabled."
+
+
+msgid "INFO_THEME_FALLBACK"
+msgstr "This browser uses the classic light theme. Your Windows 7 preference is still saved in your account."
+
+
+msgid "INFO_THEME_UPDATED"
+msgstr "Theme saved."
+
+msgid "ACTION_APPLY"
+msgstr "Apply"
+
+msgid "ERROR_APP_PLATFORM_IN_USE"
+msgstr "Keep the platforms used by this app’s distributions."
+
+msgid "ERROR_DIST_PLATFORM_UNSUPPORTED"
+msgstr "Choose a platform that this app supports."
+
+msgid "FORM_PLATFORM"
+msgstr "Platform"
+
+msgid "FORM_PLATFORMS"
+msgstr "Platforms"
+
+msgid "FORM_PLATFORMS_HELP"
+msgstr "Hold Shift to select a range, or Ctrl to select individual platforms."
+
+#, python-format
+msgid "PAGE_DIST_EDIT_FILE_UPLOADED %(file_id)s"
+msgstr "File uploaded (ID: %(file_id)s)"
+
+msgid "PAGE_DIST_FORM_PLATFORM_EDIT_APP"
+msgstr "Edit app platforms"
+
+msgid "PAGE_DIST_FORM_PLATFORM_PENDING_DESC"
+msgstr "The new platform will appear here once your changes are approved."
+
+msgid "PAGE_DIST_FORM_PLATFORM_PLACEHOLDER"
+msgstr "Select a platform…"
+
+msgid "PAGE_SEARCH_FILTER_PLATFORM_ALL"
+msgstr "All platforms"
+
+msgid "PAGE_ADMIN_APP_TAB_RIGHTS"
+msgstr "Permissions"
+
+
+msgid "PAGE_ADMIN_APP_RIGHTS_TITLE"
+msgstr "Access permissions"
+
+
+msgid "PAGE_ADMIN_APP_RIGHTS_ADD"
+msgstr "add person"
+
+
+msgid "PAGE_ADMIN_APP_RIGHTS_EDIT"
 msgstr "edit"
 
-msgid "PAGE_COLLECTION_ACTION_FAVORITE"
-msgstr "add to favorites"
 
-msgid "PAGE_COLLECTION_ACTION_REMOVE_APP"
-msgstr "remove"
+msgid "PAGE_ADMIN_APP_RIGHTS_ROLE_OWNER"
+msgstr "Owner"
 
-msgid "PAGE_COLLECTION_ACTION_UNFAVORITE"
-msgstr "remove from favorites"
 
-msgid "PAGE_COLLECTION_ACTION_VIEW"
-msgstr "view"
+msgid "PAGE_ADMIN_APP_RIGHTS_ROLE_ADMIN"
+msgstr "Administrator"
 
-msgid "PAGE_COLLECTION_ACTION_STATS"
-msgstr "stats"
 
-msgid "PAGE_COLLECTION_APPS_EMPTY"
-msgstr "This collection has no apps yet."
+msgid "PAGE_ADMIN_APP_RIGHTS_ROLE_EDITOR"
+msgstr "Editor"
 
-msgid "PAGE_COLLECTION_ADD_NO_CUSTOM"
-msgstr "No custom collections yet. Create one:"
 
-msgid "PAGE_COLLECTION_ADD_TITLE"
-msgstr "Add to collection"
+msgid "PAGE_ADMIN_APP_RIGHTS_ROLE_NONE"
+msgstr "Nobody"
 
-msgid "PAGE_COLLECTION_BTN_ADD_APP"
-msgstr "Add"
 
-msgid "PAGE_COLLECTION_BTN_DELETE"
-msgstr "Delete"
+msgid "PAGE_ADMIN_APP_RIGHTS_EDIT_TITLE"
+msgstr "Edit access permissions"
 
-msgid "PAGE_COLLECTION_BTN_CANCEL"
-msgstr "Cancel"
 
-msgid "PAGE_COLLECTION_EDIT_TITLE"
-msgstr "Edit collection"
+msgid "PAGE_ADMIN_APP_RIGHTS_EDIT_CURRENT"
+msgstr "Current role"
 
-msgid "PAGE_COLLECTION_BTN_CREATE"
-msgstr "Create new collection"
 
-msgid "PAGE_COLLECTION_BTN_SAVE"
+msgid "PAGE_ADMIN_APP_RIGHTS_SAVE"
 msgstr "Save"
 
-msgid "PAGE_COLLECTION_DATE_CREATED"
-msgstr "Created:"
 
-msgid "PAGE_COLLECTION_DATE_UPDATED"
-msgstr "Updated"
-
-msgid "PAGE_COLLECTION_DELETE_CONFIRM_TEXT %(title)s"
-msgstr "Are you sure you want to delete the collection \"%(title)s\"?"
-
-msgid "PAGE_COLLECTION_DELETE_CONFIRM_TITLE"
-msgstr "Delete collection"
-
-msgid "PAGE_COLLECTION_EMPTY"
-msgstr "No collections yet."
-
-msgid "PAGE_COLLECTION_ERROR_ADD_APP"
-msgstr "Could not add the app to the collection."
-
-msgid "PAGE_COLLECTION_ERROR_DELETE"
-msgstr "Could not delete the collection."
-
-msgid "PAGE_COLLECTION_ERROR_DELETE_SYSTEM"
-msgstr "The system collection cannot be deleted."
-
-msgid "PAGE_COLLECTION_ERROR_EDIT_SYSTEM"
-msgstr "The system collection cannot be edited."
-
-msgid "PAGE_COLLECTION_ERROR_FAVORITE"
-msgstr "Could not update favorites."
-
-msgid "PAGE_COLLECTION_ERROR_FAVORITE_OWN"
-msgstr "You cannot favorite your own collection."
-
-msgid "PAGE_COLLECTION_ERROR_PRIVATE"
-msgstr "This collection is private."
-
-msgid "PAGE_COLLECTION_ERROR_REMOVE_APP"
-msgstr "Could not remove the app from the collection."
-
-msgid "PAGE_COLLECTION_ERROR_SAVE"
-msgstr "Could not save the collection."
-
-msgid "PAGE_COLLECTION_FIELD_TITLE"
-msgstr "Title"
-
-msgid "PAGE_COLLECTION_FIELD_TITLE_HINT"
-msgstr "Enter the collection title in the languages you need"
-
-msgid "PAGE_COLLECTION_FIELD_DESC"
-msgstr "Description"
-
-msgid "PAGE_COLLECTION_FIELD_DESC_HINT"
-msgstr "Briefly describe what is in the collection"
-
-msgid "PAGE_COLLECTION_FIELD_PUBLIC"
-msgstr "Public collection"
-
-msgid "PAGE_COLLECTION_LIKES_DESC"
-msgstr "Use \"Add to collection\" on app pages to save apps for quick access"
-
-msgid "PAGE_COLLECTION_LIKES_TITLE"
-msgstr "Liked apps"
-
-msgid "PAGE_COLLECTION_MSG_APP_ADDED"
-msgstr "App added to the collection."
-
-msgid "PAGE_COLLECTION_MSG_APP_ALREADY"
-msgstr "The app is already in this collection."
-
-msgid "PAGE_COLLECTION_MSG_APP_NOT_IN"
-msgstr "The app is not in this collection."
-
-msgid "PAGE_COLLECTION_MSG_APP_REMOVED"
-msgstr "App removed from the collection."
-
-msgid "PAGE_COLLECTION_MSG_DELETED"
-msgstr "Collection deleted."
-
-msgid "PAGE_COLLECTION_MSG_FAVORITED"
-msgstr "Collection added to favorites."
-
-msgid "PAGE_COLLECTION_MSG_SAVED"
-msgstr "Collection saved."
-
-msgid "PAGE_COLLECTION_MSG_UNFAVORITED"
-msgstr "Collection removed from favorites."
+msgid "PAGE_ADMIN_APP_RIGHTS_BACK"
+msgstr "Back"
 
 
-msgid "%(counter)s PAGE_COLLECTION_SAVES_ONE"
-msgid_plural "%(counter)s PAGE_COLLECTION_SAVES_MANY"
-msgstr[0] "%(counter)s save"
-msgstr[1] "%(counter)s saves"
+msgid "PAGE_ADMIN_APP_RIGHTS_SAVED"
+msgstr "Access permissions saved."
 
-msgid "PAGE_COLLECTION_SYSTEM_BADGE"
-msgstr "system"
 
-msgid "PAGE_COLLECTION_TAB_LIKED"
-msgstr "Favorite collections"
+msgid "PAGE_ADMIN_APP_RIGHTS_ADMIN_DESCRIPTION"
+msgstr "Can edit the application, icon and screenshots, manage releases and view statistics. Can change privacy and review settings. Cannot manage members or community access."
 
-msgid "PAGE_COLLECTION_TAB_MINE"
-msgstr "My collections"
 
-msgid "PAGE_COLLECTION_TAB_VIEW"
-msgstr "View"
+msgid "PAGE_ADMIN_APP_RIGHTS_EDITOR_DESCRIPTION"
+msgstr "Can edit application details and the icon, and view statistics. Cannot manage releases, screenshots, members or access settings."
 
-msgid "PAGE_COLLECTION_TITLE"
-msgstr "Collections"
 
-msgid "PAGE_PROFILE_TAB_COLLECTIONS"
-msgstr "Collections"
+msgid "PAGE_ADMIN_APP_RIGHTS_NONE_DESCRIPTION"
+msgstr "Revokes all management permissions for this application."
 
-msgid "PAGE_PROFILE_COLLECTIONS_TITLE"
-msgstr "Collections by"
 
-msgid "PAGE_PROFILE_COLLECTIONS_EMPTY"
-msgstr "This user has no public collections yet."
-msgid "PAGE_HOME_BROWSER_TITLE"
-msgstr "Home"
+msgid "FORM_APP_RIGHTS_USERNAME"
+msgstr "Username"
 
-msgid "PAGE_404_BROWSER_TITLE"
-msgstr "Page not found"
 
-msgid "PAGE_502_BROWSER_TITLE"
-msgstr "Something went wrong..."
-msgid "PAGE_ERROR_BROWSER_TITLE"
-msgstr "Error"
+msgid "FORM_APP_RIGHTS_ROLE"
+msgstr "Role"
 
-msgid "PAGE_ERROR_HEADING"
-msgstr "Error"
 
-msgid "PAGE_400_BROWSER_TITLE"
-msgstr "Bad request"
+msgid "ERROR_APP_RIGHTS_OWNER"
+msgstr "The application owner’s permissions cannot be changed."
 
-msgid "PAGE_400_DEFAULT_MESSAGE"
-msgstr "The request could not be processed. Check the data and try again."
 
-msgid "PAGE_403_BROWSER_TITLE"
-msgstr "Access denied"
+msgid "ERROR_APP_RIGHTS_ROLE"
+msgstr "Invalid role."
 
-msgid "PAGE_403_DEFAULT_MESSAGE"
-msgstr "You do not have access to this page."
 
-msgid "PAGE_500_BROWSER_TITLE"
-msgstr "Internal error"
+msgid "ERROR_APP_RIGHTS_USER"
+msgstr "No active, unblocked user found."
 
-msgid "PAGE_500_DEFAULT_MESSAGE"
-msgstr "An internal server error occurred. Please try again later."
 
-msgid "BASE_THEME_ENABLE"
-msgstr "Enable dark theme"
+#, python-format
+msgid "PAGE_ADMIN_APP_RIGHTS_COUNT_ONE %(count)s"
+msgid_plural "PAGE_ADMIN_APP_RIGHTS_COUNT_MANY %(count)s"
+msgstr[0] "%(count)s user"
+msgstr[1] "%(count)s users"
 
-msgid "BASE_THEME_DISABLE"
-msgstr "Disable dark theme"
 
-msgid "BASE_SIDEBAR_APP_PAGE"
+msgid "PAGE_ADMIN_APP_RIGHTS_ADD_TITLE"
+msgstr "Add a member"
+
+
+msgid "PAGE_ADMIN_APP_RIGHTS_CANCEL"
+msgstr "Cancel"
+
+
+msgid "PAGE_ADMIN_APP_RIGHTS_EDIT_CHOOSE_ROLE"
+msgstr "Choose a role"
+
+
+msgid "NOTIF_APP_ACCESS_GRANTED_TITLE"
+msgstr "Application access granted"
+
+
+msgid "NOTIF_APP_ACCESS_GRANTED_ADMIN_DESCRIPTION"
+msgstr "You have been granted access to “%(app_name)s” as an administrator."
+
+
+msgid "NOTIF_APP_ACCESS_GRANTED_EDITOR_DESCRIPTION"
+msgstr "You have been granted access to “%(app_name)s” as an editor."
+
+
+msgid "NOTIF_APP_ACCESS_PROMOTED_TITLE"
+msgstr "Application role promoted"
+
+
+msgid "NOTIF_APP_ACCESS_PROMOTED_DESCRIPTION"
+msgstr "Your role in “%(app_name)s” has been promoted to administrator."
+
+
+msgid "NOTIF_APP_ACCESS_DEMOTED_TITLE"
+msgstr "Application role demoted"
+
+
+msgid "NOTIF_APP_ACCESS_DEMOTED_DESCRIPTION"
+msgstr "Your role in “%(app_name)s” has been demoted to editor."
+
+
+msgid "NOTIF_APP_ACCESS_REVOKED_TITLE"
+msgstr "Application access revoked"
+
+
+msgid "NOTIF_APP_ACCESS_REVOKED_DESCRIPTION"
+msgstr "Your access to manage “%(app_name)s” has been revoked."
+
+#: templates/admin_app_rights_edit.html
+msgid "PAGE_ADMIN_APP_RIGHTS_EDIT_FOR"
+msgstr "Edit access rights for"
+
+#: templates/admin_app_rights_edit.html
+msgid "PAGE_ADMIN_APP_RIGHTS_APPLICATION"
 msgstr "Application"
 
-msgid "PAGE_ADMIN_APP_TAB_STATS"
-msgstr "Statistics"
+msgid "PAGE_FAQ_DONATE_STAR_TITLE"
+msgstr "Become our little star!"
 
-msgid "PAGE_ADMIN_APP_BACKTOAPP"
-msgstr "Back to page"
+msgid "PAGE_FAQ_DONATE_STAR_SUBTITLE"
+msgstr "Support the development of our project"
 
-msgid "PAGE_ADMIN_APP_STATS_30_DAYS"
-msgstr "Visual statistics for 14 days"
+msgid "PAGE_FAQ_DONATE_INTRO"
+msgstr "LunaStore is first and foremost a platform created by enthusiasts, so we are always grateful for financial support. LunaStore is unlikely to feature monetized advertising because the subject of this site is very specific. But we are not upset :3"
 
-msgid "PAGE_ADMIN_APP_STATS_DETAILED"
-msgstr "Detailed statistics"
+msgid "PAGE_FAQ_DONATE_METHODS"
+msgstr "Below are the ways you can support us financially"
 
-msgid "PAGE_ADMIN_APP_STATS_DOWNLOADS"
-msgstr "Downloads"
+msgid "PAGE_FAQ_DONATE_BOOSTY"
+msgstr "Support us via"
 
-msgid "PAGE_ADMIN_APP_STATS_TOTAL_DOWNLOADS"
-msgstr "Total downloads"
+msgid "PAGE_FAQ_DONATE_NEW_TAB"
+msgstr "clicking the donation button will open a new tab"
 
-msgid "PAGE_ADMIN_APP_STATS_UNIQUE_DOWNLOADERS"
-msgstr "Unique downloaders"
+msgid "PAGE_FAQ_DONATE_USAGE"
+msgstr "All financial support received by LunaStore goes directly towards developing the project (hosting, coffee for developers, and much more); supporters receive a corresponding badge on their profile."
 
-msgid "PAGE_ADMIN_APP_STATS_DOWNLOADS_HINT"
-msgstr "Statistics are recorded when the \"Install\" button is clicked on the application page"
+msgid "TG_LOG_ACCESS_ROLE_ADMIN"
+msgstr "Admin"
 
-msgid "PAGE_ADMIN_APP_STATS_VIEWS"
-msgstr "Views"
+msgid "TG_LOG_ACCESS_ROLE_EDITOR"
+msgstr "Editor"
 
-msgid "PAGE_ADMIN_APP_STATS_TOTAL_VIEWS"
-msgstr "Total views"
+msgid "TG_LOG_ACCESS_ROLE_NONE"
+msgstr "No access"
 
-msgid "PAGE_ADMIN_APP_STATS_UNIQUE_VIEWERS"
-msgstr "Unique viewers"
+msgid "TG_LOG_ACCESS_ROLE_OWNER"
+msgstr "Owner"
 
-msgid "PAGE_ADMIN_APP_STATS_ENGAGEMENT"
-msgstr "Engagement"
+msgid "TG_LOG_COMMON_ALL_ACTIVE_USERS"
+msgstr "All active users"
 
-msgid "PAGE_ADMIN_APP_STATS_TOTAL_LIKES"
-msgstr "Total likes"
+msgid "TG_LOG_COMMON_DELETED_APP"
+msgstr "Deleted application"
 
-msgid "PAGE_ADMIN_APP_STATS_TOTAL_RATES"
-msgstr "Total ratings"
+msgid "TG_LOG_COMMON_NO"
+msgstr "No"
 
-msgid "PAGE_ADMIN_APP_STATS_TOP_COUNTRIES"
-msgstr "Top 10 countries for 30 days"
+msgid "TG_LOG_COMMON_NONE"
+msgstr "none"
 
-msgid "PAGE_ADMIN_APP_STATS_COUNTRY"
-msgstr "Country"
+msgid "TG_LOG_COMMON_NOT_SPECIFIED"
+msgstr "Not specified"
 
-msgid "PAGE_ADMIN_APP_STATS_COUNT"
+msgid "TG_LOG_COMMON_NO_DETAILS"
+msgstr "No details"
+
+msgid "TG_LOG_COMMON_PERMANENT"
+msgstr "Permanent"
+
+msgid "TG_LOG_COMMON_SYSTEM"
+msgstr "System"
+
+msgid "TG_LOG_COMMON_UNKNOWN"
+msgstr "Unknown"
+
+#, python-format
+msgid "TG_LOG_COMMON_UNTIL"
+msgstr "until %(dt)s"
+
+msgid "TG_LOG_COMMON_YES"
+msgstr "Yes"
+
+msgid "TG_LOG_DIFF_ADDED"
+msgstr "Added"
+
+#, python-format
+msgid "TG_LOG_DIFF_ADDED_OBJ"
+msgstr "Added: %(name)s (%(obj)s)"
+
+#, python-format
+msgid "TG_LOG_DIFF_CHANGED_FIELDS"
+msgstr "Changed fields: %(fields)s"
+
+#, python-format
+msgid "TG_LOG_DIFF_CHANGED_OBJ"
+msgstr "Changed %(name)s (%(obj)s): %(fields)s"
+
+#, python-format
+msgid "TG_LOG_DIFF_DELETED_OBJ"
+msgstr "Deleted: %(name)s (%(obj)s)"
+
+msgid "TG_LOG_EVENT_ADMIN_ACTION"
+msgstr "Admin action"
+
+msgid "TG_LOG_EVENT_ADMIN_CREATED"
+msgstr "Admin create"
+
+msgid "TG_LOG_EVENT_ADMIN_DELETED"
+msgstr "Admin delete"
+
+msgid "TG_LOG_EVENT_ADMIN_UPDATED"
+msgstr "Admin update"
+
+msgid "TG_LOG_EVENT_AI_MODERATION_ERROR"
+msgstr "OpenRouter error during review moderation"
+
+msgid "TG_LOG_EVENT_APP_ACCESS_CHANGED"
+msgstr "Application access updated"
+
+msgid "TG_LOG_EVENT_APP_CREATE_REQUEST"
+msgstr "New request: publish application"
+
+msgid "TG_LOG_EVENT_APP_EDIT_REQUEST"
+msgstr "New request: edit application"
+
+msgid "TG_LOG_EVENT_APP_REPORT_CREATED"
+msgstr "New application report"
+
+msgid "TG_LOG_EVENT_APP_REPORT_DISMISSED"
+msgstr "Application report dismissed (false)"
+
+msgid "TG_LOG_EVENT_APP_REPORT_RESOLVED"
+msgstr "Application report resolved"
+
+msgid "TG_LOG_EVENT_BROADCAST_SENT"
+msgstr "Notification broadcast sent"
+
+msgid "TG_LOG_EVENT_DEV_REQUEST_APPROVED"
+msgstr "Developer request approved"
+
+msgid "TG_LOG_EVENT_DEV_REQUEST_CREATED"
+msgstr "New developer status request"
+
+msgid "TG_LOG_EVENT_DEV_REQUEST_REJECTED"
+msgstr "Developer request rejected"
+
+msgid "TG_LOG_EVENT_DIST_CREATE_REQUEST"
+msgstr "New request: new release"
+
+msgid "TG_LOG_EVENT_DIST_EDIT_REQUEST"
+msgstr "New request: edit release"
+
+msgid "TG_LOG_EVENT_IMPERSONATION_ENDED"
+msgstr "Returned from user account"
+
+msgid "TG_LOG_EVENT_IMPERSONATION_STARTED"
+msgstr "Signed in as user"
+
+#, python-format
+msgid "TG_LOG_EVENT_IP_BANS_REMOVED"
+msgstr "IP ban lifted (account ban kept): %(count)s"
+
+msgid "TG_LOG_EVENT_NOSPAM_MASS_SCAN"
+msgstr "noSpam mass scan applied"
+
+#, python-format
+msgid "TG_LOG_EVENT_NOSPAM_RULES_DISABLED"
+msgstr "noSpam rules disabled: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_NOSPAM_RULES_ENABLED"
+msgstr "noSpam rules enabled: %(count)s"
+
+msgid "TG_LOG_EVENT_NOSPAM_RULE_ACTION"
+msgstr "noSpam rule triggered"
+
+msgid "TG_LOG_EVENT_NOSPAM_SHIELD_TRIGGERED"
+msgstr "noSpam Shield mode activated"
+
+msgid "TG_LOG_EVENT_PROBLEM_REPORT_CREATED"
+msgstr "New problem report"
+
+msgid "TG_LOG_EVENT_PROBLEM_REPORT_DISMISSED"
+msgstr "Problem report dismissed (false)"
+
+msgid "TG_LOG_EVENT_PROBLEM_REPORT_RESOLVED"
+msgstr "Problem report resolved"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_APP_CREATE"
+msgstr "Application publication approved"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_APP_EDIT"
+msgstr "Application edit approved"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_DIST_CREATE"
+msgstr "New release approved"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_DIST_EDIT"
+msgstr "Release edit approved"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_APP_CREATE"
+msgstr "Auto-approved: publish application"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_APP_EDIT"
+msgstr "Auto-approved: edit application"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_DIST_CREATE"
+msgstr "Auto-approved: new release"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_DIST_EDIT"
+msgstr "Auto-approved: edit release"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_APP_CREATE"
+msgstr "Application publication rejected"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_APP_EDIT"
+msgstr "Application edit rejected"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_DIST_CREATE"
+msgstr "New release rejected"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_DIST_EDIT"
+msgstr "Release edit rejected"
+
+#, python-format
+msgid "TG_LOG_EVENT_REVIEWS_APPROVED"
+msgstr "Reviews approved: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_REVIEWS_REJECTED"
+msgstr "Reviews rejected and deleted: %(count)s"
+
+msgid "TG_LOG_EVENT_REVIEW_AI_SECURITY_BLOCK"
+msgstr "AI filter blocked prompt injection in review"
+
+msgid "TG_LOG_EVENT_REVIEW_APPROVED"
+msgstr "Review approved"
+
+msgid "TG_LOG_EVENT_REVIEW_PENDING"
+msgstr "Review queued for moderation"
+
+msgid "TG_LOG_EVENT_REVIEW_REJECTED"
+msgstr "Review rejected and deleted"
+
+msgid "TG_LOG_EVENT_SETTING_CHANGED"
+msgstr "Site setting changed"
+
+msgid "TG_LOG_EVENT_STAFF_LOGIN_FAILED"
+msgstr "Failed staff sign-in attempt"
+
+msgid "TG_LOG_EVENT_STAFF_LOGIN_SUCCESS"
+msgstr "Staff sign-in"
+
+msgid "TG_LOG_EVENT_TEST_MESSAGE"
+msgstr "Telegram logger test message"
+
+#, python-format
+msgid "TG_LOG_EVENT_TRASH_HARD_DELETED"
+msgstr "Permanently deleted from DB: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_TRASH_RESTORED"
+msgstr "Restored from trash: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_USERS_UNBANNED"
+msgstr "Users unbanned: %(count)s"
+
+msgid "TG_LOG_EVENT_USER_2FA_DISABLED"
+msgstr "2FA force-disabled"
+
+msgid "TG_LOG_EVENT_USER_BANNED"
+msgstr "User banned"
+
+msgid "TG_LOG_EVENT_USER_REGISTERED"
+msgstr "New user registered"
+
+msgid "TG_LOG_FIELD_ABOUT"
+msgstr "About"
+
+msgid "TG_LOG_FIELD_ACCOUNT"
+msgstr "Account"
+
+msgid "TG_LOG_FIELD_ACTION"
+msgstr "Action"
+
+msgid "TG_LOG_FIELD_ACTOR"
+msgstr "Staff"
+
+msgid "TG_LOG_FIELD_ADMIN_URL"
+msgstr "Admin URL"
+
+msgid "TG_LOG_FIELD_AI_SCORE"
+msgstr "AI score"
+
+msgid "TG_LOG_FIELD_APP"
+msgstr "Application"
+
+msgid "TG_LOG_FIELD_AUTHOR"
+msgstr "Author"
+
+msgid "TG_LOG_FIELD_COUNT"
 msgstr "Count"
 
-msgid "PAGE_ADMIN_APP_STATS_SHARE"
-msgstr "Share"
+msgid "TG_LOG_FIELD_DESCRIPTION"
+msgstr "Description"
 
-msgid "PAGE_ADMIN_APP_STATS_TOP_OS"
-msgstr "Top 10 operating systems for 30 days"
+msgid "TG_LOG_FIELD_DETAILS"
+msgstr "Details"
 
-msgid "PAGE_ADMIN_APP_STATS_OS"
-msgstr "Operating system"
+msgid "TG_LOG_FIELD_DURATION"
+msgstr "Duration"
 
-msgid "PAGE_ADMIN_APP_STATS_DISTRIBUTIONS"
-msgstr "Downloads by distributions (versions)"
+msgid "TG_LOG_FIELD_EMAIL"
+msgstr "Email"
 
-msgid "PAGE_ADMIN_APP_STATS_DIST_GENERAL"
-msgstr "Main"
+msgid "TG_LOG_FIELD_ENTRYPOINT"
+msgstr "Entrypoint"
 
-msgid "PAGE_ADMIN_APP_STATS_NO_DATA"
-msgstr "No data available"
+msgid "TG_LOG_FIELD_ERROR"
+msgstr "Error"
 
-msgid "PAGE_COLLECTION_TAB_STATS"
-msgstr "Statistics"
+msgid "TG_LOG_FIELD_FILTER"
+msgstr "Filter"
 
-msgid "PAGE_COLLECTION_BACK_TO_VIEW"
-msgstr "Back to collection view"
+msgid "TG_LOG_FIELD_FLAGS"
+msgstr "Flags"
 
-msgid "PAGE_COLLECTION_STATS_30_DAYS"
-msgstr "Activity statistics for 14 days"
+msgid "TG_LOG_FIELD_GITHUB"
+msgstr "GitHub"
 
-msgid "PAGE_COLLECTION_STATS_VIEWS"
-msgstr "Views"
+msgid "TG_LOG_FIELD_HTTP_CODE"
+msgstr "HTTP code"
 
-msgid "PAGE_COLLECTION_STATS_FAVORITES"
-msgstr "Favorites (saves)"
+msgid "TG_LOG_FIELD_IP"
+msgstr "IP address"
 
-msgid "PAGE_COLLECTION_STATS_TOTAL_FAVORITES"
-msgstr "Total favorites"
+msgid "TG_LOG_FIELD_IP_BAN"
+msgstr "IP ban"
 
-msgid "PAGE_COLLECTION_STATS_TOTAL_ITEM_ADDS"
-msgstr "App additions"
+msgid "TG_LOG_FIELD_ISSUED_BY"
+msgstr "Issued by"
 
+msgid "TG_LOG_FIELD_LANGUAGE"
+msgstr "Language"
 
-msgid "PAGE_SETTINGS_DEV_STATUS_GET"
-msgstr "Get"
+msgid "TG_LOG_FIELD_LEVEL"
+msgstr "Type"
 
-msgid "PAGE_SETTINGS_SECTION_ACTIVE_SESSIONS"
-msgstr "Active sessions"
+msgid "TG_LOG_FIELD_MATCHED"
+msgstr "Matched"
 
-msgid "PAGE_SETTINGS_ACTIVE_SESSIONS_DESC"
-msgstr "Devices from which you are logged into your account."
+msgid "TG_LOG_FIELD_MESSAGE"
+msgstr "Message"
 
-msgid "PAGE_SETTINGS_UNKNOWN_DEVICE"
-msgstr "Unknown device"
+msgid "TG_LOG_FIELD_MODERATOR"
+msgstr "Moderator"
 
-msgid "PAGE_SETTINGS_ACTIVITY"
-msgstr "Activity"
+msgid "TG_LOG_FIELD_NEW_VALUE"
+msgstr "After"
 
-msgid "PAGE_SETTINGS_CURRENT_SESSION"
-msgstr "Current session"
+msgid "TG_LOG_FIELD_NOTE"
+msgstr "Note"
 
-msgid "PAGE_SECURITY_WARN_TITLE"
-msgstr "For security reasons"
+msgid "TG_LOG_FIELD_OBJECT"
+msgstr "Object"
 
-msgid "PAGE_SECURITY_WARN_NEW_SESSION_DESC"
-msgstr "changing password and linked email is unavailable on new devices (less than 24 hours)."
+msgid "TG_LOG_FIELD_OLD_VALUE"
+msgstr "Before"
 
+msgid "TG_LOG_FIELD_ORIGIN"
+msgstr "Origin"
+
+msgid "TG_LOG_FIELD_PLATFORMS"
+msgstr "Platforms"
+
+msgid "TG_LOG_FIELD_RATING"
+msgstr "Rating"
+
+msgid "TG_LOG_FIELD_REASON"
+msgstr "Reason"
+
+msgid "TG_LOG_FIELD_RECIPIENTS"
+msgstr "Recipients"
+
+msgid "TG_LOG_FIELD_REPORTER"
+msgstr "Reporter"
+
+msgid "TG_LOG_FIELD_RESULT"
+msgstr "Result"
+
+msgid "TG_LOG_FIELD_REVIEW_TEXT"
+msgstr "Review text"
+
+msgid "TG_LOG_FIELD_ROLE"
+msgstr "Role"
+
+msgid "TG_LOG_FIELD_RULE"
+msgstr "Rule"
+
+msgid "TG_LOG_FIELD_SECTION"
+msgstr "Section"
+
+msgid "TG_LOG_FIELD_SETTING"
+msgstr "Setting"
+
+msgid "TG_LOG_FIELD_SOURCE"
+msgstr "Source"
+
+msgid "TG_LOG_FIELD_STATUS"
+msgstr "Status"
+
+msgid "TG_LOG_FIELD_TARGET_USER"
+msgstr "Target user"
+
+msgid "TG_LOG_FIELD_TITLE"
+msgstr "Title"
+
+msgid "TG_LOG_FIELD_TRIGGER"
+msgstr "Trigger"
+
+msgid "TG_LOG_FIELD_USER"
+msgstr "User"
+
+msgid "TG_LOG_FIELD_VERSION"
+msgstr "Version"
+
+msgid "TG_LOG_LINK_OPEN_ADMIN"
+msgstr "Open in Admin"
+
+msgid "TG_LOG_LINK_OPEN_BAN"
+msgstr "Open ban in Admin"
+
+msgid "TG_LOG_LINK_OPEN_LIST"
+msgstr "Open section in Admin"
+
+msgid "TG_LOG_LINK_OPEN_REPORT"
+msgstr "Open report in Admin"
+
+msgid "TG_LOG_LINK_OPEN_REQUEST"
+msgstr "Open request in Admin"
+
+msgid "TG_LOG_LINK_OPEN_REVIEW"
+msgstr "Review in Admin"
+
+msgid "TG_LOG_LINK_OPEN_SITE"
+msgstr "View on site"
+
+msgid "TG_LOG_LINK_OPEN_USER"
+msgstr "Open user in Admin"
+
+msgid "TG_LOG_MODEL_APPCREATEREQUESTS"
+msgstr "App publish request"
+
+msgid "TG_LOG_MODEL_APPEDITREQUESTS"
+msgstr "App edit request"
+
+msgid "TG_LOG_MODEL_APPLICATION"
+msgstr "Application"
+
+msgid "TG_LOG_MODEL_APPLICATIONACCESS"
+msgstr "Application access"
+
+msgid "TG_LOG_MODEL_APPREPORTREQUESTS"
+msgstr "App report"
+
+msgid "TG_LOG_MODEL_BADGE"
+msgstr "Badge"
+
+msgid "TG_LOG_MODEL_BANNER"
+msgstr "Banner"
+
+msgid "TG_LOG_MODEL_BLACKLISTEDUSERNAME"
+msgstr "Blacklisted username"
+
+msgid "TG_LOG_MODEL_CATEGORY"
+msgstr "Category"
+
+msgid "TG_LOG_MODEL_COLLECTION"
+msgstr "Collection"
+
+msgid "TG_LOG_MODEL_COLLECTIONFAVORITE"
+msgstr "Favorite collection"
+
+msgid "TG_LOG_MODEL_DEVREQUESTSMODEL"
+msgstr "Developer request"
+
+msgid "TG_LOG_MODEL_DISTRIBUTION"
+msgstr "Distribution"
+
+msgid "TG_LOG_MODEL_DISTRIBUTIONCREATEREQUESTS"
+msgstr "Release publish request"
+
+msgid "TG_LOG_MODEL_DISTRIBUTIONEDITREQUESTS"
+msgstr "Release edit request"
+
+msgid "TG_LOG_MODEL_GROUP"
+msgstr "Permission group"
+
+msgid "TG_LOG_MODEL_HOMECATEGORYBLOCK"
+msgstr "Home category block"
+
+msgid "TG_LOG_MODEL_INVITETOKEN"
+msgstr "Invite token"
+
+msgid "TG_LOG_MODEL_LEGALDOCUMENT"
+msgstr "Legal document"
+
+msgid "TG_LOG_MODEL_LUNAPASSPORTLINK"
+msgstr "LunaPassport link"
+
+msgid "TG_LOG_MODEL_NOSPAMEVENT"
+msgstr "noSpam event"
+
+msgid "TG_LOG_MODEL_NOSPAMRULE"
+msgstr "noSpam rule"
+
+msgid "TG_LOG_MODEL_OIDCIDENTITY"
+msgstr "OIDC identity"
+
+msgid "TG_LOG_MODEL_PENDINGREVIEW"
+msgstr "Pending review"
+
+msgid "TG_LOG_MODEL_PLATFORM"
+msgstr "Platform"
+
+msgid "TG_LOG_MODEL_PROBLEMREPORTREQUESTS"
+msgstr "Problem report"
+
+msgid "TG_LOG_MODEL_REVIEW"
+msgstr "Review"
+
+msgid "TG_LOG_MODEL_USER"
+msgstr "User"
+
+msgid "TG_LOG_MODEL_USERACTIVITYLOG"
+msgstr "Activity log"
+
+msgid "TG_LOG_MODEL_USERBAN"
+msgstr "User ban"
+
+msgid "TG_LOG_NOSPAM_ACTION_BAN"
+msgstr "Ban"
+
+msgid "TG_LOG_NOSPAM_ACTION_DELETE"
+msgstr "Delete"
+
+msgid "TG_LOG_NOSPAM_ACTION_LOG"
+msgstr "Log only"
+
+msgid "TG_LOG_NOTE_AI_FALLBACK_PENDING"
+msgstr "Incoming text reviews are temporarily routed to manual moderation"
+
+#, python-format
+msgid "TG_LOG_NOTE_MASS_SCAN_STATS"
+msgstr "processed: %(processed)s, banned: %(banned)s, deleted: %(deleted)s, logged: %(logged)s"
+
+msgid "TG_LOG_NOTE_REVIEW_AI_DISABLED"
+msgstr "AI moderation is disabled"
+
+msgid "TG_LOG_NOTE_REVIEW_MANUAL_QUEUE"
+msgstr "Manual moderation queue"
+
+#, python-format
+msgid "TG_LOG_NOTE_SHIELD_DURATION"
+msgstr "Blocked for %(minutes)s min"
+
+msgid "TG_LOG_NOTE_TEST_OK"
+msgstr "Delivery works; links and translations are configured properly."
+
+msgid "TG_LOG_NOTE_TRUSTED_AUTO_APPROVED"
+msgstr "Trusted author — published without manual review"
+
+msgid "TG_LOG_REG_SOURCE_LUNAPASSPORT"
+msgstr "LunaPassport OAuth"
+
+msgid "TG_LOG_REG_SOURCE_SITE"
+msgstr "Website sign-up"
+
+msgid "TG_LOG_REPORT_REASON_1"
+msgstr "Malware"
+
+msgid "TG_LOG_REPORT_REASON_2"
+msgstr "Incorrect info or broken"
+
+msgid "TG_LOG_REPORT_REASON_3"
+msgstr "Other"
+
+msgid "TG_LOG_REQUEST_ORIGIN_ADMIN"
+msgstr "app admin"
+
+msgid "TG_LOG_REQUEST_ORIGIN_COMMUNITY"
+msgstr "community"
+
+msgid "TG_LOG_REQUEST_ORIGIN_EDITOR"
+msgstr "app editor"
+
+msgid "TG_LOG_REQUEST_ORIGIN_OWNER"
+msgstr "owner"
+
+msgid "TG_LOG_SHIELD_TRIGGER_EMAIL_DOMAIN"
+msgstr "Email domain burst"
+
+msgid "TG_LOG_SHIELD_TRIGGER_IP"
+msgstr "IP burst"
+
+msgid "TG_LOG_SHIELD_TRIGGER_USER_AGENT"
+msgstr "Repeated User-Agent"

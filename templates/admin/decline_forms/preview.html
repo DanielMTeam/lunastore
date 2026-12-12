@@ -1,0 +1,85 @@
+{% load i18n admin_filters %}
+{% if request_preview %}
+<section class="luna-preview" aria-labelledby="luna-preview-heading">
+    <div class="home_block luna-preview-head">
+        <span id="luna-preview-heading">{{ request_preview.heading }}</span>
+        <div class="luna-preview-tabs" role="tablist">
+            {% for pane in request_preview.panes %}
+            <button type="button"
+                    role="tab"
+                    aria-selected="{% if pane.active %}true{% else %}false{% endif %}"
+                    class="luna-preview-tab{% if pane.active %} active{% endif %}{% if pane.has_content %} has-content{% endif %}"
+                    data-preview-lang="{{ pane.code }}">
+                {{ pane.label }}
+            </button>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="home_block_content luna-preview-body">
+        <div class="luna-preview-stage section">
+            {% for pane in request_preview.panes %}
+            <div class="luna-preview-pane{% if pane.active %} active{% endif %}" data-preview-pane="{{ pane.code }}">
+                {% if request_preview.kind == "app" %}
+                    {% include "includes/storepage_card.html" with is_preview=True icon_path=request_preview.icon_path icon_url=request_preview.icon_url screenshot_urls=request_preview.screenshot_urls badges=request_preview.badges developer_id=request_preview.developer_id developer_name=request_preview.developer_name developer_profile_url=request_preview.developer_profile_url original_author=request_preview.original_author price=request_preview.price is_demo=request_preview.is_demo is_dmca=request_preview.is_dmca title=pane.title slogan=pane.slogan description=pane.description requirements=pane.requirements %}
+                    {% if request_preview.categories or request_preview.platforms or request_preview.developer_site %}
+                    <div class="luna-preview-meta">
+                        {% if request_preview.categories %}
+                        <span><b>Категории:</b> {{ request_preview.categories|join:", " }}</span>
+                        {% endif %}
+                        {% if request_preview.platforms %}
+                        <span><b>Платформы:</b> {{ request_preview.platforms|join:", " }}</span>
+                        {% endif %}
+                        {% if request_preview.developer_site %}
+                        <span><b>Сайт:</b> <a href="{{ request_preview.developer_site }}" target="_blank" rel="noopener noreferrer">{{ request_preview.developer_site }}</a></span>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                {% elif request_preview.kind == "distribution" %}
+                    {% include "includes/download_app_header.html" with app=request_preview.app app_title=pane.app_title icon_url=request_preview.icon_url slogan=pane.slogan description=pane.description %}
+                    <div class="st_other_card">
+                        <h2>{% trans "PAGE_DOWNLOAD_VERSION_LIST" %}</h2>
+                        <div class="separator_store"></div>
+                        <div class="profile_block_content luna-preview-dist-box">
+                            <table class="app_version_table download_version_table" cellpadding="0" cellspacing="0">
+                                <thead>
+                                    <tr>
+                                        <th>{% trans "PAGE_DOWNLOAD_TABLE_VERSION" %}</th>
+                                        <th>{% trans "PAGE_DOWNLOAD_TABLE_DATE" %}</th>
+                                        <th>{% trans "PAGE_DOWNLOAD_TABLE_LINK" %}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% include "includes/download_version_rows.html" with is_preview=True distributions=pane.distributions %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                {% endif %}
+                <div class="st_clearb"></div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+<script {% csp_nonce_attr %}>
+(function () {
+    var root = document.querySelector(".luna-preview");
+    if (!root) return;
+    var tabs = root.querySelectorAll(".luna-preview-tab");
+    var panes = root.querySelectorAll(".luna-preview-pane");
+    tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+            var lang = tab.getAttribute("data-preview-lang");
+            tabs.forEach(function (btn) {
+                var active = btn === tab;
+                btn.classList.toggle("active", active);
+                btn.setAttribute("aria-selected", active ? "true" : "false");
+            });
+            panes.forEach(function (pane) {
+                pane.classList.toggle("active", pane.getAttribute("data-preview-pane") === lang);
+            });
+        });
+    });
+})();
+</script>
+{% endif %}

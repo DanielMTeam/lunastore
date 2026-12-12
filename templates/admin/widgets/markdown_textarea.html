@@ -1,0 +1,20 @@
+<div class="md-editor-container">
+    <div class="md-toolbar">
+        <button type="button" class="md-btn" onclick="insertTag(this, '**', '**')" title="Bold"><b>B</b></button>
+        <button type="button" class="md-btn" onclick="insertTag(this, '*', '*')" title="Italic"><i>I</i></button>
+        <button type="button" class="md-btn" onclick="insertTag(this, '### ', '')" title="Header">H</button>
+        <button type="button" class="md-btn" onclick="insertTag(this, '[', '](https://)')" title="Link">Link</button>
+        <button type="button" class="md-btn" onclick="insertTag(this, '\n- ', '')" title="List">List</button>
+        <button type="button" class="md-btn" onclick="insertTag(this, '`', '`')" title="Code">Code</button>
+        <span class="md-btn-sep">|</span>
+        <button type="button" class="md-btn md-btn-note" onclick="insertTag(this, '\n> [!NOTE]\n> ', '')" title="Note">Note</button>
+        <button type="button" class="md-btn md-btn-tip" onclick="insertTag(this, '\n> [!TIP]\n> ', '')" title="Tip">Tip</button>
+        <button type="button" class="md-btn md-btn-important" onclick="insertTag(this, '\n> [!IMPORTANT]\n> ', '')" title="Important">Imp</button>
+        <button type="button" class="md-btn md-btn-warning" onclick="insertTag(this, '\n> [!WARNING]\n> ', '')" title="Warning">Warn</button>
+        <button type="button" class="md-btn md-btn-caution" onclick="insertTag(this, '\n> [!CAUTION]\n> ', '')" title="Caution">Caut</button>
+        <span class="md-btn-sep">|</span>
+        <button type="button" class="md-sw-mode" id="edit" data-field-name="{{ widget.name }}" onclick="toggleMdMode(this)" title="Preview / Edit"></button>
+    </div>
+    <textarea name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>{% if widget.value != None %}{{ widget.value }}{% endif %}</textarea>
+    <div id="mdpreview_{{ widget.name }}" class="md-preview" style="display: none;"></div>
+</div>

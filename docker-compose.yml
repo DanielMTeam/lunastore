@@ -28,7 +28,7 @@ services:
         volumes:
             - clickhouse_data:/var/lib/clickhouse
         healthcheck:
-            test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping || exit 1"]
+            test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping || exit 1"]
             interval: 10s
             timeout: 5s
             retries: 5
@@ -59,6 +59,25 @@ services:
             timeout: 5s
             retries: 5
 
+    meilisearch:
+        image: getmeili/meilisearch:v1.53
+        restart: unless-stopped
+        networks:
+            - storenetwork
+        environment:
+            MEILI_ENV: production
+            MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+            # Allows in-place DB upgrade when the Meilisearch image version changes.
+            MEILI_UPGRADE_DB: "true"
+        volumes:
+            - meili_data:/meili_data
+        healthcheck:
+            test: ["CMD-SHELL", "wget --no-verbose --spider http://127.0.0.1:7700/health || exit 1"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 120s
+
     lunaspire:
         build: ./lunaspire/
         image: lunaspire:local
@@ -74,22 +93,25 @@ services:
                 condition: service_healthy
         volumes:
             - ./lunaspire/public:/root/public
-            - ./lunaspire/storage:/root/storage
+            - /mnt/data/lunaspire/storage:/root/storage
         ports:
             - "6080:8080"
         command: >
             sh -c "./main"
         healthcheck:
-            test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+            test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/"]
             interval: 10s
             timeout: 5s
             retries: 3
             start_period: 5s
 
     x-lunastore-template: &lunastore_base
+        build: .
         image: lunastore:local
         env_file:
             - .env
+        environment:
+            API_PUBLIC_SCHEME: ${API_PUBLIC_SCHEME:-https}
         restart: unless-stopped
         networks:
             - storenetwork
@@ -100,20 +122,24 @@ services:
                 condition: service_healthy
             lunaspire:
                 condition: service_healthy
+            meilisearch:
+                condition: service_healthy
         volumes:
-            - static_volume:/app/staticfiles_build
+            - /opt/lunastore/static:/app/static
             - /opt/lunastore/media:/app/media
+            - /opt/lunastore/certs:/app/certs:ro
         command: >
-            sh -c "python manage.py collectstatic --noinput &&
+            sh -c "python manage.py collectstatic --noinput && (
                    DJANGO_ROOT_URLCONF=lunastore.urls_api      gunicorn lunastore.wsgi:application --bind 0.0.0.0:7088 --workers 5 &
                    DJANGO_ROOT_URLCONF=lunastore.urls_private  gunicorn lunastore.wsgi:application --bind 0.0.0.0:8088 --workers 5 &
                    DJANGO_ROOT_URLCONF=lunastore.urls          gunicorn lunastore.wsgi:application --bind 0.0.0.0:9088 --workers 5 &
-                   wait"
+                   wait
+                   )"
         healthcheck:
             test:
                 [
                     "CMD-SHELL",
-                    "curl -fs http://localhost:7088/method/service/heartbeat/ && curl -fs http://localhost:8088/${ADMIN_URL:-admin}/login/ && curl -fs http://localhost:9088/ || exit 1",
+                    "curl -fs http://127.0.0.1:7088/v3/health/ && curl -fs http://127.0.0.1:8088/${ADMIN_URL:-admin}/login/ && curl -fs http://127.0.0.1:9088/ || exit 1",
                 ]
             interval: 10s
             retries: 3
@@ -123,17 +149,38 @@ services:
         <<: *lunastore_base
         container_name: lunastore_blue
         ports:
-            - "7081:7088" # API
-            - "8081:8088" # Admin
-            - "9081:9088" # Web
+            - "127.0.0.1:7081:7088" # API
+            - "127.0.0.1:8081:8088" # Admin
+            - "127.0.0.1:9081:9088" # Web
 
     lunastore-green:
         <<: *lunastore_base
         container_name: lunastore_green
         ports:
-            - "7082:7088"
-            - "8082:8088"
-            - "9082:9088"
+            - "127.0.0.1:7082:7088"
+            - "127.0.0.1:8082:8088"
+            - "127.0.0.1:9082:9088"
+
+    lunastore-worker:
+        build: .
+        image: lunastore:local
+        container_name: lunastore_worker
+        restart: unless-stopped
+        networks:
+            - storenetwork
+        env_file:
+            - .env
+        depends_on:
+            db:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+            lunaspire:
+                condition: service_healthy
+        volumes:
+            - /opt/lunastore/media:/app/media
+            - /opt/lunastore/certs:/app/certs:ro
+        command: python manage.py run_tasks_worker --continuous --interval 1.0
 
 networks:
     storenetwork:
@@ -141,8 +188,8 @@ networks:
         driver: bridge
 
 volumes:
-    static_volume:
     media_volume:
     pg_data:
     redis_data:
     clickhouse_data:
+    meili_data:

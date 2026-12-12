@@ -1,5 +1,3 @@
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import User
 from django.shortcuts import render
 from django.utils import translation
 
@@ -35,20 +33,8 @@ def help_center(request):
             ).first()
 
         context["rules_doc"] = doc
-    if current_page == "donate":
-        current_lang = translation.get_language()
-        doc = LegalDocument.objects.filter(
-            doc_type="donate", language=current_lang
-        ).first()
-        if not doc:
-            doc = LegalDocument.objects.filter(
-                doc_type="donate", language="en"
-            ).first()
-
-        context["donate_doc"] = doc
     if current_page == "client":
         return render(request, "client_download.html")
-
     return render(request, "help_center.html", context)
 
 

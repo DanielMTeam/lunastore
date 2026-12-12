@@ -1,26 +1,72 @@
 import datetime
 import hashlib
 import re
+import uuid
 
 from django.conf import settings
-from django.contrib.auth.models import AbstractUser
-from django.db import models
+from django.contrib.auth.models import AbstractUser, UserManager
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.utils.translation import gettext_lazy as _
+from safedelete.managers import SafeDeleteManager
 from safedelete.models import SOFT_DELETE_CASCADE, SafeDeleteModel
-from .validators import validate_email_mx
+from safedelete.queryset import SafeDeleteQueryset
+from apps.core.themes import THEME_CHOICES
+from .validators import validate_email_mx, validate_english_username
+
+
+class UserQuerySet(SafeDeleteQueryset):
+    @transaction.atomic
+    def delete(self, force_policy=None):
+        # Serialize bulk account removal with confirmation of community access.
+        list(self.select_for_update().values_list("pk", flat=True))
+        return super().delete(force_policy=force_policy)
+
+
+class SafeDeleteUserManager(SafeDeleteManager, UserManager):
+    _queryset_class = UserQuerySet
 
 
 class User(AbstractUser, SafeDeleteModel):
     _safedelete_policy = SOFT_DELETE_CASCADE
 
+    objects = SafeDeleteUserManager()
+
+    @transaction.atomic
+    def delete(self, *args, **kwargs):
+        if self.pk is not None:
+            type(self).objects.all_with_deleted().select_for_update().get(pk=self.pk)
+        return super().delete(*args, **kwargs)
+
     class Meta:
         verbose_name = "Пользователь"
         verbose_name_plural = "Пользователи"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["email"],
+                condition=models.Q(deleted__isnull=True),
+                name="unique_active_user_email",
+            ),
+            models.UniqueConstraint(
+                fields=["username"],
+                condition=models.Q(deleted__isnull=True),
+                name="unique_active_user_username",
+            ),
+        ]
 
+    username = models.CharField(
+        _("username"),
+        max_length=150,
+        help_text=_(
+            "Required. 150 characters or fewer. English letters, digits and . _ - only."
+        ),
+        validators=[validate_english_username],
+        error_messages={
+            "unique": _("ERROR_USERNAME_ALREADY_IN_USE"),
+        },
+    )
     email = models.EmailField(
-        unique=True,
         error_messages={
             "unique": _("ERROR_EMAIL_ALREADY_IN_USE"),
         },
@@ -30,6 +76,18 @@ class User(AbstractUser, SafeDeleteModel):
     discord = models.CharField(max_length=32, null=True, blank=True)
     openvk = models.CharField(max_length=45, null=True, blank=True)
     badges = models.CharField(max_length=255, null=True, blank=True)
+    is_supporter = models.BooleanField(
+        default=False,
+        db_default=False,
+        verbose_name="Поддерживает проект",
+        help_text="Автоматически отображать бейдж supporter в профиле.",
+    )
+    supporter_level = models.PositiveSmallIntegerField(
+        choices=((1, "1 — синяя звезда"), (2, "2 — жёлтая звезда"), (3, "3 — красная звезда")),
+        default=1,
+        db_default=1,
+        verbose_name="Уровень поддержки",
+    )
     website = models.URLField(max_length=45, null=True, blank=True)
     description = models.CharField(
         max_length=255,
@@ -48,28 +106,46 @@ class User(AbstractUser, SafeDeleteModel):
     totp_secret = models.CharField(max_length=32, null=True, blank=True)
     totp_enabled = models.BooleanField(default=False)
     last_username_change = models.DateTimeField(null=True, blank=True)
+    theme = models.CharField(max_length=16, choices=THEME_CHOICES, null=True, blank=True)
+
+    HOME_LAYOUT_RICH = "rich"
+    HOME_LAYOUT_COMPACT = "compact"
+    HOME_LAYOUT_CHOICES = (
+        (HOME_LAYOUT_RICH, "Содержательная"),
+        (HOME_LAYOUT_COMPACT, "Сокращённая"),
+    )
+    home_layout = models.CharField(
+        max_length=16,
+        choices=HOME_LAYOUT_CHOICES,
+        default=HOME_LAYOUT_RICH,
+        verbose_name="Вид главной страницы",
+    )
+    is_trusted = models.BooleanField(
+        default=False,
+        verbose_name="Доверенный автор",
+        help_text="Заявки на публикацию и правку приложений/дистрибуций "
+        "одобряются автоматически, но всё равно логируются и отправляются в Telegram",
+    )
+
+    def clean(self):
+        super().clean()
+        if self.username:
+            validate_english_username(self.username)
 
     @property
     def avatar_url(self) -> str:
         if self.avatar_path:
-            from apps.core.local import get_geo_spire_url
-            base_url = get_geo_spire_url(
-                getattr(
-                    settings,
-                    "LUNASPIRE_URL",
-                    "")).rstrip("/")
-            protocol_relative_url = base_url.replace(
-                "https:", "").replace("http:", "")
+            from apps.core.local import spire_media_url
 
-            path = self.avatar_path.lstrip("/")
-            return f"{protocol_relative_url}/{path}"
+            return spire_media_url(self.avatar_path)
         return "/staticfiles/img/noavatar_64.jpg"
 
     @property
     def badge_list(self):
-        if not self.badges:
-            return []
-        return [tag.strip() for tag in self.badges.split(";")]
+        badges = [tag.strip() for tag in self.badges.split(";")] if self.badges else []
+        if self.is_supporter and "supporter" not in badges:
+            badges.append("supporter")
+        return badges
 
 
 class UserBan(SafeDeleteModel):
@@ -143,7 +219,7 @@ class BlacklistedUsername(SafeDeleteModel):
     _safedelete_policy = SOFT_DELETE_CASCADE
 
     word = models.CharField(
-        max_length=50, unique=True, verbose_name="Запрещённый юзернейм"
+        max_length=50, verbose_name="Запрещённый юзернейм"
     )
     is_regex = models.BooleanField(
         default=False, verbose_name="Это регулярное выражение? (regex type)"
@@ -155,6 +231,13 @@ class BlacklistedUsername(SafeDeleteModel):
     class Meta:
         verbose_name = "Бан-ворд (юзернейм)"
         verbose_name_plural = "Бан-ворды (юзернеймы)"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["word"],
+                condition=models.Q(deleted__isnull=True),
+                name="unique_active_blacklisted_username_word",
+            ),
+        ]
 
 
 class InviteToken(models.Model):
@@ -330,3 +413,56 @@ class NoSpamEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.entrypoint}: {self.action} ({self.reason})"
+
+
+# oauth link between a lunastore user and a lunapassport identity
+class LunaPassportLink(SafeDeleteModel):
+    _safedelete_policy = SOFT_DELETE_CASCADE
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="passport_link",
+    )
+    sub = models.CharField(
+        "Passport sub",
+        max_length=255,
+        unique=True,
+        db_index=True,
+        help_text="Stable identity from /oauth/userinfo (sub)",
+    )
+    sign_in = models.EmailField("Passport sign_in")
+    passport_name = models.CharField(
+        "Passport display name",
+        max_length=255,
+        blank=True,
+        default="",
+    )
+    linked_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Привязка LunaPassport"
+        verbose_name_plural = "Привязки LunaPassport"
+
+    def __str__(self) -> str:
+        return f"{self.user_id}: {self.sign_in}"
+
+
+class APISession(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    refresh_jti = models.CharField(max_length=32)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+
+class OIDCIdentity(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    issuer = models.URLField(max_length=255)
+    subject = models.CharField(max_length=255)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["issuer", "subject"], name="unique_oidc_identity"),
+        ]

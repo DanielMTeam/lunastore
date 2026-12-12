@@ -10,6 +10,24 @@ msgstr ""
 msgid " SITE_DESCRIPTION"
 msgstr "LunaStore. Справочник приложений для твоего старого ПК. Скачивайте приложения, оставляйте отзывы и станьте частью сообщества любителей старых ПК."
 
+msgid "%(counter)s PAGE_COLLECTION_APPS_ONE"
+msgid_plural "%(counter)s PAGE_COLLECTION_APPS_MANY"
+msgstr[0] "%(counter)s приложение"
+msgstr[1] "%(counter)s приложения"
+msgstr[2] "%(counter)s приложений"
+
+msgid "%(counter)s PAGE_COLLECTION_COUNT_ONE"
+msgid_plural "%(counter)s PAGE_COLLECTION_COUNT_MANY"
+msgstr[0] "Всего %(counter)s коллекция"
+msgstr[1] "Всего %(counter)s коллекции"
+msgstr[2] "Всего %(counter)s коллекций"
+
+msgid "%(counter)s PAGE_COLLECTION_SAVES_ONE"
+msgid_plural "%(counter)s PAGE_COLLECTION_SAVES_MANY"
+msgstr[0] "%(counter)s сохранение"
+msgstr[1] "%(counter)s сохранения"
+msgstr[2] "%(counter)s сохранений"
+
 msgid "%(counter)s PAGE_PROFILE_STATS_APP"
 msgid_plural "%(counter)s PAGE_PROFILE_STATS_APPS"
 msgstr[0] "%(counter)s приложений,"
@@ -163,6 +181,12 @@ msgstr "регистрация"
 msgid "BASE_SEARCHBTN"
 msgstr "поиск"
 
+msgid "BASE_SIDEBAR_ACCOUNT_ADMINBTN"
+msgstr "Админ-панель"
+
+msgid "BASE_SIDEBAR_ACCOUNT_COLLECTIONS"
+msgstr "Коллекции"
+
 msgid "BASE_SIDEBAR_ACCOUNT_INVITEBTN"
 msgstr "Пригласить"
 
@@ -184,6 +208,9 @@ msgstr "Редактировать страницу"
 msgid "BASE_SIDEBAR_APP_INSTALL"
 msgstr "Установить"
 
+msgid "BASE_SIDEBAR_APP_PAGE"
+msgstr "Приложение"
+
 msgid "BASE_SIDEBAR_APP_REPORT"
 msgstr "Пожаловаться"
 
@@ -195,6 +222,12 @@ msgstr "Главная страница"
 
 msgid "BASE_SIDEBAR_CATEGORIES_TITLE"
 msgstr "Категории"
+
+msgid "BASE_THEME_DISABLE"
+msgstr "Выключить тёмную тему"
+
+msgid "BASE_THEME_ENABLE"
+msgstr "Включить тёмную тему"
 
 msgid "CARD_USER_NO_DESC"
 msgstr "Описание профиля отсутствует"
@@ -274,6 +307,9 @@ msgstr "Новый e-mail совпадает с текущим."
 msgid "ERROR_EMAIL_NO_ALIASES"
 msgstr "Использование почтовых алиасов со знаком \"+\" запрещено."
 
+msgid "ERROR_HOME_LAYOUT_INVALID"
+msgstr "Некорректный вид главной страницы"
+
 msgid "ERROR_INVALID_FILE_FORMAT"
 msgstr "Ошибка: Недопустимый формат файла!"
 
@@ -333,6 +369,27 @@ msgstr "Неверный формат имени пользователя Telegr
 
 msgid "ERROR_RATE_LIMIT_EXCEEDED"
 msgstr "Вы отправляете запросы слишком часто. Пожалуйста, подождите некоторое время, чтобы продолжить."
+
+msgid "ERROR_USERNAME_ALREADY_IN_USE"
+msgstr "Этот юзернейм уже занят."
+
+msgid "ERROR_USERNAME_BLACKLISTED"
+msgstr "Этот юзернейм запрещен."
+
+msgid "ERROR_USERNAME_CHANGE_COOLDOWN"
+msgstr "Юзернейм можно менять только 1 раз в год."
+
+msgid "ERROR_USERNAME_EMPTY"
+msgstr "Имя пользователя не может быть пустым."
+
+msgid "ERROR_USERNAME_INVALID_CHARS"
+msgstr "Имя пользователя может содержать только английские буквы, цифры и символы . _ -"
+
+msgid "ERROR_USERNAME_INVALID_DOTS"
+msgstr "Имя пользователя не может начинаться или заканчиваться точкой, а также содержать две точки подряд."
+
+msgid "ERROR_USERNAME_NO_LETTERS"
+msgstr "Имя пользователя должно содержать хотя бы одну английскую букву."
 
 msgid "ERROR_YOURE_NOT_OWNER_OF_APP"
 msgstr "Вы не являетесь администратором данного приложения."
@@ -406,8 +463,29 @@ msgstr "Скриншоты"
 msgid "File extension “%(extension)s” is not allowed. Allowed extensions are: “%(allowed_extensions)s”."
 msgstr "Расширение “%(extension)s” не разрешено. Допустимые расширения: “%(allowed_extensions)s”."
 
+msgid "INDEX_APP_OF_THE_DAY"
+msgstr "Приложение дня"
+
 msgid "INDEX_CATEGORY_PROMPT"
 msgstr "Или выберите нужную категорию:"
+
+msgid "INDEX_CONFIGURE_HOME"
+msgstr "Настроить главную страницу"
+
+msgid "INDEX_EDITOR_CHOICE"
+msgstr "Выбор редакции"
+
+msgid "INDEX_FOR_YOU"
+msgstr "Для вас"
+
+msgid "INDEX_MONTHLY_TOP_DESC"
+msgstr "Востребованные за последний месяц, по скачиваниям"
+
+msgid "INDEX_MONTHLY_TOP_TITLE"
+msgstr "Приложения месяца"
+
+msgid "INDEX_NO_APPS"
+msgstr "Приложения не найдены"
 
 msgid "INDEX_NO_CATEGORIES"
 msgstr "Категории пока не добавлены"
@@ -420,6 +498,15 @@ msgstr "Например: Total Commander"
 
 msgid "INDEX_SEARCH_SECTION_TITLE"
 msgstr "Поиск по каталогу"
+
+msgid "INDEX_SEE_ALL"
+msgstr "все"
+
+msgid "INDEX_SEE_MORE"
+msgstr "Ещё..."
+
+msgid "INDEX_STORE_LISTING_TITLE"
+msgstr "Каталог"
 
 msgid "INDEX_WELCOME_TEXT"
 msgstr "Приветствуем в LunaStore!<br>Сборник приложений и дополнений для комфортной работы с данной ОС"
@@ -471,6 +558,9 @@ msgstr "пустаааа...."
 
 msgid "INFO_EMAIL_WAS_CHANGED"
 msgstr "Ваш e-mail был успешно изменён."
+
+msgid "INFO_HOME_LAYOUT_UPDATED"
+msgstr "Вид главной страницы сохранён"
 
 msgid "INFO_MAXIMUM_AVATAR_SIZE"
 msgstr "Максимальный размер файла: 2 Мб."
@@ -531,6 +621,18 @@ msgstr "Заявка на добавление новой версии отпр�
 
 msgid "MSG_DIST_EDIT_REQ_SENT"
 msgstr "Заявка на изменение версии отправлена на модерацию."
+
+msgid "MSG_TRUSTED_AUTO_APPROVED_APP"
+msgstr "Заявка на добавление приложения одобрена автоматически, приложение опубликовано."
+
+msgid "MSG_TRUSTED_AUTO_APPROVED_APP_EDIT"
+msgstr "Заявка на обновление данных одобрена автоматически, изменения применены."
+
+msgid "MSG_TRUSTED_AUTO_APPROVED_DIST"
+msgstr "Заявка на добавление новой версии одобрена автоматически, дистрибуция создана."
+
+msgid "MSG_TRUSTED_AUTO_APPROVED_DIST_EDIT"
+msgstr "Заявка на изменение версии одобрена автоматически, изменения применены."
 
 msgid "NOTIFICATIONS_LOADING"
 msgstr "Загрузка уведомлений..."
@@ -607,6 +709,12 @@ msgstr "В ваш аккаунт был выполнен вход • Устро
 msgid "NOTIF_LOGIN_TITLE"
 msgstr "Новый вход в аккаунт"
 
+msgid "NOTIF_LUNABOX_MANIFEST_DESCRIPTION"
+msgstr "У приложения \"%(app_name)s\" есть дистрибуции без указанного типа. Укажите тип и путь внутри архива, чтобы LunaBox мог установить приложение. Не заполнено: %(count)s."
+
+msgid "NOTIF_LUNABOX_MANIFEST_TITLE"
+msgstr "Заполните информацию о дистрибуции"
+
 msgid "NOTIF_WELCOME_DESCRIPTION"
 msgstr "Спасибо за регистрацию! Очень приятно, что Вы остались неравнодушны к справочнику приложений. Надеюсь, Вам очень понравится!"
 
@@ -641,7 +749,7 @@ msgid "PAGE_2FA_ENABLED_INFO"
 msgstr "На данном аккаунте включен дополнительный метод входа через ввод временного кода доступа поверх стандартного логина и пароля"
 
 msgid "PAGE_2FA_ENTER_CODE"
-msgstr "введите полученный код"
+msgstr "Введите код 2FA:"
 
 msgid "PAGE_2FA_ENTER_CODE_HEADER"
 msgstr "Ввод кода"
@@ -684,6 +792,30 @@ msgstr "Управление входом по одноразовому коду
 
 msgid "PAGE_2FA_TITLE"
 msgstr "Двухфакторная аутентификация"
+
+msgid "PAGE_400_BROWSER_TITLE"
+msgstr "Неверный запрос"
+
+msgid "PAGE_400_DEFAULT_MESSAGE"
+msgstr "Запрос не удалось обработать. Проверьте данные и попробуйте снова."
+
+msgid "PAGE_403_BROWSER_TITLE"
+msgstr "Доступ запрещён"
+
+msgid "PAGE_403_DEFAULT_MESSAGE"
+msgstr "У вас нет доступа к этой странице."
+
+msgid "PAGE_404_BROWSER_TITLE"
+msgstr "Страница не найдена"
+
+msgid "PAGE_500_BROWSER_TITLE"
+msgstr "Внутренняя ошибка"
+
+msgid "PAGE_500_DEFAULT_MESSAGE"
+msgstr "Произошла внутренняя ошибка сервера. Попробуйте повторить попытку позже."
+
+msgid "PAGE_502_BROWSER_TITLE"
+msgstr "Что-то пошло не так..."
 
 msgid "PAGE_ADDAPP_BACKBTN"
 msgstr "Назад"
@@ -823,6 +955,9 @@ msgstr "публикацией"
 msgid "PAGE_ADDAPP_SUCCESS"
 msgstr "Ваша заявка на добавление приложения успешно отправлена."
 
+msgid "PAGE_ADMIN_APP_BACKTOAPP"
+msgstr "Вернуться к странице"
+
 msgid "PAGE_ADMIN_APP_CATEGORY"
 msgstr "Категория:"
 
@@ -949,8 +1084,74 @@ msgstr "Слоган будет отображаться на самой стр�
 msgid "PAGE_ADMIN_APP_SLOGANDESC_2"
 msgstr "Краткость - сестра таланта :)"
 
+msgid "PAGE_ADMIN_APP_STATS_30_DAYS"
+msgstr "Визуальная статистика за 14 дней"
+
+msgid "PAGE_ADMIN_APP_STATS_COUNT"
+msgstr "Количество"
+
+msgid "PAGE_ADMIN_APP_STATS_COUNTRY"
+msgstr "Страна"
+
+msgid "PAGE_ADMIN_APP_STATS_DETAILED"
+msgstr "Детальная статистика"
+
+msgid "PAGE_ADMIN_APP_STATS_DISTRIBUTIONS"
+msgstr "Скачивания по дистрибуциям (версиям)"
+
+msgid "PAGE_ADMIN_APP_STATS_DIST_GENERAL"
+msgstr "Основная"
+
+msgid "PAGE_ADMIN_APP_STATS_DOWNLOADS"
+msgstr "Скачивания"
+
+msgid "PAGE_ADMIN_APP_STATS_DOWNLOADS_HINT"
+msgstr "Статистика записывается после нажатия на кнопку \"Установить\" на странице приложения"
+
+msgid "PAGE_ADMIN_APP_STATS_ENGAGEMENT"
+msgstr "Активность"
+
+msgid "PAGE_ADMIN_APP_STATS_NO_DATA"
+msgstr "Нет данных"
+
+msgid "PAGE_ADMIN_APP_STATS_OS"
+msgstr "Операционная система"
+
+msgid "PAGE_ADMIN_APP_STATS_SHARE"
+msgstr "Доля"
+
+msgid "PAGE_ADMIN_APP_STATS_TOP_COUNTRIES"
+msgstr "Топ-10 по странам за 30 дней"
+
+msgid "PAGE_ADMIN_APP_STATS_TOP_OS"
+msgstr "Топ-10 по операционным системам за 30 дней"
+
+msgid "PAGE_ADMIN_APP_STATS_TOTAL_DOWNLOADS"
+msgstr "Количество скачиваний"
+
+msgid "PAGE_ADMIN_APP_STATS_TOTAL_LIKES"
+msgstr "Количество лайков"
+
+msgid "PAGE_ADMIN_APP_STATS_TOTAL_RATES"
+msgstr "Количество оценок"
+
+msgid "PAGE_ADMIN_APP_STATS_TOTAL_VIEWS"
+msgstr "Всего просмотров"
+
+msgid "PAGE_ADMIN_APP_STATS_UNIQUE_DOWNLOADERS"
+msgstr "Уникальных пользователей, скачавших приложение"
+
+msgid "PAGE_ADMIN_APP_STATS_UNIQUE_VIEWERS"
+msgstr "Уникальных просмотров"
+
+msgid "PAGE_ADMIN_APP_STATS_VIEWS"
+msgstr "Просмотры"
+
 msgid "PAGE_ADMIN_APP_TAB_DISTRIBUTIONS"
 msgstr "Файлы"
+
+msgid "PAGE_ADMIN_APP_TAB_STATS"
+msgstr "Статистика"
 
 msgid "PAGE_ADMIN_APP_TITLE"
 msgstr "Название приложения:"
@@ -963,6 +1164,447 @@ msgstr "Перевод информации о Вашем приложении �
 
 msgid "PAGE_ADMIN_APP_WARN_SCRN"
 msgstr "Внимание: Загрузка новых файлов удалит все текущие скриншоты!"
+
+msgid "PAGE_ADMIN_PANEL_ACTIVITY_LOG"
+msgstr "Журнал действий"
+
+msgid "PAGE_ADMIN_PANEL_AFTER_APPROVAL"
+msgstr "После одобрения"
+
+msgid "PAGE_ADMIN_PANEL_AI_MODERATION_OPENROUTER"
+msgstr "ИИ-модерация (OpenRouter)"
+
+msgid "PAGE_ADMIN_PANEL_AI_PROMPT_INJECTION"
+msgstr "Вмешательство в инструкции ИИ"
+
+msgid "PAGE_ADMIN_PANEL_AI_SCORE_HELP"
+msgstr "Оценка ИИ от 0 до 1: чем выше, тем больше риск нарушения."
+
+msgid "PAGE_ADMIN_PANEL_ALL"
+msgstr "Все"
+
+msgid "PAGE_ADMIN_PANEL_ALL_REQUESTS_PROCESSED"
+msgstr "Все заявки обработаны"
+
+msgid "PAGE_ADMIN_PANEL_ALL_REVIEWS"
+msgstr "Все отзывы"
+
+msgid "PAGE_ADMIN_PANEL_APPLICATION"
+msgstr "Приложение"
+
+msgid "PAGE_ADMIN_PANEL_APPLICATIONS"
+msgstr "Приложения"
+
+msgid "PAGE_ADMIN_PANEL_APPLICATION_AUTHOR"
+msgstr "Автор приложения"
+
+msgid "PAGE_ADMIN_PANEL_APPLICATION_CHANGES"
+msgstr "Изменения приложений"
+
+msgid "PAGE_ADMIN_PANEL_APPLICATION_REPORTS"
+msgstr "Жалобы на приложения"
+
+msgid "PAGE_ADMIN_PANEL_APPROVE_REVIEW"
+msgstr "Одобрить отзыв"
+
+msgid "PAGE_ADMIN_PANEL_APPROVE_SELECTED_REVIEWS"
+msgstr "Одобрить выбранные отзывы"
+
+msgid "PAGE_ADMIN_PANEL_AUTHOR"
+msgstr "Автор"
+
+msgid "PAGE_ADMIN_PANEL_AWAITING_REVIEW"
+msgstr "Ожидают проверки"
+
+msgid "PAGE_ADMIN_PANEL_BADGES"
+msgstr "Значки"
+
+msgid "PAGE_ADMIN_PANEL_BANNED_PHRASE"
+msgstr "Запрещённая фраза"
+
+msgid "PAGE_ADMIN_PANEL_BANNERS"
+msgstr "Баннеры"
+
+msgid "PAGE_ADMIN_PANEL_BANS"
+msgstr "Блокировки"
+
+msgid "PAGE_ADMIN_PANEL_BLOCKED_USERNAMES"
+msgstr "Чёрный список имён"
+
+msgid "PAGE_ADMIN_PANEL_BULK_SCAN"
+msgstr "Массовая проверка"
+
+msgid "PAGE_ADMIN_PANEL_CANCEL"
+msgstr "Отмена"
+
+msgid "PAGE_ADMIN_PANEL_CATALOG"
+msgstr "Каталог"
+
+msgid "PAGE_ADMIN_PANEL_CATEGORIES"
+msgstr "Категории"
+
+msgid "PAGE_ADMIN_PANEL_CDN_FILE"
+msgstr "Файл CDN"
+
+msgid "PAGE_ADMIN_PANEL_CHANGELOG"
+msgstr "Список изменений"
+
+msgid "PAGE_ADMIN_PANEL_CHOOSE_SECTION"
+msgstr "Выберите доступный раздел в боковом меню."
+
+msgid "PAGE_ADMIN_PANEL_COMPARISON_NO_CHANGES"
+msgstr "Отличий от текущих значений нет."
+
+msgid "PAGE_ADMIN_PANEL_COMPARISON_PROCESSED_HELP"
+msgstr "Заявка уже рассмотрена. Сравнение показано с текущей версией объекта."
+
+msgid "PAGE_ADMIN_PANEL_CREATED"
+msgstr "Создан"
+
+msgid "PAGE_ADMIN_PANEL_CURRENT"
+msgstr "Сейчас"
+
+msgid "PAGE_ADMIN_PANEL_DASHBOARD"
+msgstr "Рабочий стол"
+
+msgid "PAGE_ADMIN_PANEL_DASHBOARD_DESCRIPTION"
+msgstr "Очереди и инструменты, доступные вашему аккаунту."
+
+msgid "PAGE_ADMIN_PANEL_DEMO_VERSION"
+msgstr "Демо-версия"
+
+msgid "PAGE_ADMIN_PANEL_DESCRIPTION"
+msgstr "Описание"
+
+msgid "PAGE_ADMIN_PANEL_DEVELOPER_REPLY"
+msgstr "Ответ разработчика"
+
+msgid "PAGE_ADMIN_PANEL_DEVELOPER_REQUESTS"
+msgstr "Заявки разработчиков"
+
+msgid "PAGE_ADMIN_PANEL_DEVELOPER_WEBSITE"
+msgstr "Сайт разработчика"
+
+msgid "PAGE_ADMIN_PANEL_DISTRIBUTIONS"
+msgstr "Дистрибуции"
+
+msgid "PAGE_ADMIN_PANEL_DISTRIBUTION_CHANGES"
+msgstr "Изменения дистрибуций"
+
+msgid "PAGE_ADMIN_PANEL_DOWNLOAD_LINK"
+msgstr "Ссылка на скачивание"
+
+msgid "PAGE_ADMIN_PANEL_EXTREMISM"
+msgstr "Экстремизм"
+
+msgid "PAGE_ADMIN_PANEL_FIELD"
+msgstr "Поле"
+
+msgid "PAGE_ADMIN_PANEL_FILTER_APPROVED"
+msgstr "Одобрены"
+
+msgid "PAGE_ADMIN_PANEL_FILTER_REJECTED"
+msgstr "Отклонены"
+
+msgid "PAGE_ADMIN_PANEL_GROUPS"
+msgstr "Группы"
+
+msgid "PAGE_ADMIN_PANEL_HATE_SPEECH"
+msgstr "Разжигание ненависти"
+
+msgid "PAGE_ADMIN_PANEL_HIGH"
+msgstr "Высокий"
+
+msgid "PAGE_ADMIN_PANEL_HOMEPAGE_SECTIONS"
+msgstr "Блоки главной"
+
+msgid "PAGE_ADMIN_PANEL_ICON"
+msgstr "Иконка"
+
+msgid "PAGE_ADMIN_PANEL_ICON_ID"
+msgstr "ID иконки"
+
+msgid "PAGE_ADMIN_PANEL_INVITATIONS"
+msgstr "Приглашения"
+
+msgid "PAGE_ADMIN_PANEL_LEGAL_DOCUMENTS"
+msgstr "Юридические документы"
+
+msgid "PAGE_ADMIN_PANEL_LOW"
+msgstr "Низкий"
+
+msgid "PAGE_ADMIN_PANEL_LUNABOX_MANIFEST"
+msgstr "Манифест LunaBox"
+
+msgid "PAGE_ADMIN_PANEL_MALICIOUS_CONTENT"
+msgstr "Вредоносное содержание"
+
+msgid "PAGE_ADMIN_PANEL_MANUAL_MODERATION"
+msgstr "Ручная модерация"
+
+msgid "PAGE_ADMIN_PANEL_MEDIUM"
+msgstr "Средний"
+
+msgid "PAGE_ADMIN_PANEL_MODERATION"
+msgstr "Модерация"
+
+msgid "PAGE_ADMIN_PANEL_MODERATOR"
+msgstr "Модератор"
+
+msgid "PAGE_ADMIN_PANEL_MODERATOR_DASHBOARD"
+msgstr "Рабочий стол модератора"
+
+msgid "PAGE_ADMIN_PANEL_MODERATOR_NOTE"
+msgstr "Заметка модератора"
+
+msgid "PAGE_ADMIN_PANEL_NEW_APPLICATIONS"
+msgstr "Новые приложения"
+
+msgid "PAGE_ADMIN_PANEL_NEW_DISTRIBUTIONS"
+msgstr "Новые дистрибуции"
+
+msgid "PAGE_ADMIN_PANEL_NEW_TODAY"
+msgstr "Новых за сегодня"
+
+msgid "PAGE_ADMIN_PANEL_NO"
+msgstr "Нет"
+
+msgid "PAGE_ADMIN_PANEL_NOSPAM_EVENTS"
+msgstr "События noSpam"
+
+msgid "PAGE_ADMIN_PANEL_NOSPAM_RULES"
+msgstr "Правила noSpam"
+
+msgid "PAGE_ADMIN_PANEL_NOTIFICATION_BROADCAST"
+msgstr "Рассылка уведомлений"
+
+msgid "PAGE_ADMIN_PANEL_NOT_PROVIDED"
+msgstr "Не указано"
+
+msgid "PAGE_ADMIN_PANEL_NOT_SCORED"
+msgstr "Нет оценки"
+
+msgid "PAGE_ADMIN_PANEL_NO_DATE_PROVIDED"
+msgstr "Дата не указана"
+
+msgid "PAGE_ADMIN_PANEL_NO_FLAGS"
+msgstr "Нет флагов"
+
+msgid "PAGE_ADMIN_PANEL_NO_TEXT"
+msgstr "Без текста"
+
+msgid "PAGE_ADMIN_PANEL_OLDEST_REQUEST"
+msgstr "Самая старая заявка:"
+
+msgid "PAGE_ADMIN_PANEL_OPEN_QUEUE"
+msgstr "Открыть очередь"
+
+msgid "PAGE_ADMIN_PANEL_OVERVIEW"
+msgstr "Обзор"
+
+msgid "PAGE_ADMIN_PANEL_POLITICAL_AGITATION"
+msgstr "Политическая агитация"
+
+msgid "PAGE_ADMIN_PANEL_POTENTIAL_PIRACY"
+msgstr "Возможное пиратство"
+
+msgid "PAGE_ADMIN_PANEL_PRICE"
+msgstr "Цена"
+
+msgid "PAGE_ADMIN_PANEL_PRIVATE_APPLICATION"
+msgstr "Приватное приложение"
+
+msgid "PAGE_ADMIN_PANEL_PROBLEM_REPORTS"
+msgstr "Сообщения о проблемах"
+
+msgid "PAGE_ADMIN_PANEL_PROFANITY"
+msgstr "Ненормативная лексика"
+
+msgid "PAGE_ADMIN_PANEL_PROHIBITED_CONTENT"
+msgstr "Запрещённое содержание"
+
+msgid "PAGE_ADMIN_PANEL_PROPOSED_CHANGES"
+msgstr "Предлагаемые изменения"
+
+msgid "PAGE_ADMIN_PANEL_QUEUES_EMPTY_DESCRIPTION"
+msgstr "В доступных вам очередях нет заявок, ожидающих проверки."
+
+msgid "PAGE_ADMIN_PANEL_RATING"
+msgstr "Оценка"
+
+msgid "PAGE_ADMIN_PANEL_REASON_FOR_REJECTION"
+msgstr "Причина отклонения заявки"
+
+msgid "PAGE_ADMIN_PANEL_RECHECK_WITH_AI"
+msgstr "Перепроверить через ИИ"
+
+msgid "PAGE_ADMIN_PANEL_REJECTION_REASON_HELP"
+msgstr "Укажите причину, она будет отправлена пользователю в уведомлении."
+
+msgid "PAGE_ADMIN_PANEL_REJECTION_REASON_PLACEHOLDER"
+msgstr "Опишите, что нужно исправить"
+
+msgid "PAGE_ADMIN_PANEL_REJECTION_REASON_REQUIRED"
+msgstr "Укажите причину отклонения."
+
+msgid "PAGE_ADMIN_PANEL_REJECT_REQUEST"
+msgstr "Отклонить заявку"
+
+msgid "PAGE_ADMIN_PANEL_REJECT_REVIEW"
+msgstr "Отклонить отзыв"
+
+msgid "PAGE_ADMIN_PANEL_REJECT_SELECTED_REVIEWS"
+msgstr "Отклонить выбранные отзывы"
+
+msgid "PAGE_ADMIN_PANEL_REPLY_AUTHOR"
+msgstr "Автор ответа"
+
+msgid "PAGE_ADMIN_PANEL_REQUIREMENTS"
+msgstr "Требования"
+
+msgid "PAGE_ADMIN_PANEL_RESET_SEARCH_AND_FILTERS"
+msgstr "Сбросить поиск и фильтры"
+
+msgid "PAGE_ADMIN_PANEL_REVIEWS"
+msgstr "Отзывы"
+
+msgid "PAGE_ADMIN_PANEL_REVIEWS_AI_RECHECK_MESSAGE %(count)s"
+msgstr "Запущена перепроверка ИИ для %(count)s отзывов"
+
+msgid "PAGE_ADMIN_PANEL_REVIEWS_APPROVED_MESSAGE %(count)s"
+msgstr "Одобрено отзывов: %(count)s"
+
+msgid "PAGE_ADMIN_PANEL_REVIEWS_AWAITING_MODERATION"
+msgstr "Отзывы на модерации"
+
+msgid "PAGE_ADMIN_PANEL_REVIEWS_REJECTED_MESSAGE %(count)s"
+msgstr "Отклонено и удалено отзывов: %(count)s"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_APPROVED"
+msgstr "Отзыв успешно одобрен"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_DETAILS"
+msgstr "Информация об отзыве"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_IS_ALREADY_APPROVED"
+msgstr "Отзыв уже одобрен"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_NOT_FOUND"
+msgstr "Отзыв не найден"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_NO_TEXT"
+msgstr "(без текста)"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_REJECTED_AND_DELETED"
+msgstr "Отзыв отклонён и удалён"
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_REJECTION_HELP"
+msgstr "Отклонение удаляет отзыв. Откройте текст, чтобы проверить его целиком."
+
+msgid "PAGE_ADMIN_PANEL_REVIEW_STATUS"
+msgstr "Статус отзыва"
+
+msgid "PAGE_ADMIN_PANEL_RISK_SIGNALS"
+msgstr "Сигналы риска"
+
+msgid "PAGE_ADMIN_PANEL_SCREENSHOTS"
+msgstr "Скриншоты"
+
+msgid "PAGE_ADMIN_PANEL_SEARCH"
+msgstr "Поиск"
+
+msgid "PAGE_ADMIN_PANEL_SEARCH_PLACEHOLDER"
+msgstr "Введите запрос"
+
+msgid "PAGE_ADMIN_PANEL_SEARCH_SECTIONS"
+msgstr "Поиск разделов"
+
+msgid "PAGE_ADMIN_PANEL_SEARCH_SECTIONS_PLACEHOLDER"
+msgstr "Поиск разделов..."
+
+msgid "PAGE_ADMIN_PANEL_SECURITY"
+msgstr "Безопасность"
+
+msgid "PAGE_ADMIN_PANEL_SETTINGS"
+msgstr "Настройки"
+
+msgid "PAGE_ADMIN_PANEL_SITE_SETTINGS"
+msgstr "Настройки сайта"
+
+msgid "PAGE_ADMIN_PANEL_SITE_SUBHEADER"
+msgstr "Админ-панель"
+
+msgid "PAGE_ADMIN_PANEL_SITE_TITLE"
+msgstr "Панель LunaStore"
+
+msgid "PAGE_ADMIN_PANEL_SLOGAN"
+msgstr "Слоган"
+
+msgid "PAGE_ADMIN_PANEL_SPAM"
+msgstr "Спам"
+
+msgid "PAGE_ADMIN_PANEL_START_WITH_THE_OLDEST_REQUESTS"
+msgstr "Начните с самых старых заявок"
+
+msgid "PAGE_ADMIN_PANEL_STATISTICS"
+msgstr "Статистика"
+
+msgid "PAGE_ADMIN_PANEL_STATUS"
+msgstr "Статус"
+
+msgid "PAGE_ADMIN_PANEL_STATUS_APPROVED"
+msgstr "Одобрен"
+
+msgid "PAGE_ADMIN_PANEL_STATUS_PENDING"
+msgstr "На проверке"
+
+msgid "PAGE_ADMIN_PANEL_STATUS_REJECTED"
+msgstr "Отклонён"
+
+msgid "PAGE_ADMIN_PANEL_SUSPICIOUS_LINK"
+msgstr "Подозрительная ссылка"
+
+msgid "PAGE_ADMIN_PANEL_TEXT"
+msgstr "Текст"
+
+msgid "PAGE_ADMIN_PANEL_TEXT_AUTHOR_OR_APPLICATION"
+msgstr "Текст, автор или приложение"
+
+msgid "PAGE_ADMIN_PANEL_THEME_DARK"
+msgstr "Тёмная"
+
+msgid "PAGE_ADMIN_PANEL_THEME_LIGHT"
+msgstr "Светлая"
+
+msgid "PAGE_ADMIN_PANEL_THEME_SYSTEM"
+msgstr "Системная"
+
+msgid "PAGE_ADMIN_PANEL_TIMESTAMPS"
+msgstr "Временные метки"
+
+msgid "PAGE_ADMIN_PANEL_TITLE"
+msgstr "Название"
+
+msgid "PAGE_ADMIN_PANEL_TOTAL_APPLICATIONS"
+msgstr "Всего приложений"
+
+msgid "PAGE_ADMIN_PANEL_TOTAL_USERS"
+msgstr "Всего пользователей"
+
+msgid "PAGE_ADMIN_PANEL_TOXICITY"
+msgstr "Токсичность"
+
+msgid "PAGE_ADMIN_PANEL_USERS"
+msgstr "Пользователи"
+
+msgid "PAGE_ADMIN_PANEL_VERSION"
+msgstr "Версия"
+
+msgid "PAGE_ADMIN_PANEL_VIOLATION_RISK"
+msgstr "Риск нарушения"
+
+msgid "PAGE_ADMIN_PANEL_YES"
+msgstr "Да"
 
 msgid "PAGE_API_EXPIRES"
 msgstr "Истекает:"
@@ -993,6 +1635,9 @@ msgstr "Пожаловаться на приложение"
 
 msgid "PAGE_APP_ACTION_SITE"
 msgstr "Перейти на официальный сайт разработчика"
+
+msgid "PAGE_APP_ADD_TO_COLLECTION"
+msgstr "добавить"
 
 msgid "PAGE_APP_BTN_BACK"
 msgstr "Назад"
@@ -1066,6 +1711,12 @@ msgstr "Войдите, чтобы оставить оценку..."
 msgid "PAGE_APP_RATING_NO_REVIEWS"
 msgstr "Нет оценок"
 
+msgid "PAGE_APP_RATING_SELECT_REQUIRED"
+msgstr "Пожалуйста, поставьте оценку (1-5 звезд)"
+
+msgid "PAGE_APP_RATING_SUCCESS"
+msgstr "Ваша оценка сохранена."
+
 msgid "PAGE_APP_RATING_USERS"
 msgstr "Оценки пользователей"
 
@@ -1074,6 +1725,75 @@ msgstr "Ваша оценка:"
 
 msgid "PAGE_APP_RATING_YOUR_REVIEW"
 msgstr "(ваша оценка)"
+
+msgid "PAGE_APP_REVIEW_ACTION_DELETE"
+msgstr "удалить"
+
+msgid "PAGE_APP_REVIEW_ACTION_EDIT"
+msgstr "редактировать"
+
+msgid "PAGE_APP_REVIEW_ACTION_REPLY"
+msgstr "ответить на отзыв"
+
+msgid "PAGE_APP_REVIEW_APPROVED"
+msgstr "Ваш отзыв успешно опубликован."
+
+msgid "PAGE_APP_REVIEW_CONFIRM_DELETE"
+msgstr "Вы уверены, что хотите удалить этот отзыв?"
+
+msgid "PAGE_APP_REVIEW_CONFIRM_DELETE_REPLY"
+msgstr "Вы уверены, что хотите удалить ответ разработчика?"
+
+msgid "PAGE_APP_REVIEW_DEV_REPLY"
+msgstr "Ответ разработчика"
+
+msgid "PAGE_APP_REVIEW_PENDING"
+msgstr "Ваш отзыв отправлен на проверку модераторам."
+
+msgid "PAGE_APP_REVIEW_PLACEHOLDER"
+msgstr "Напишите ваш отзыв (необязательно, до 2000 символов)..."
+
+msgid "PAGE_APP_REVIEW_REJECTED_GENERIC"
+msgstr "Ваш отзыв отклонён автоматической модерацией из-за наличия недопустимой лексики или спама."
+
+msgid "PAGE_APP_REVIEW_REPLY_DELETED"
+msgstr "Ответ разработчика удалён."
+
+msgid "PAGE_APP_REVIEW_REPLY_DELETE_DENIED"
+msgstr "У вас нет прав удалять этот ответ."
+
+msgid "PAGE_APP_REVIEW_REPLY_DENIED"
+msgstr "У вас нет прав отвечать на этот отзыв."
+
+msgid "PAGE_APP_REVIEW_REPLY_EMPTY"
+msgstr "Текст ответа не может быть пустым."
+
+msgid "PAGE_APP_REVIEW_REPLY_PLACEHOLDER"
+msgstr "Напишите официальный ответ разработчика (до 2000 символов)..."
+
+msgid "PAGE_APP_REVIEW_REPLY_SUBMIT"
+msgstr "Отправить ответ"
+
+msgid "PAGE_APP_REVIEW_REPLY_SUCCESS"
+msgstr "Ответ разработчика успешно опубликован."
+
+msgid "PAGE_APP_REVIEW_REPLY_UPDATE"
+msgstr "Сохранить ответ"
+
+msgid "PAGE_APP_REVIEW_STATUS_APPROVED"
+msgstr "Отзыв одобрен"
+
+msgid "PAGE_APP_REVIEW_STATUS_PENDING"
+msgstr "Отзыв на модерации"
+
+msgid "PAGE_APP_REVIEW_STATUS_REJECTED"
+msgstr "Отзыв отклонён"
+
+msgid "PAGE_APP_REVIEW_SUBMIT_BTN"
+msgstr "Оставить отзыв"
+
+msgid "PAGE_APP_REVIEW_UPDATE_BTN"
+msgstr "Обновить отзыв"
 
 msgid "PAGE_APP_SECTION_ACTIONS"
 msgstr "Действия"
@@ -1089,6 +1809,9 @@ msgstr "Системные требования"
 
 msgid "PAGE_APP_SECTION_SCREENSHOTS"
 msgstr "Скриншоты"
+
+msgid "PAGE_APP_TO_COLLECTION"
+msgstr "в коллекцию"
 
 msgid "PAGE_BADBROSER_DESC_3"
 msgstr "Спасибо за понимание."
@@ -1149,6 +1872,204 @@ msgstr "Показывать содержимое списком"
 
 msgid "PAGE_CATEGORY_SHOWCONTENTASTILES"
 msgstr "Показывать содержимое плитками"
+
+msgid "PAGE_CLIENT_BTN_INSTALL"
+msgstr "Установить"
+
+msgid "PAGE_CLIENT_DESC_1"
+msgstr "<b>Адаптация</b> устаревших ссылок каталога Windows"
+
+msgid "PAGE_CLIENT_DESC_2"
+msgstr "<b>Быстрый поиск</b> приложения в каталоге"
+
+msgid "PAGE_CLIENT_DESC_2_1"
+msgstr "(в два клика, мы проверили)"
+
+msgid "PAGE_CLIENT_DESC_3"
+msgstr "...и <b>многое другое</b>"
+
+msgid "PAGE_CLIENT_DESC_3_1"
+msgstr "(в будущем)"
+
+msgid "PAGE_CLIENT_DISCLAIMER"
+msgstr "Предназначено для Microsoft Windows XP. Размер файла: 640 Кб. Дополнение не собирает аналитические данные.<br>Данное ПО предоставляется \"как есть\" и его установка из официальных источников <b>сугубо добровольна</b>. Доступно на русском и английском языках."
+
+msgid "PAGE_CLIENT_PAGETITLE"
+msgstr "LunaStore Integration - Приложения"
+
+msgid "PAGE_CLIENT_TITLE"
+msgstr "Интегрируйте LunaStore в свой Windows"
+
+msgid "PAGE_COLLECTION_ACTION_DELETE"
+msgstr "удалить"
+
+msgid "PAGE_COLLECTION_ACTION_EDIT"
+msgstr "редактировать"
+
+msgid "PAGE_COLLECTION_ACTION_FAVORITE"
+msgstr "в избранное"
+
+msgid "PAGE_COLLECTION_ACTION_REMOVE_APP"
+msgstr "убрать"
+
+msgid "PAGE_COLLECTION_ACTION_STATS"
+msgstr "статистика"
+
+msgid "PAGE_COLLECTION_ACTION_UNFAVORITE"
+msgstr "убрать из избранного"
+
+msgid "PAGE_COLLECTION_ACTION_VIEW"
+msgstr "просмотр"
+
+msgid "PAGE_COLLECTION_ADD_NO_CUSTOM"
+msgstr "Нет пользовательских коллекций. Создайте новую:"
+
+msgid "PAGE_COLLECTION_ADD_TITLE"
+msgstr "Добавление в коллекцию"
+
+msgid "PAGE_COLLECTION_APPS_EMPTY"
+msgstr "В этой коллекции пока нет приложений."
+
+msgid "PAGE_COLLECTION_BACK_TO_VIEW"
+msgstr "Вернуться к просмотру коллекции"
+
+msgid "PAGE_COLLECTION_BTN_ADD_APP"
+msgstr "Добавить"
+
+msgid "PAGE_COLLECTION_BTN_CANCEL"
+msgstr "Отмена"
+
+msgid "PAGE_COLLECTION_BTN_CREATE"
+msgstr "Создать новую коллекцию"
+
+msgid "PAGE_COLLECTION_BTN_DELETE"
+msgstr "Удалить"
+
+msgid "PAGE_COLLECTION_BTN_SAVE"
+msgstr "Сохранить"
+
+msgid "PAGE_COLLECTION_DATE_CREATED"
+msgstr "Дата создания:"
+
+msgid "PAGE_COLLECTION_DATE_UPDATED"
+msgstr "Обновлено"
+
+msgid "PAGE_COLLECTION_DELETE_CONFIRM_TEXT %(title)s"
+msgstr "Вы уверены, что хотите удалить коллекцию «%(title)s»?"
+
+msgid "PAGE_COLLECTION_DELETE_CONFIRM_TITLE"
+msgstr "Удаление коллекции"
+
+msgid "PAGE_COLLECTION_EDIT_TITLE"
+msgstr "Редактирование коллекции"
+
+msgid "PAGE_COLLECTION_EMPTY"
+msgstr "Коллекций пока нет."
+
+msgid "PAGE_COLLECTION_ERROR_ADD_APP"
+msgstr "Не удалось добавить приложение в коллекцию."
+
+msgid "PAGE_COLLECTION_ERROR_DELETE"
+msgstr "Не удалось удалить коллекцию."
+
+msgid "PAGE_COLLECTION_ERROR_DELETE_SYSTEM"
+msgstr "Системную коллекцию нельзя удалить."
+
+msgid "PAGE_COLLECTION_ERROR_EDIT_SYSTEM"
+msgstr "Системную коллекцию нельзя редактировать."
+
+msgid "PAGE_COLLECTION_ERROR_FAVORITE"
+msgstr "Не удалось изменить избранное."
+
+msgid "PAGE_COLLECTION_ERROR_FAVORITE_OWN"
+msgstr "Нельзя добавить свою коллекцию в избранное."
+
+msgid "PAGE_COLLECTION_ERROR_PRIVATE"
+msgstr "Эта коллекция скрыта."
+
+msgid "PAGE_COLLECTION_ERROR_REMOVE_APP"
+msgstr "Не удалось убрать приложение из коллекции."
+
+msgid "PAGE_COLLECTION_ERROR_SAVE"
+msgstr "Не удалось сохранить коллекцию."
+
+msgid "PAGE_COLLECTION_FIELD_DESC"
+msgstr "Описание"
+
+msgid "PAGE_COLLECTION_FIELD_DESC_HINT"
+msgstr "Кратко опишите, что входит в коллекцию"
+
+msgid "PAGE_COLLECTION_FIELD_PUBLIC"
+msgstr "Публичная коллекция"
+
+msgid "PAGE_COLLECTION_FIELD_TITLE"
+msgstr "Название"
+
+msgid "PAGE_COLLECTION_FIELD_TITLE_HINT"
+msgstr "Укажите название коллекции на нужных языках"
+
+msgid "PAGE_COLLECTION_LIKES_DESC"
+msgstr "Ставьте отметки «Добавить в коллекцию» на странице приложений, чтобы сохранять их себе для быстрого доступа"
+
+msgid "PAGE_COLLECTION_LIKES_TITLE"
+msgstr "Понравившиеся программы"
+
+msgid "PAGE_COLLECTION_MSG_APP_ADDED"
+msgstr "Приложение добавлено в коллекцию."
+
+msgid "PAGE_COLLECTION_MSG_APP_ALREADY"
+msgstr "Приложение уже есть в этой коллекции."
+
+msgid "PAGE_COLLECTION_MSG_APP_NOT_IN"
+msgstr "Приложения нет в этой коллекции."
+
+msgid "PAGE_COLLECTION_MSG_APP_REMOVED"
+msgstr "Приложение убрано из коллекции."
+
+msgid "PAGE_COLLECTION_MSG_DELETED"
+msgstr "Коллекция удалена."
+
+msgid "PAGE_COLLECTION_MSG_FAVORITED"
+msgstr "Коллекция добавлена в избранное."
+
+msgid "PAGE_COLLECTION_MSG_SAVED"
+msgstr "Коллекция сохранена."
+
+msgid "PAGE_COLLECTION_MSG_UNFAVORITED"
+msgstr "Коллекция убрана из избранного."
+
+msgid "PAGE_COLLECTION_STATS_30_DAYS"
+msgstr "Статистика активности за 14 дней"
+
+msgid "PAGE_COLLECTION_STATS_FAVORITES"
+msgstr "Сохранения в избранное"
+
+msgid "PAGE_COLLECTION_STATS_TOTAL_FAVORITES"
+msgstr "Всего сохранений"
+
+msgid "PAGE_COLLECTION_STATS_TOTAL_ITEM_ADDS"
+msgstr "Добавлений приложений"
+
+msgid "PAGE_COLLECTION_STATS_VIEWS"
+msgstr "Просмотры"
+
+msgid "PAGE_COLLECTION_SYSTEM_BADGE"
+msgstr "системная"
+
+msgid "PAGE_COLLECTION_TAB_LIKED"
+msgstr "Избранные коллекции"
+
+msgid "PAGE_COLLECTION_TAB_MINE"
+msgstr "Мои коллекции"
+
+msgid "PAGE_COLLECTION_TAB_STATS"
+msgstr "Статистика"
+
+msgid "PAGE_COLLECTION_TAB_VIEW"
+msgstr "Просмотр"
+
+msgid "PAGE_COLLECTION_TITLE"
+msgstr "Коллекции"
 
 msgid "PAGE_DEBUG_DESC"
 msgstr "Данная страница используется ИСКЛЮЧИТЕЛЬНО для тестирования и сбора информации для более грамотной подачи bug report'а. Если Вы видите эту страницу, это значит, что в вашем settings.py константа DEBUG = True."
@@ -1327,6 +2248,36 @@ msgstr "Файл не выбран."
 msgid "PAGE_DIST_FORM_FILE_UPLOADING"
 msgstr "Загрузка..."
 
+msgid "PAGE_DIST_FORM_LUNABOX_PATH_DESC"
+msgstr "Например: folder1/inst.exe. Путь указывается относительно содержимого zip-архива. Относится к типам «Приложение в zip-архиве» и «Установщик в zip-архиве»."
+
+msgid "PAGE_DIST_FORM_LUNABOX_PATH_REQUIRED"
+msgstr "Для типов «Приложение в zip-архиве» и «Установщик в zip-архиве» необходимо указать путь внутри архива."
+
+msgid "PAGE_DIST_FORM_LUNABOX_PATH_TITLE"
+msgstr "Путь относительно архива:"
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_APP_ZIP"
+msgstr "Приложение в zip-архиве"
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_DESC"
+msgstr "Определяет, что LunaBox должен делать с файлом."
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_FILE"
+msgstr "Другой файл (просто скачать, ничего не делать)"
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_INSTALLER"
+msgstr "Установщик (нужно запустить для установки)"
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_INSTALLER_ZIP"
+msgstr "Установщик в zip-архиве"
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_PROGRAM"
+msgstr "Автономное приложение (уже установлено, запускать напрямую)"
+
+msgid "PAGE_DIST_FORM_LUNABOX_TYPE_TITLE"
+msgstr "Тип распространения:"
+
 msgid "PAGE_DIST_FORM_SAVE"
 msgstr "Сохранить изменения"
 
@@ -1407,6 +2358,12 @@ msgstr "Загруженные версии"
 
 msgid "PAGE_DOWNLOAD_VERSION_LIST"
 msgstr "Список версий"
+
+msgid "PAGE_ERROR_BROWSER_TITLE"
+msgstr "Ошибка"
+
+msgid "PAGE_ERROR_HEADING"
+msgstr "Ошибка"
 
 msgid "PAGE_FAQ_A_ACC_BENEFITS"
 msgstr "С помощью аккаунта Вы сможете оставлять свои отзывы к приложениям, красиво заявить о себе в этом зарождающемся сообществе и загружать свои приложения в общий каталог после строгой модерации"
@@ -1543,6 +2500,9 @@ msgstr "Справочный центр"
 msgid "PAGE_FAQ_TOOLTIP_EASTEREGG"
 msgstr "КОСТЫЛИ ВЕЛОСИПЕДЫ ЙОООУ"
 
+msgid "PAGE_HOME_BROWSER_TITLE"
+msgstr "Главная"
+
 msgid "PAGE_INVITE_ADMINSTATUS"
 msgstr "Модератор"
 
@@ -1632,6 +2592,15 @@ msgstr "У Вас нет аккаунта?"
 
 msgid "PAGE_LOGIN_MAIN_TITLE"
 msgstr "Вход"
+
+msgid "PAGE_LOGIN_OR_DIVIDER"
+msgstr "или"
+
+msgid "PAGE_LOGIN_PASSPORT_BTN"
+msgstr "Войти через LunaPassport"
+
+msgid "PAGE_LOGIN_PASSPORT_PENDING_HINT"
+msgstr "Чтобы привязать LunaPassport, войдите в аккаунт LunaStore с этой почтой:"
 
 msgid "PAGE_LOGIN_PASSWORD_LABEL"
 msgstr "Пароль:"
@@ -1866,6 +2835,12 @@ msgstr "Поскольку данный пользователь был забл
 msgid "PAGE_PROFILE_BANNED_INTRO"
 msgstr "Данный пользователь был заблокирован."
 
+msgid "PAGE_PROFILE_COLLECTIONS_EMPTY"
+msgstr "У пользователя пока нет публичных коллекций."
+
+msgid "PAGE_PROFILE_COLLECTIONS_TITLE"
+msgstr "Коллекции пользователя"
+
 msgid "PAGE_PROFILE_CONTACT_INFO"
 msgstr "Контактная информация"
 
@@ -1911,6 +2886,9 @@ msgstr "участник с"
 msgid "PAGE_PROFILE_TAB_APPS"
 msgstr "Приложения"
 
+msgid "PAGE_PROFILE_TAB_COLLECTIONS"
+msgstr "Коллекции"
+
 msgid "PAGE_PROFILE_TAB_MAIN"
 msgstr "Основное"
 
@@ -1938,6 +2916,9 @@ msgstr "Есть код приглашения? Нажмите"
 msgid "PAGE_REGISTER_HAVE_INVITE_TITLE"
 msgstr "У Вас есть приглашение?"
 
+msgid "PAGE_REGISTER_HELP_CODE"
+msgstr "Оставьте поле пустым, если не имеете его"
+
 msgid "PAGE_REGISTER_HELP_EMAIL"
 msgstr "Будет использоваться для входа в аккаунт и для восстановления пароля"
 
@@ -1952,6 +2933,9 @@ msgstr "Минимум 2 символа. По имени пользовател�
 
 msgid "PAGE_REGISTER_INFO_SPLASH"
 msgstr "Создав аккаунт, вы сможете выкладывать свои приложения, оставлять отзывы к уже загруженным программам и вести собственную библиотеку избранных элементов. Регистрация открытая и бесплатная."
+
+msgid "PAGE_REGISTER_LABEL_CODE"
+msgstr "Код приглашения:"
 
 msgid "PAGE_REGISTER_LABEL_EMAIL"
 msgstr "E-mail:"
@@ -2079,6 +3063,15 @@ msgstr "Поиск не дал результатов по запросу \"%(q)
 msgid "PAGE_SEARCH_MSG_NO_RESULTS_EMPTY"
 msgstr "По вашему запросу ничего не найдено"
 
+msgid "PAGE_SEARCH_MSG_NO_USERS"
+msgstr "Пользователи по запросу «%(q)s» не найдены"
+
+msgid "PAGE_SEARCH_MSG_NO_USERS %(q)s"
+msgstr "Пользователи по запросу «%(q)s» не найдены"
+
+msgid "PAGE_SEARCH_MSG_UNAVAILABLE"
+msgstr "Поиск временно недоступен. Попробуйте позже."
+
 msgid "PAGE_SEARCH_SORT_LIST"
 msgstr "Показывать содержимое списком"
 
@@ -2088,8 +3081,35 @@ msgstr "Показывать содержимое..."
 msgid "PAGE_SEARCH_SORT_TILES"
 msgstr "Показывать содержимое плитками"
 
+msgid "PAGE_SEARCH_SUGGEST_APPS"
+msgstr "Приложения"
+
+msgid "PAGE_SEARCH_SUGGEST_USERS"
+msgstr "Пользователи"
+
+msgid "PAGE_SEARCH_TAB_APPS"
+msgstr "Приложения"
+
+msgid "PAGE_SEARCH_TAB_USERS"
+msgstr "Пользователи"
+
 msgid "PAGE_SEARCH_TITLE"
 msgstr "Поиск"
+
+msgid "PAGE_SEARCH_USERS_COUNT"
+msgstr "Найдено"
+
+msgid "PAGE_SECURITY_WARN_NEW_SESSION_DESC"
+msgstr "смена пароля и привязанной почты недоступна для новых устройств (менее 24 часов)."
+
+msgid "PAGE_SECURITY_WARN_TITLE"
+msgstr "В целях безопасности"
+
+msgid "PAGE_SETTINGS_ACTIVE_SESSIONS_DESC"
+msgstr "Устройства, с которых выполнен вход в ваш аккаунт."
+
+msgid "PAGE_SETTINGS_ACTIVITY"
+msgstr "Активность"
 
 msgid "PAGE_SETTINGS_BTN_DELETE"
 msgstr "Удалить аккаунт"
@@ -2100,11 +3120,29 @@ msgstr "Сохранить"
 msgid "PAGE_SETTINGS_BTN_UPLOAD"
 msgstr "Загрузить"
 
+msgid "PAGE_SETTINGS_CURRENT_SESSION"
+msgstr "Текущий сеанс"
+
 msgid "PAGE_SETTINGS_DELETE_WARNING"
 msgstr "Если Вы не хотите пользоваться сайтом, то имеете полное право удалить свой аккаунт. <br><br>Однако стоит понимать, что данное действие повлечёт за собой уничтожение данных профиля <b>БЕЗ возможности восстановления</b>. Доступ к управляемым страницам приложений будет потерян, а отправленные отзывы будут обезличены.<br><br>"
 
+msgid "PAGE_SETTINGS_DEV_STATUS_GET"
+msgstr "Получить"
+
 msgid "PAGE_SETTINGS_DEV_STATUS_HAS"
 msgstr "имеется"
+
+msgid "PAGE_SETTINGS_HOME_LAYOUT_COMPACT"
+msgstr "Сокращённая"
+
+msgid "PAGE_SETTINGS_HOME_LAYOUT_INFO"
+msgstr "Вы можете настроить внешний вид главной страницы между содержательной и сокращённой."
+
+msgid "PAGE_SETTINGS_HOME_LAYOUT_RICH"
+msgstr "Содержательная"
+
+msgid "PAGE_SETTINGS_HOME_LAYOUT_TITLE"
+msgstr "Вид главной страницы"
 
 msgid "PAGE_SETTINGS_HTML_TITLE"
 msgstr "Настройки аккаунта"
@@ -2169,6 +3207,33 @@ msgstr "Имя пользователя:"
 msgid "PAGE_SETTINGS_LABEL_WEBSITE"
 msgstr "Веб-сайт:"
 
+msgid "PAGE_SETTINGS_PASSPORT_CONFIRM"
+msgstr "Подтвердить привязку"
+
+msgid "PAGE_SETTINGS_PASSPORT_DESC"
+msgstr "Привяжите аккаунт LunaPassport, чтобы входить на LunaStore без пароля (через OAuth)."
+
+msgid "PAGE_SETTINGS_PASSPORT_LINK"
+msgstr "Привязать LunaPassport"
+
+msgid "PAGE_SETTINGS_PASSPORT_LINKED_AS"
+msgstr "Привязан как:"
+
+msgid "PAGE_SETTINGS_PASSPORT_PENDING"
+msgstr "Ожидает подтверждения привязки для:"
+
+msgid "PAGE_SETTINGS_PASSPORT_TITLE"
+msgstr "LunaPassport"
+
+msgid "PAGE_SETTINGS_PASSPORT_UNLINK"
+msgstr "Отвязать"
+
+msgid "PAGE_SETTINGS_PASSPORT_UNLINK_NEED_PASSWORD"
+msgstr "Сначала задайте пароль аккаунта, затем можно отвязать LunaPassport."
+
+msgid "PAGE_SETTINGS_SECTION_ACTIVE_SESSIONS"
+msgstr "Активные сеансы"
+
 msgid "PAGE_SETTINGS_SECTION_AVATAR"
 msgstr "Изменить аватар"
 
@@ -2196,11 +3261,17 @@ msgstr "Приложения"
 msgid "PAGE_SETTINGS_TAB_SECURITY"
 msgstr "Безопасность"
 
+msgid "PAGE_SETTINGS_TAB_UI"
+msgstr "Вид"
+
 msgid "PAGE_SETTINGS_TERMINATE_SESSION"
 msgstr "Завершить сеанс"
 
 msgid "PAGE_SETTINGS_TITLE"
 msgstr "Настройки"
+
+msgid "PAGE_SETTINGS_UNKNOWN_DEVICE"
+msgstr "Неизвестное устройство"
 
 msgid "PAGE_SETTINGS_WARN_USERNAME_FROZEN"
 msgstr "Имя пользователя после регистрации изменить нельзя"
@@ -2262,372 +3333,911 @@ msgstr "Неверный логин или пароль."
 msgid "VIEW_LOGIN_SUCCESS"
 msgstr "Вход выполнен успешно! Привет, %(username)s!"
 
-msgid "%(counter)s PAGE_COLLECTION_APPS_ONE"
-msgid_plural "%(counter)s PAGE_COLLECTION_APPS_MANY"
-msgstr[0] "%(counter)s приложение"
-msgstr[1] "%(counter)s приложения"
-msgstr[2] "%(counter)s приложений"
+msgid "VIEW_PASSPORT_ALREADY_LINKED_OTHER"
+msgstr "К вашему аккаунту уже привязан другой LunaPassport."
 
-msgid "%(counter)s PAGE_COLLECTION_COUNT_ONE"
-msgid_plural "%(counter)s PAGE_COLLECTION_COUNT_MANY"
-msgstr[0] "Всего %(counter)s коллекция"
-msgstr[1] "Всего %(counter)s коллекции"
-msgstr[2] "Всего %(counter)s коллекций"
+msgid "VIEW_PASSPORT_EMAIL_ALREADY_EXISTS"
+msgstr "Аккаунт с таким email уже есть. Регистрация через LunaPassport недоступна."
 
-msgid "BASE_SIDEBAR_ACCOUNT_COLLECTIONS"
-msgstr "Коллекции"
+msgid "VIEW_PASSPORT_EMAIL_EXISTS_LOGIN"
+msgstr "Аккаунт с этой почтой уже есть. Войдите в него, чтобы подтвердить привязку LunaPassport."
 
-msgid "PAGE_APP_TO_COLLECTION"
-msgstr "в коллекцию"
+msgid "VIEW_PASSPORT_EMAIL_MISMATCH"
+msgstr "Почта LunaPassport не совпадает с почтой аккаунта LunaStore. Привязка отменена."
 
-msgid "PAGE_APP_ADD_TO_COLLECTION"
-msgstr "добавить"
+msgid "VIEW_PASSPORT_INVITES_REQUIRED"
+msgstr "Регистрация только по приглашениям. Войдите в существующий аккаунт и привяжите LunaPassport в настройках."
 
-msgid "PAGE_COLLECTION_ACTION_DELETE"
-msgstr "удалить"
+msgid "VIEW_PASSPORT_LINKED_OK"
+msgstr "LunaPassport успешно привязан."
 
-msgid "PAGE_COLLECTION_ACTION_EDIT"
+msgid "VIEW_PASSPORT_LINK_LOGIN_REQUIRED"
+msgstr "Чтобы привязать LunaPassport, сначала войдите в аккаунт."
+
+msgid "VIEW_PASSPORT_NEED_ACCOUNT"
+msgstr "Войдите или зарегистрируйтесь, затем привяжите LunaPassport в настройках безопасности."
+
+msgid "VIEW_PASSPORT_NOT_LINKED"
+msgstr "LunaPassport не привязан."
+
+msgid "VIEW_PASSPORT_NO_PENDING"
+msgstr "Нет ожидающей привязки LunaPassport."
+
+msgid "VIEW_PASSPORT_OAUTH_DENIED"
+msgstr "LunaPassport отклонил вход: %(detail)s"
+
+msgid "VIEW_PASSPORT_REGISTER_BLOCKED"
+msgstr "Не удалось создать аккаунт через LunaPassport."
+
+msgid "VIEW_PASSPORT_STATE_MISMATCH"
+msgstr "Ошибка безопасности OAuth (state). Попробуйте снова."
+
+msgid "VIEW_PASSPORT_SUB_TAKEN"
+msgstr "Этот LunaPassport уже привязан к другому аккаунту LunaStore."
+
+msgid "VIEW_PASSPORT_TOKEN_FAILED"
+msgstr "Не удалось завершить вход через LunaPassport. Попробуйте позже."
+
+msgid "VIEW_PASSPORT_UNLINKED_OK"
+msgstr "LunaPassport отвязан."
+
+msgid "VIEW_PASSPORT_UNLINK_NEED_PASSWORD"
+msgstr "Нельзя отвязать LunaPassport, пока у аккаунта нет пароля. Сначала задайте пароль."
+
+msgid "SET_APP_ALLOW_COMMUNITY_DISTRIBUTIONS"
+msgstr "Разрешить сторонние дистрибуции?"
+
+msgid "SET_APP_ALLOW_COMMUNITY_DISTRIBUTIONS_TOOLTIP"
+msgstr "Пользователи со статусом разработчика смогут добавлять дистрибуции для этого приложения."
+
+msgid "COMMUNITY_DISTRIBUTIONS_ARE_NOT_ALLOWED"
+msgstr "Сторонние дистрибуции для этого приложения не разрешены."
+
+msgid "COMMUNITY_ENABLE"
+msgstr "Включить предложения"
+
+msgid "COMMUNITY_DISABLE"
+msgstr "Отключить предложения"
+
+msgid "COMMUNITY_ACCESS_TITLE"
+msgstr "Сообщество"
+
+msgid "COMMUNITY_AUTHOR"
+msgstr "Сообщество"
+
+msgid "COMMUNITY_PENDING_PROPOSAL"
+msgstr "Предложение уже ожидает модерации. Дождитесь решения."
+
+msgid "COMMUNITY_PUBLIC_APP_REQUIRED"
+msgstr "Включить участие сообщества можно только для публичного приложения без ограничений DMCA."
+
+msgid "COMMUNITY_ACCESS_SAVED"
+msgstr "Настройки участия сообщества сохранены."
+
+msgid "COMMUNITY_ACCESS_EXPLANATION"
+msgstr "Разработчики смогут предлагать изменения описания и дистрибуций. Все предложения проверяют модераторы. Вы сохраняете управление приложением. Для изменения режима подтвердите пароль и код 2FA, если она включена."
+
+msgid "COMMUNITY_RETENTION_WARNING"
+msgstr "После включения приложение нельзя удалить или сделать приватным, даже после отключения предложений. При удалении аккаунта приложение и дистрибуции останутся в каталоге без владельца."
+
+msgid "COMMUNITY_PROPOSAL_EXPLANATION"
+msgstr "Вы предлагаете изменения. Они появятся в каталоге только после одобрения модератором."
+
+msgid "COMMUNITY_PROPOSE_EDIT"
+msgstr "Предложить изменение"
+
+#: templates/del_acc.html
+#, python-format
+msgid "COMMUNITY_ACCOUNT_RETENTION_WARNING %(count)s"
+msgstr "Приложений сообщества: %(count)s"
+
+#: templates/admin_app.html
+msgid "COMMUNITY_PROTECTED_APP_NOTICE"
+msgstr "Для этого приложения уже включалась поддержка сообщества. Вы сохраняете управление, но удалить приложение или сделать его приватным нельзя, даже если предложения отключены. При удалении аккаунта приложение и его дистрибуции останутся в каталоге без владельца."
+
+#: templates/del_acc.html
+msgid "COMMUNITY_ACCOUNT_RETENTION_DESCRIPTION"
+msgstr "Останутся в каталоге без владельца вместе с дистрибуциями. Вы потеряете управление ими."
+
+
+msgid "THEME_CLASSIC_LIGHT"
+msgstr "Классическая светлая"
+
+
+msgid "THEME_CLASSIC_DARK"
+msgstr "Классическая тёмная"
+
+
+msgid "THEME_WINDOWS7"
+msgstr "Windows 7"
+
+
+msgid "PAGE_SETTINGS_THEME_TITLE"
+msgstr "Тема оформления"
+
+
+msgid "ERROR_THEME_UNSUPPORTED"
+msgstr "Для темы Windows 7 нужен браузер с поддержкой border-image и background-size: cover, а также включённый JavaScript."
+
+
+msgid "INFO_THEME_FALLBACK"
+msgstr "В этом браузере используется светлая классическая тема. Выбор Windows 7 сохранён в аккаунте."
+
+
+msgid "INFO_THEME_UPDATED"
+msgstr "Тема оформления сохранена."
+
+msgid "ACTION_APPLY"
+msgstr "Применить"
+
+msgid "ERROR_APP_PLATFORM_IN_USE"
+msgstr "Нельзя убрать платформу, которую использует один из дистрибутивов приложения."
+
+msgid "ERROR_DIST_PLATFORM_UNSUPPORTED"
+msgstr "Выберите платформу, которую поддерживает приложение."
+
+msgid "FORM_PLATFORM"
+msgstr "Платформа"
+
+msgid "FORM_PLATFORMS"
+msgstr "Платформы"
+
+msgid "FORM_PLATFORMS_HELP"
+msgstr "Удерживайте Shift, чтобы выбрать несколько платформ подряд, или Ctrl, чтобы выбрать их по отдельности."
+
+#, python-format
+msgid "PAGE_DIST_EDIT_FILE_UPLOADED %(file_id)s"
+msgstr "Файл загружен (ID: %(file_id)s)"
+
+msgid "PAGE_DIST_FORM_PLATFORM_EDIT_APP"
+msgstr "Изменить платформы приложения"
+
+msgid "PAGE_DIST_FORM_PLATFORM_PENDING_DESC"
+msgstr "Новая платформа появится здесь после одобрения изменений."
+
+msgid "PAGE_DIST_FORM_PLATFORM_PLACEHOLDER"
+msgstr "Выберите платформу…"
+
+msgid "PAGE_SEARCH_FILTER_PLATFORM_ALL"
+msgstr "Все платформы"
+
+msgid "PAGE_ADMIN_APP_TAB_RIGHTS"
+msgstr "Права"
+
+
+msgid "PAGE_ADMIN_APP_RIGHTS_TITLE"
+msgstr "Права доступа"
+
+
+msgid "PAGE_ADMIN_APP_RIGHTS_ADD"
+msgstr "добавить человека"
+
+
+msgid "PAGE_ADMIN_APP_RIGHTS_EDIT"
 msgstr "редактировать"
 
-msgid "PAGE_COLLECTION_ACTION_FAVORITE"
-msgstr "в избранное"
 
-msgid "PAGE_COLLECTION_ACTION_REMOVE_APP"
-msgstr "убрать"
+msgid "PAGE_ADMIN_APP_RIGHTS_ROLE_OWNER"
+msgstr "Владелец"
 
-msgid "PAGE_COLLECTION_ACTION_UNFAVORITE"
-msgstr "убрать из избранного"
 
-msgid "PAGE_COLLECTION_ACTION_VIEW"
-msgstr "просмотр"
+msgid "PAGE_ADMIN_APP_RIGHTS_ROLE_ADMIN"
+msgstr "Администратор"
 
-msgid "PAGE_COLLECTION_ACTION_STATS"
-msgstr "статистика"
 
-msgid "PAGE_COLLECTION_APPS_EMPTY"
-msgstr "В этой коллекции пока нет приложений."
+msgid "PAGE_ADMIN_APP_RIGHTS_ROLE_EDITOR"
+msgstr "Редактор"
 
-msgid "PAGE_COLLECTION_ADD_NO_CUSTOM"
-msgstr "Нет пользовательских коллекций. Создайте новую:"
 
-msgid "PAGE_COLLECTION_ADD_TITLE"
-msgstr "Добавление в коллекцию"
+msgid "PAGE_ADMIN_APP_RIGHTS_ROLE_NONE"
+msgstr "Никто"
 
-msgid "PAGE_COLLECTION_BTN_ADD_APP"
-msgstr "Добавить"
 
-msgid "PAGE_COLLECTION_BTN_DELETE"
-msgstr "Удалить"
+msgid "PAGE_ADMIN_APP_RIGHTS_EDIT_TITLE"
+msgstr "Редактирование прав доступа"
 
-msgid "PAGE_COLLECTION_BTN_CANCEL"
-msgstr "Отмена"
 
-msgid "PAGE_COLLECTION_EDIT_TITLE"
-msgstr "Редактирование коллекции"
+msgid "PAGE_ADMIN_APP_RIGHTS_EDIT_CURRENT"
+msgstr "Текущая роль"
 
-msgid "PAGE_COLLECTION_BTN_CREATE"
-msgstr "Создать новую коллекцию"
 
-msgid "PAGE_COLLECTION_BTN_SAVE"
+msgid "PAGE_ADMIN_APP_RIGHTS_SAVE"
 msgstr "Сохранить"
 
-msgid "PAGE_COLLECTION_DATE_CREATED"
-msgstr "Дата создания:"
 
-msgid "PAGE_COLLECTION_DATE_UPDATED"
-msgstr "Обновлено"
-
-msgid "PAGE_COLLECTION_DELETE_CONFIRM_TEXT %(title)s"
-msgstr "Вы уверены, что хотите удалить коллекцию «%(title)s»?"
-
-msgid "PAGE_COLLECTION_DELETE_CONFIRM_TITLE"
-msgstr "Удаление коллекции"
-
-msgid "PAGE_COLLECTION_EMPTY"
-msgstr "Коллекций пока нет."
-
-msgid "PAGE_COLLECTION_ERROR_ADD_APP"
-msgstr "Не удалось добавить приложение в коллекцию."
-
-msgid "PAGE_COLLECTION_ERROR_DELETE"
-msgstr "Не удалось удалить коллекцию."
-
-msgid "PAGE_COLLECTION_ERROR_DELETE_SYSTEM"
-msgstr "Системную коллекцию нельзя удалить."
-
-msgid "PAGE_COLLECTION_ERROR_EDIT_SYSTEM"
-msgstr "Системную коллекцию нельзя редактировать."
-
-msgid "PAGE_COLLECTION_ERROR_FAVORITE"
-msgstr "Не удалось изменить избранное."
-
-msgid "PAGE_COLLECTION_ERROR_FAVORITE_OWN"
-msgstr "Нельзя добавить свою коллекцию в избранное."
-
-msgid "PAGE_COLLECTION_ERROR_PRIVATE"
-msgstr "Эта коллекция скрыта."
-
-msgid "PAGE_COLLECTION_ERROR_REMOVE_APP"
-msgstr "Не удалось убрать приложение из коллекции."
-
-msgid "PAGE_COLLECTION_ERROR_SAVE"
-msgstr "Не удалось сохранить коллекцию."
-
-msgid "PAGE_COLLECTION_FIELD_TITLE"
-msgstr "Название"
-
-msgid "PAGE_COLLECTION_FIELD_TITLE_HINT"
-msgstr "Укажите название коллекции на нужных языках"
-
-msgid "PAGE_COLLECTION_FIELD_DESC"
-msgstr "Описание"
-
-msgid "PAGE_COLLECTION_FIELD_DESC_HINT"
-msgstr "Кратко опишите, что входит в коллекцию"
-
-msgid "PAGE_COLLECTION_FIELD_PUBLIC"
-msgstr "Публичная коллекция"
-
-msgid "PAGE_COLLECTION_LIKES_DESC"
-msgstr "Ставьте отметки «Добавить в коллекцию» на странице приложений, чтобы сохранять их себе для быстрого доступа"
-
-msgid "PAGE_COLLECTION_LIKES_TITLE"
-msgstr "Понравившиеся программы"
-
-msgid "PAGE_COLLECTION_MSG_APP_ADDED"
-msgstr "Приложение добавлено в коллекцию."
-
-msgid "PAGE_COLLECTION_MSG_APP_ALREADY"
-msgstr "Приложение уже есть в этой коллекции."
-
-msgid "PAGE_COLLECTION_MSG_APP_NOT_IN"
-msgstr "Приложения нет в этой коллекции."
-
-msgid "PAGE_COLLECTION_MSG_APP_REMOVED"
-msgstr "Приложение убрано из коллекции."
-
-msgid "PAGE_COLLECTION_MSG_DELETED"
-msgstr "Коллекция удалена."
-
-msgid "PAGE_COLLECTION_MSG_FAVORITED"
-msgstr "Коллекция добавлена в избранное."
-
-msgid "PAGE_COLLECTION_MSG_SAVED"
-msgstr "Коллекция сохранена."
-
-msgid "PAGE_COLLECTION_MSG_UNFAVORITED"
-msgstr "Коллекция убрана из избранного."
+msgid "PAGE_ADMIN_APP_RIGHTS_BACK"
+msgstr "Назад"
 
 
-msgid "%(counter)s PAGE_COLLECTION_SAVES_ONE"
-msgid_plural "%(counter)s PAGE_COLLECTION_SAVES_MANY"
-msgstr[0] "%(counter)s сохранение"
-msgstr[1] "%(counter)s сохранения"
-msgstr[2] "%(counter)s сохранений"
+msgid "PAGE_ADMIN_APP_RIGHTS_SAVED"
+msgstr "Права доступа сохранены."
 
-msgid "PAGE_COLLECTION_SYSTEM_BADGE"
-msgstr "системная"
 
-msgid "PAGE_COLLECTION_TAB_LIKED"
-msgstr "Избранные коллекции"
+msgid "PAGE_ADMIN_APP_RIGHTS_ADMIN_DESCRIPTION"
+msgstr "Может редактировать карточку, иконку, скриншоты, управлять версиями и смотреть статистику. Может менять приватность и разрешение отзывов. Не может управлять участниками и режимом сообщества."
 
-msgid "PAGE_COLLECTION_TAB_MINE"
-msgstr "Мои коллекции"
 
-msgid "PAGE_COLLECTION_TAB_VIEW"
-msgstr "Просмотр"
+msgid "PAGE_ADMIN_APP_RIGHTS_EDITOR_DESCRIPTION"
+msgstr "Может редактировать поля карточки и иконку, смотреть статистику. Не может управлять версиями, скриншотами, участниками и настройками доступа."
 
-msgid "PAGE_COLLECTION_TITLE"
-msgstr "Коллекции"
 
-msgid "PAGE_PROFILE_TAB_COLLECTIONS"
-msgstr "Коллекции"
+msgid "PAGE_ADMIN_APP_RIGHTS_NONE_DESCRIPTION"
+msgstr "Отзывает все права управления этим приложением."
 
-msgid "PAGE_PROFILE_COLLECTIONS_TITLE"
-msgstr "Коллекции пользователя"
 
-msgid "PAGE_PROFILE_COLLECTIONS_EMPTY"
-msgstr "У пользователя пока нет публичных коллекций."
+msgid "FORM_APP_RIGHTS_USERNAME"
+msgstr "Имя пользователя"
 
-msgid "PAGE_HOME_BROWSER_TITLE"
-msgstr "Главная"
 
-msgid "PAGE_404_BROWSER_TITLE"
-msgstr "Страница не найдена"
+msgid "FORM_APP_RIGHTS_ROLE"
+msgstr "Роль"
 
-msgid "PAGE_502_BROWSER_TITLE"
-msgstr "Что-то пошло не так..."
-msgid "PAGE_ERROR_BROWSER_TITLE"
-msgstr "Ошибка"
 
-msgid "PAGE_ERROR_HEADING"
-msgstr "Ошибка"
+msgid "ERROR_APP_RIGHTS_OWNER"
+msgstr "Нельзя изменить права владельца приложения."
 
-msgid "PAGE_400_BROWSER_TITLE"
-msgstr "Неверный запрос"
 
-msgid "PAGE_400_DEFAULT_MESSAGE"
-msgstr "Запрос не удалось обработать. Проверьте данные и попробуйте снова."
+msgid "ERROR_APP_RIGHTS_ROLE"
+msgstr "Недопустимая роль."
 
-msgid "PAGE_403_BROWSER_TITLE"
-msgstr "Доступ запрещён"
 
-msgid "PAGE_403_DEFAULT_MESSAGE"
-msgstr "У вас нет доступа к этой странице."
+msgid "ERROR_APP_RIGHTS_USER"
+msgstr "Активный незаблокированный пользователь не найден."
 
-msgid "PAGE_500_BROWSER_TITLE"
-msgstr "Внутренняя ошибка"
 
-msgid "PAGE_500_DEFAULT_MESSAGE"
-msgstr "Произошла внутренняя ошибка сервера. Попробуйте повторить попытку позже."
+#, python-format
+msgid "PAGE_ADMIN_APP_RIGHTS_COUNT_ONE %(count)s"
+msgid_plural "PAGE_ADMIN_APP_RIGHTS_COUNT_MANY %(count)s"
+msgstr[0] "%(count)s пользователь"
+msgstr[1] "%(count)s пользователя"
+msgstr[2] "%(count)s пользователей"
 
-msgid "BASE_THEME_ENABLE"
-msgstr "Включить тёмную тему"
 
-msgid "BASE_THEME_DISABLE"
-msgstr "Выключить тёмную тему"
+msgid "PAGE_ADMIN_APP_RIGHTS_ADD_TITLE"
+msgstr "Добавление участника"
 
-msgid "BASE_SIDEBAR_APP_PAGE"
+
+msgid "PAGE_ADMIN_APP_RIGHTS_CANCEL"
+msgstr "Отмена"
+
+
+msgid "PAGE_ADMIN_APP_RIGHTS_EDIT_CHOOSE_ROLE"
+msgstr "Выберите должность"
+
+
+msgid "NOTIF_APP_ACCESS_GRANTED_TITLE"
+msgstr "Вам предоставлен доступ к приложению"
+
+
+msgid "NOTIF_APP_ACCESS_GRANTED_ADMIN_DESCRIPTION"
+msgstr "Вам предоставлен доступ к приложению «%(app_name)s» с ролью администратора."
+
+
+msgid "NOTIF_APP_ACCESS_GRANTED_EDITOR_DESCRIPTION"
+msgstr "Вам предоставлен доступ к приложению «%(app_name)s» с ролью редактора."
+
+
+msgid "NOTIF_APP_ACCESS_PROMOTED_TITLE"
+msgstr "Ваша роль в приложении повышена"
+
+
+msgid "NOTIF_APP_ACCESS_PROMOTED_DESCRIPTION"
+msgstr "Ваша роль в приложении «%(app_name)s» повышена до администратора."
+
+
+msgid "NOTIF_APP_ACCESS_DEMOTED_TITLE"
+msgstr "Ваша роль в приложении понижена"
+
+
+msgid "NOTIF_APP_ACCESS_DEMOTED_DESCRIPTION"
+msgstr "Ваша роль в приложении «%(app_name)s» понижена до редактора."
+
+
+msgid "NOTIF_APP_ACCESS_REVOKED_TITLE"
+msgstr "Доступ к приложению отозван"
+
+
+msgid "NOTIF_APP_ACCESS_REVOKED_DESCRIPTION"
+msgstr "Ваш доступ к управлению приложением «%(app_name)s» отозван."
+
+#: templates/admin_app_rights_edit.html
+msgid "PAGE_ADMIN_APP_RIGHTS_EDIT_FOR"
+msgstr "Редактирование прав доступа для"
+
+#: templates/admin_app_rights_edit.html
+msgid "PAGE_ADMIN_APP_RIGHTS_APPLICATION"
 msgstr "Приложение"
 
-msgid "PAGE_ADMIN_APP_TAB_STATS"
-msgstr "Статистика"
+msgid "PAGE_FAQ_DONATE_STAR_TITLE"
+msgstr "Станьте нашей звёздочкой!"
 
-msgid "PAGE_ADMIN_APP_BACKTOAPP"
-msgstr "Вернуться к странице"
+msgid "PAGE_FAQ_DONATE_STAR_SUBTITLE"
+msgstr "Оказав нам поддержку на развитие проекта"
 
-msgid "PAGE_ADMIN_APP_STATS_30_DAYS"
-msgstr "Визуальная статистика за 14 дней"
+msgid "PAGE_FAQ_DONATE_INTRO"
+msgstr "LunaStore в первую очередь является платформой, созданной энтузиастами, следовательно, мы будем всегда очень благодарны финансовой поддержке нашего проекта. На LunaStore вряд ли будут какие-либо монетизируемые рекламные блоки, поскольку тематика сего сайта очень специфична. Но мы и не расстраиваемся :3"
 
-msgid "PAGE_ADMIN_APP_STATS_DETAILED"
-msgstr "Детальная статистика"
+msgid "PAGE_FAQ_DONATE_METHODS"
+msgstr "Ниже указаны методы, через которые Вы можете поддержать нас финансово"
 
-msgid "PAGE_ADMIN_APP_STATS_DOWNLOADS"
-msgstr "Скачивания"
+msgid "PAGE_FAQ_DONATE_BOOSTY"
+msgstr "Поддержать нас через"
 
-msgid "PAGE_ADMIN_APP_STATS_TOTAL_DOWNLOADS"
-msgstr "Количество скачиваний"
+msgid "PAGE_FAQ_DONATE_NEW_TAB"
+msgstr "нажатие на кнопку доната откроет новую вкладку"
 
-msgid "PAGE_ADMIN_APP_STATS_UNIQUE_DOWNLOADERS"
-msgstr "Уникальных пользователей, скачавших приложение"
+msgid "PAGE_FAQ_DONATE_USAGE"
+msgstr "Все деньги, полученные с финансовой поддержки LunaStore, пойдут на непосредственное развитие самого проекта (оплата хостинга, кофе для разработчиков и многое другое); а отправители получат соответствующий бейдж в профиле."
 
-msgid "PAGE_ADMIN_APP_STATS_DOWNLOADS_HINT"
-msgstr "Статистика записывается после нажатия на кнопку \"Установить\" на странице приложения"
+msgid "TG_LOG_ACCESS_ROLE_ADMIN"
+msgstr "Администратор"
 
-msgid "PAGE_ADMIN_APP_STATS_VIEWS"
-msgstr "Просмотры"
+msgid "TG_LOG_ACCESS_ROLE_EDITOR"
+msgstr "Редактор"
 
-msgid "PAGE_ADMIN_APP_STATS_TOTAL_VIEWS"
-msgstr "Всего просмотров"
+msgid "TG_LOG_ACCESS_ROLE_NONE"
+msgstr "Нет доступа"
 
-msgid "PAGE_ADMIN_APP_STATS_UNIQUE_VIEWERS"
-msgstr "Уникальных просмотров"
+msgid "TG_LOG_ACCESS_ROLE_OWNER"
+msgstr "Владелец"
 
-msgid "PAGE_ADMIN_APP_STATS_ENGAGEMENT"
-msgstr "Активность"
+msgid "TG_LOG_COMMON_ALL_ACTIVE_USERS"
+msgstr "Все активные пользователи"
 
-msgid "PAGE_ADMIN_APP_STATS_TOTAL_LIKES"
-msgstr "Количество лайков"
+msgid "TG_LOG_COMMON_DELETED_APP"
+msgstr "Удалённое приложение"
 
-msgid "PAGE_ADMIN_APP_STATS_TOTAL_RATES"
-msgstr "Количество оценок"
+msgid "TG_LOG_COMMON_NO"
+msgstr "Нет"
 
-msgid "PAGE_ADMIN_APP_STATS_TOP_COUNTRIES"
-msgstr "Топ-10 по странам за 30 дней"
+msgid "TG_LOG_COMMON_NONE"
+msgstr "нет"
 
-msgid "PAGE_ADMIN_APP_STATS_COUNTRY"
-msgstr "Страна"
+msgid "TG_LOG_COMMON_NOT_SPECIFIED"
+msgstr "Не указана"
 
-msgid "PAGE_ADMIN_APP_STATS_COUNT"
+msgid "TG_LOG_COMMON_NO_DETAILS"
+msgstr "Без подробностей"
+
+msgid "TG_LOG_COMMON_PERMANENT"
+msgstr "Навсегда"
+
+msgid "TG_LOG_COMMON_SYSTEM"
+msgstr "Система"
+
+msgid "TG_LOG_COMMON_UNKNOWN"
+msgstr "Неизвестно"
+
+#, python-format
+msgid "TG_LOG_COMMON_UNTIL"
+msgstr "до %(dt)s"
+
+msgid "TG_LOG_COMMON_YES"
+msgstr "Да"
+
+msgid "TG_LOG_DIFF_ADDED"
+msgstr "Добавлено"
+
+#, python-format
+msgid "TG_LOG_DIFF_ADDED_OBJ"
+msgstr "Добавлено: %(name)s (%(obj)s)"
+
+#, python-format
+msgid "TG_LOG_DIFF_CHANGED_FIELDS"
+msgstr "Изменены поля: %(fields)s"
+
+#, python-format
+msgid "TG_LOG_DIFF_CHANGED_OBJ"
+msgstr "Изменено %(name)s (%(obj)s): %(fields)s"
+
+#, python-format
+msgid "TG_LOG_DIFF_DELETED_OBJ"
+msgstr "Удалено: %(name)s (%(obj)s)"
+
+msgid "TG_LOG_EVENT_ADMIN_ACTION"
+msgstr "Действие в админке"
+
+msgid "TG_LOG_EVENT_ADMIN_CREATED"
+msgstr "Создание в админке"
+
+msgid "TG_LOG_EVENT_ADMIN_DELETED"
+msgstr "Удаление в админке"
+
+msgid "TG_LOG_EVENT_ADMIN_UPDATED"
+msgstr "Изменение в админке"
+
+msgid "TG_LOG_EVENT_AI_MODERATION_ERROR"
+msgstr "Сбой OpenRouter при модерации отзывов"
+
+msgid "TG_LOG_EVENT_APP_ACCESS_CHANGED"
+msgstr "Изменены права доступа к приложению"
+
+msgid "TG_LOG_EVENT_APP_CREATE_REQUEST"
+msgstr "Новая заявка: публикация приложения"
+
+msgid "TG_LOG_EVENT_APP_EDIT_REQUEST"
+msgstr "Новая заявка: правка приложения"
+
+msgid "TG_LOG_EVENT_APP_REPORT_CREATED"
+msgstr "Новая жалоба на приложение"
+
+msgid "TG_LOG_EVENT_APP_REPORT_DISMISSED"
+msgstr "Жалоба на приложение отклонена (ложная)"
+
+msgid "TG_LOG_EVENT_APP_REPORT_RESOLVED"
+msgstr "Жалоба на приложение обработана"
+
+msgid "TG_LOG_EVENT_BROADCAST_SENT"
+msgstr "Отправлена рассылка уведомлений"
+
+msgid "TG_LOG_EVENT_DEV_REQUEST_APPROVED"
+msgstr "Одобрена заявка на разработчика"
+
+msgid "TG_LOG_EVENT_DEV_REQUEST_CREATED"
+msgstr "Новая заявка на статус разработчика"
+
+msgid "TG_LOG_EVENT_DEV_REQUEST_REJECTED"
+msgstr "Отклонена заявка на разработчика"
+
+msgid "TG_LOG_EVENT_DIST_CREATE_REQUEST"
+msgstr "Новая заявка: новая версия"
+
+msgid "TG_LOG_EVENT_DIST_EDIT_REQUEST"
+msgstr "Новая заявка: правка версии"
+
+msgid "TG_LOG_EVENT_IMPERSONATION_ENDED"
+msgstr "Выход из аккаунта пользователя"
+
+msgid "TG_LOG_EVENT_IMPERSONATION_STARTED"
+msgstr "Вход под аккаунтом пользователя"
+
+#, python-format
+msgid "TG_LOG_EVENT_IP_BANS_REMOVED"
+msgstr "Снят бан по IP (бан аккаунта сохранён): %(count)s"
+
+msgid "TG_LOG_EVENT_NOSPAM_MASS_SCAN"
+msgstr "Выполнено массовое сканирование noSpam"
+
+#, python-format
+msgid "TG_LOG_EVENT_NOSPAM_RULES_DISABLED"
+msgstr "Отключены правила noSpam: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_NOSPAM_RULES_ENABLED"
+msgstr "Включены правила noSpam: %(count)s"
+
+msgid "TG_LOG_EVENT_NOSPAM_RULE_ACTION"
+msgstr "Сработало правило noSpam"
+
+msgid "TG_LOG_EVENT_NOSPAM_SHIELD_TRIGGERED"
+msgstr "Активирован режим защиты noSpam (Shield)"
+
+msgid "TG_LOG_EVENT_PROBLEM_REPORT_CREATED"
+msgstr "Новое сообщение о проблеме"
+
+msgid "TG_LOG_EVENT_PROBLEM_REPORT_DISMISSED"
+msgstr "Сообщение о проблеме отклонено (ложное)"
+
+msgid "TG_LOG_EVENT_PROBLEM_REPORT_RESOLVED"
+msgstr "Сообщение о проблеме закрыто"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_APP_CREATE"
+msgstr "Одобрена публикация приложения"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_APP_EDIT"
+msgstr "Одобрена правка приложения"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_DIST_CREATE"
+msgstr "Одобрена новая версия"
+
+msgid "TG_LOG_EVENT_REQUEST_APPROVED_DIST_EDIT"
+msgstr "Одобрена правка версии"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_APP_CREATE"
+msgstr "Автоодобрение: публикация приложения"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_APP_EDIT"
+msgstr "Автоодобрение: правка приложения"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_DIST_CREATE"
+msgstr "Автоодобрение: новая версия"
+
+msgid "TG_LOG_EVENT_REQUEST_AUTO_APPROVED_DIST_EDIT"
+msgstr "Автоодобрение: правка версии"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_APP_CREATE"
+msgstr "Отклонена публикация приложения"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_APP_EDIT"
+msgstr "Отклонена правка приложения"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_DIST_CREATE"
+msgstr "Отклонена новая версия"
+
+msgid "TG_LOG_EVENT_REQUEST_REJECTED_DIST_EDIT"
+msgstr "Отклонена правка версии"
+
+#, python-format
+msgid "TG_LOG_EVENT_REVIEWS_APPROVED"
+msgstr "Одобрено отзывов: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_REVIEWS_REJECTED"
+msgstr "Отклонено и удалено отзывов: %(count)s"
+
+msgid "TG_LOG_EVENT_REVIEW_AI_SECURITY_BLOCK"
+msgstr "ИИ-фильтр заблокировал попытку инъекции в отзыве"
+
+msgid "TG_LOG_EVENT_REVIEW_APPROVED"
+msgstr "Отзыв одобрен"
+
+msgid "TG_LOG_EVENT_REVIEW_PENDING"
+msgstr "Отзыв отправлен на проверку"
+
+msgid "TG_LOG_EVENT_REVIEW_REJECTED"
+msgstr "Отзыв отклонён и удалён"
+
+msgid "TG_LOG_EVENT_SETTING_CHANGED"
+msgstr "Изменена настройка сайта"
+
+msgid "TG_LOG_EVENT_STAFF_LOGIN_FAILED"
+msgstr "Неудачная попытка входа сотрудника"
+
+msgid "TG_LOG_EVENT_STAFF_LOGIN_SUCCESS"
+msgstr "Вход сотрудника в систему"
+
+msgid "TG_LOG_EVENT_TEST_MESSAGE"
+msgstr "Тестовое сообщение Telegram-логгера"
+
+#, python-format
+msgid "TG_LOG_EVENT_TRASH_HARD_DELETED"
+msgstr "Окончательно удалено из БД: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_TRASH_RESTORED"
+msgstr "Восстановлено из корзины: %(count)s"
+
+#, python-format
+msgid "TG_LOG_EVENT_USERS_UNBANNED"
+msgstr "Снята блокировка с пользователей: %(count)s"
+
+msgid "TG_LOG_EVENT_USER_2FA_DISABLED"
+msgstr "Принудительно отключена 2FA"
+
+msgid "TG_LOG_EVENT_USER_BANNED"
+msgstr "Пользователь заблокирован"
+
+msgid "TG_LOG_EVENT_USER_REGISTERED"
+msgstr "Новый пользователь зарегистрировался"
+
+msgid "TG_LOG_FIELD_ABOUT"
+msgstr "О себе"
+
+msgid "TG_LOG_FIELD_ACCOUNT"
+msgstr "Аккаунт"
+
+msgid "TG_LOG_FIELD_ACTION"
+msgstr "Действие"
+
+msgid "TG_LOG_FIELD_ACTOR"
+msgstr "Сотрудник"
+
+msgid "TG_LOG_FIELD_ADMIN_URL"
+msgstr "URL админки"
+
+msgid "TG_LOG_FIELD_AI_SCORE"
+msgstr "ИИ-оценка"
+
+msgid "TG_LOG_FIELD_APP"
+msgstr "Приложение"
+
+msgid "TG_LOG_FIELD_AUTHOR"
+msgstr "Автор"
+
+msgid "TG_LOG_FIELD_COUNT"
 msgstr "Количество"
 
-msgid "PAGE_ADMIN_APP_STATS_SHARE"
-msgstr "Доля"
+msgid "TG_LOG_FIELD_DESCRIPTION"
+msgstr "Описание"
 
-msgid "PAGE_ADMIN_APP_STATS_TOP_OS"
-msgstr "Топ-10 по операционным системам за 30 дней"
+msgid "TG_LOG_FIELD_DETAILS"
+msgstr "Детали"
 
-msgid "PAGE_ADMIN_APP_STATS_OS"
-msgstr "Операционная система"
+msgid "TG_LOG_FIELD_DURATION"
+msgstr "Срок"
 
-msgid "PAGE_ADMIN_APP_STATS_DISTRIBUTIONS"
-msgstr "Скачивания по дистрибуциям (версиям)"
+msgid "TG_LOG_FIELD_EMAIL"
+msgstr "Email"
 
-msgid "PAGE_ADMIN_APP_STATS_DIST_GENERAL"
-msgstr "Основная"
+msgid "TG_LOG_FIELD_ENTRYPOINT"
+msgstr "Точка входа"
 
-msgid "PAGE_ADMIN_APP_STATS_NO_DATA"
-msgstr "Нет данных"
+msgid "TG_LOG_FIELD_ERROR"
+msgstr "Ошибка"
 
-msgid "PAGE_COLLECTION_TAB_STATS"
-msgstr "Статистика"
+msgid "TG_LOG_FIELD_FILTER"
+msgstr "Фильтр"
 
-msgid "PAGE_COLLECTION_BACK_TO_VIEW"
-msgstr "Вернуться к просмотру коллекции"
+msgid "TG_LOG_FIELD_FLAGS"
+msgstr "Флаги"
 
-msgid "PAGE_COLLECTION_STATS_30_DAYS"
-msgstr "Статистика активности за 14 дней"
+msgid "TG_LOG_FIELD_GITHUB"
+msgstr "GitHub"
 
-msgid "PAGE_COLLECTION_STATS_VIEWS"
-msgstr "Просмотры"
+msgid "TG_LOG_FIELD_HTTP_CODE"
+msgstr "Код HTTP"
 
-msgid "PAGE_COLLECTION_STATS_FAVORITES"
-msgstr "Сохранения в избранное"
+msgid "TG_LOG_FIELD_IP"
+msgstr "IP-адрес"
 
-msgid "PAGE_COLLECTION_STATS_TOTAL_FAVORITES"
-msgstr "Всего сохранений"
+msgid "TG_LOG_FIELD_IP_BAN"
+msgstr "Бан по IP"
 
-msgid "PAGE_COLLECTION_STATS_TOTAL_ITEM_ADDS"
-msgstr "Добавлений приложений"
+msgid "TG_LOG_FIELD_ISSUED_BY"
+msgstr "Выдал"
 
+msgid "TG_LOG_FIELD_LANGUAGE"
+msgstr "Язык"
 
-msgid "PAGE_SETTINGS_DEV_STATUS_GET"
-msgstr "Получить"
+msgid "TG_LOG_FIELD_LEVEL"
+msgstr "Тип"
 
-msgid "PAGE_SETTINGS_SECTION_ACTIVE_SESSIONS"
-msgstr "Активные сеансы"
+msgid "TG_LOG_FIELD_MATCHED"
+msgstr "Совпадение"
 
-msgid "PAGE_SETTINGS_ACTIVE_SESSIONS_DESC"
-msgstr "Устройства, с которых выполнен вход в ваш аккаунт."
+msgid "TG_LOG_FIELD_MESSAGE"
+msgstr "Сообщение"
 
-msgid "PAGE_SETTINGS_UNKNOWN_DEVICE"
-msgstr "Неизвестное устройство"
+msgid "TG_LOG_FIELD_MODERATOR"
+msgstr "Модератор"
 
-msgid "PAGE_SETTINGS_ACTIVITY"
-msgstr "Активность"
+msgid "TG_LOG_FIELD_NEW_VALUE"
+msgstr "Стало"
 
-msgid "PAGE_SETTINGS_CURRENT_SESSION"
-msgstr "Текущий сеанс"
+msgid "TG_LOG_FIELD_NOTE"
+msgstr "Примечание"
 
-msgid "PAGE_SECURITY_WARN_TITLE"
-msgstr "В целях безопасности"
+msgid "TG_LOG_FIELD_OBJECT"
+msgstr "Объект"
 
-msgid "PAGE_SECURITY_WARN_NEW_SESSION_DESC"
-msgstr "смена пароля и привязанной почты недоступна для новых устройств (менее 24 часов)."
+msgid "TG_LOG_FIELD_OLD_VALUE"
+msgstr "Было"
 
-msgid "PAGE_CLIENT_PAGETITLE"
-msgstr "LunaStore Integration - Приложения"
+msgid "TG_LOG_FIELD_ORIGIN"
+msgstr "Источник"
 
-msgid "PAGE_CLIENT_TITLE"
-msgstr "Интегрируйте LunaStore в свой Windows"
+msgid "TG_LOG_FIELD_PLATFORMS"
+msgstr "Платформы"
 
-msgid "PAGE_CLIENT_DESC_1"
-msgstr "<b>Адаптация</b> устаревших ссылок каталога Windows"
+msgid "TG_LOG_FIELD_RATING"
+msgstr "Оценка"
 
-msgid "PAGE_CLIENT_DESC_2"
-msgstr "<b>Быстрый поиск</b> приложения в каталоге"
+msgid "TG_LOG_FIELD_REASON"
+msgstr "Причина"
 
-msgid "PAGE_CLIENT_DESC_2_1"
-msgstr "(в два клика, мы проверили)"
+msgid "TG_LOG_FIELD_RECIPIENTS"
+msgstr "Получатели"
 
-msgid "PAGE_CLIENT_DESC_3"
-msgstr "...и <b>многое другое</b>"
+msgid "TG_LOG_FIELD_REPORTER"
+msgstr "Отправитель"
 
-msgid "PAGE_CLIENT_DESC_3_1"
-msgstr "(в будущем)"
+msgid "TG_LOG_FIELD_RESULT"
+msgstr "Итог"
 
-msgid "PAGE_CLIENT_DISCLAIMER"
-msgstr "Предназначено для Microsoft Windows XP. Размер файла: 640 Кб. Дополнение не собирает аналитические данные.<br>Данное ПО предоставляется \"как есть\" и его установка из официальных источников <b>сугубо добровольна</b>. Доступно на русском и английском языках."
+msgid "TG_LOG_FIELD_REVIEW_TEXT"
+msgstr "Текст отзыва"
 
-msgid "PAGE_CLIENT_BTN_INSTALL"
-msgstr "Установить"
+msgid "TG_LOG_FIELD_ROLE"
+msgstr "Роль"
+
+msgid "TG_LOG_FIELD_RULE"
+msgstr "Правило"
+
+msgid "TG_LOG_FIELD_SECTION"
+msgstr "Раздел"
+
+msgid "TG_LOG_FIELD_SETTING"
+msgstr "Параметр"
+
+msgid "TG_LOG_FIELD_SOURCE"
+msgstr "Способ"
+
+msgid "TG_LOG_FIELD_STATUS"
+msgstr "Статус"
+
+msgid "TG_LOG_FIELD_TARGET_USER"
+msgstr "Кому"
+
+msgid "TG_LOG_FIELD_TITLE"
+msgstr "Название"
+
+msgid "TG_LOG_FIELD_TRIGGER"
+msgstr "Триггер"
+
+msgid "TG_LOG_FIELD_USER"
+msgstr "Пользователь"
+
+msgid "TG_LOG_FIELD_VERSION"
+msgstr "Версия"
+
+msgid "TG_LOG_LINK_OPEN_ADMIN"
+msgstr "Открыть в админке"
+
+msgid "TG_LOG_LINK_OPEN_BAN"
+msgstr "Открыть бан в админке"
+
+msgid "TG_LOG_LINK_OPEN_LIST"
+msgstr "Открыть раздел в админке"
+
+msgid "TG_LOG_LINK_OPEN_REPORT"
+msgstr "Открыть жалобу в админке"
+
+msgid "TG_LOG_LINK_OPEN_REQUEST"
+msgstr "Открыть заявку в админке"
+
+msgid "TG_LOG_LINK_OPEN_REVIEW"
+msgstr "Проверить отзыв в админке"
+
+msgid "TG_LOG_LINK_OPEN_SITE"
+msgstr "На сайте"
+
+msgid "TG_LOG_LINK_OPEN_USER"
+msgstr "Открыть пользователя в админке"
+
+msgid "TG_LOG_MODEL_APPCREATEREQUESTS"
+msgstr "Заявка на приложение"
+
+msgid "TG_LOG_MODEL_APPEDITREQUESTS"
+msgstr "Заявка на правку приложения"
+
+msgid "TG_LOG_MODEL_APPLICATION"
+msgstr "Приложение"
+
+msgid "TG_LOG_MODEL_APPLICATIONACCESS"
+msgstr "Права доступа к приложению"
+
+msgid "TG_LOG_MODEL_APPREPORTREQUESTS"
+msgstr "Жалоба на приложение"
+
+msgid "TG_LOG_MODEL_BADGE"
+msgstr "Бейдж"
+
+msgid "TG_LOG_MODEL_BANNER"
+msgstr "Баннер"
+
+msgid "TG_LOG_MODEL_BLACKLISTEDUSERNAME"
+msgstr "Запрещённый ник"
+
+msgid "TG_LOG_MODEL_CATEGORY"
+msgstr "Категория"
+
+msgid "TG_LOG_MODEL_COLLECTION"
+msgstr "Коллекция"
+
+msgid "TG_LOG_MODEL_COLLECTIONFAVORITE"
+msgstr "Избранная коллекция"
+
+msgid "TG_LOG_MODEL_DEVREQUESTSMODEL"
+msgstr "Заявка на разработчика"
+
+msgid "TG_LOG_MODEL_DISTRIBUTION"
+msgstr "Дистрибуция"
+
+msgid "TG_LOG_MODEL_DISTRIBUTIONCREATEREQUESTS"
+msgstr "Заявка на дистрибуцию"
+
+msgid "TG_LOG_MODEL_DISTRIBUTIONEDITREQUESTS"
+msgstr "Заявка на правку дистрибуции"
+
+msgid "TG_LOG_MODEL_GROUP"
+msgstr "Группа прав"
+
+msgid "TG_LOG_MODEL_HOMECATEGORYBLOCK"
+msgstr "Блок категории на главной"
+
+msgid "TG_LOG_MODEL_INVITETOKEN"
+msgstr "Инвайт-токен"
+
+msgid "TG_LOG_MODEL_LEGALDOCUMENT"
+msgstr "Правовой документ"
+
+msgid "TG_LOG_MODEL_LUNAPASSPORTLINK"
+msgstr "Привязка LunaPassport"
+
+msgid "TG_LOG_MODEL_NOSPAMEVENT"
+msgstr "Событие noSpam"
+
+msgid "TG_LOG_MODEL_NOSPAMRULE"
+msgstr "Правило noSpam"
+
+msgid "TG_LOG_MODEL_OIDCIDENTITY"
+msgstr "OIDC-профиль"
+
+msgid "TG_LOG_MODEL_PENDINGREVIEW"
+msgstr "Отзыв на проверке"
+
+msgid "TG_LOG_MODEL_PLATFORM"
+msgstr "Платформа"
+
+msgid "TG_LOG_MODEL_PROBLEMREPORTREQUESTS"
+msgstr "Сообщение о проблеме"
+
+msgid "TG_LOG_MODEL_REVIEW"
+msgstr "Отзыв"
+
+msgid "TG_LOG_MODEL_USER"
+msgstr "Пользователь"
+
+msgid "TG_LOG_MODEL_USERACTIVITYLOG"
+msgstr "Журнал активности"
+
+msgid "TG_LOG_MODEL_USERBAN"
+msgstr "Блокировка пользователя"
+
+msgid "TG_LOG_NOSPAM_ACTION_BAN"
+msgstr "Бан"
+
+msgid "TG_LOG_NOSPAM_ACTION_DELETE"
+msgstr "Удаление"
+
+msgid "TG_LOG_NOSPAM_ACTION_LOG"
+msgstr "Только лог"
+
+msgid "TG_LOG_NOTE_AI_FALLBACK_PENDING"
+msgstr "Новые текстовые отзывы временно направляются в ручную очередь"
+
+#, python-format
+msgid "TG_LOG_NOTE_MASS_SCAN_STATS"
+msgstr "обработано: %(processed)s, забанено: %(banned)s, удалено: %(deleted)s, в лог: %(logged)s"
+
+msgid "TG_LOG_NOTE_REVIEW_AI_DISABLED"
+msgstr "ИИ-модерация отключена"
+
+msgid "TG_LOG_NOTE_REVIEW_MANUAL_QUEUE"
+msgstr "Ручная очередь модерации"
+
+#, python-format
+msgid "TG_LOG_NOTE_SHIELD_DURATION"
+msgstr "Блокировка на %(minutes)s мин."
+
+msgid "TG_LOG_NOTE_TEST_OK"
+msgstr "Доставка работает, ссылки и перевод настроены корректно."
+
+msgid "TG_LOG_NOTE_TRUSTED_AUTO_APPROVED"
+msgstr "Доверенный автор — опубликовано без ручной проверки"
+
+msgid "TG_LOG_REG_SOURCE_LUNAPASSPORT"
+msgstr "LunaPassport OAuth"
+
+msgid "TG_LOG_REG_SOURCE_SITE"
+msgstr "Регистрация на сайте"
+
+msgid "TG_LOG_REPORT_REASON_1"
+msgstr "Вредоносное ПО"
+
+msgid "TG_LOG_REPORT_REASON_2"
+msgstr "Неверные данные или не работает"
+
+msgid "TG_LOG_REPORT_REASON_3"
+msgstr "Другое"
+
+msgid "TG_LOG_REQUEST_ORIGIN_ADMIN"
+msgstr "администратор приложения"
+
+msgid "TG_LOG_REQUEST_ORIGIN_COMMUNITY"
+msgstr "сообщество"
+
+msgid "TG_LOG_REQUEST_ORIGIN_EDITOR"
+msgstr "редактор приложения"
+
+msgid "TG_LOG_REQUEST_ORIGIN_OWNER"
+msgstr "владелец"
+
+msgid "TG_LOG_SHIELD_TRIGGER_EMAIL_DOMAIN"
+msgstr "Флуд по домену email"
+
+msgid "TG_LOG_SHIELD_TRIGGER_IP"
+msgstr "Флуд с IP"
+
+msgid "TG_LOG_SHIELD_TRIGGER_USER_AGENT"
+msgstr "Повторяющийся User-Agent"

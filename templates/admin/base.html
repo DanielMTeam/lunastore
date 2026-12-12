@@ -1,0 +1,140 @@
+{% load i18n static %}
+{% get_available_languages as AVAILABLE_LANGUAGES %}
+{% get_current_language as LANGUAGE_CODE %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'ru' }}"{% if selected_theme == "classic_dark" %} class="theme-classic-dark"{% endif %}>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %}</title>
+    {% block blockbots %}<meta name="robots" content="NONE,NOARCHIVE">{% endblock %}
+    <link rel="shortcut icon" href="{% static 'favicon.ico' %}">
+
+    <link rel="stylesheet" href="{% static 'css/main.css' %}">
+    <link rel="stylesheet" href="{% static 'css/profile.css' %}">
+    <link rel="stylesheet" href="{% static 'css/settings.css' %}">
+    <link rel="stylesheet" href="{% static 'css/tabs.css' %}">
+    <link rel="stylesheet" href="{% static 'css/add_ui.css' %}">
+    {% block extrastyle %}{% endblock %}
+    {% if selected_theme == 'classic_dark' %}
+    <link rel="stylesheet" id="darkthm-css" href="{% static selected_theme_css %}">
+    {% endif %}
+    <script id="site-theme-config" type="text/javascript"
+            data-theme="{{ selected_theme }}"
+            data-theme-css="{% if selected_theme_css %}{% static selected_theme_css %}{% endif %}"
+            src="{% static 'js/themes.js' %}"></script>
+    {% block extrahead %}{% endblock %}
+    <link rel="stylesheet" href="{% static 'css/admin_luna.css' %}">
+</head>
+<body class="luna-admin{% if is_popup %} luna-admin-popup popup{% endif %} {% block bodyclass %}{% endblock %}">
+<div class="container">
+    {% if not is_popup %}
+    <div class="dm_menu">
+        <div class="luna-dm-bar">
+            <div class="luna-dm-group">
+                {% if user.is_authenticated %}
+                    <span>{% trans "BASE_AUTHLIKE" %} <b>{{ user.get_username }}</b></span>
+                    <span>-</span>
+                    {% if user.has_usable_password %}
+                        <a href="{% url 'admin:password_change' %}">{% translate 'Change password' %}</a>
+                        <span>-</span>
+                    {% endif %}
+                    <form id="logout-form" method="post" action="{% url 'admin:logout' %}" class="luna-dm-lang-form">
+                        {% csrf_token %}
+                        <button type="submit" class="luna-dm-lang-btn">{% trans "BASE_LOGOUTBTN" %}</button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'admin:login' %}">{% trans "BASE_LOGINBTN" %}</a>
+                {% endif %}
+                <span>|</span>
+                <a href="{{ luna_site_url|default:'/' }}">{% translate 'View site' %}</a>
+                {% if environment_label %}
+                    <span>|</span>
+                    <span class="luna-env-pill luna-env-{{ environment_level|default:'prod' }}">{{ environment_label }}</span>
+                {% endif %}
+            </div>
+            <div class="luna-dm-group">
+                {% for lang_code, lang_name in AVAILABLE_LANGUAGES %}
+                    {% if lang_code == LANGUAGE_CODE %}
+                        <b>{{ lang_name }}</b>
+                    {% else %}
+                        {% include "admin/includes/language_form.html" with language_code=lang_code language_label=lang_name redirect_to=request.get_full_path %}
+                    {% endif %}
+                    {% if not forloop.last %}<span>-</span>{% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="header">
+        <a href="{{ luna_site_url|default:'/index.php' }}" title="{% trans 'BASE_SIDEBAR_CATEGORIES_HOME' %}">
+            <div class="ls_dm_logo"></div>
+        </a>
+        <div class="rl_l">
+            <h1 class="txtr"><a href="{% url 'admin:index' %}" class="luna-header-title-link">{% block branding %}LunaStore Admin{% endblock %}</a></h1>
+            <div class="subtitle txtr">{% trans "PAGE_ADMIN_PANEL_SITE_SUBHEADER" %}</div>
+        </div>
+        {% block nav-global %}{% endblock %}
+    </div>
+    <div class="headerline"></div>
+    {% endif %}
+
+    <div class="main">
+        {% block nav-sidebar %}
+            {% if not is_popup and user.is_authenticated and user.is_staff %}
+                <div class="sidebar">
+                    {% include "admin/includes/sidebar.html" %}
+                </div>
+            {% endif %}
+        {% endblock %}
+
+        <div class="content" id="content">
+            {% if not is_popup %}
+                {% block breadcrumbs %}{% endblock %}
+            {% endif %}
+
+            {% block messages %}
+                {% if messages %}
+                <div class="splash">
+                    {% for message in messages %}
+                    <div class="{% if 'error' in message.tags %}error_splash{% elif 'success' in message.tags %}good_splash{% elif 'warning' in message.tags %}alert_splash{% else %}info_splash{% endif %}">
+                        <div class="{% if 'error' in message.tags %}error_icon_small{% elif 'success' in message.tags %}good_icon_small{% elif 'warning' in message.tags %}warning_icon_small{% else %}info_icon_small{% endif %}"></div>
+                        <div class="splash_text">{{ message|capfirst }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            {% endblock %}
+
+            {% block pretitle %}{% endblock %}
+
+            {% block page_header %}
+            <div class="luna-page-header">
+                <div>
+                    {% block content_title %}{% if title %}<h1>{{ title }}</h1>{% endif %}{% endblock %}
+                    {% block content_subtitle %}{% if subtitle %}<div class="luna-muted">{{ subtitle }}</div>{% endif %}{% endblock %}
+                </div>
+                {% block object-tools %}{% endblock %}
+            </div>
+            {% endblock %}
+
+            {% block content %}
+                {{ content }}
+            {% endblock %}
+            {% block sidebar %}{% endblock %}
+        </div>
+    </div>
+
+    {% if not is_popup %}
+    {% block footer %}
+    <div class="footer">
+        <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
+            <span>LunaStore Admin</span>
+            <span>{% trans "BASE_FOOTER_TEXT_1" %} {% now "Y" %}</span>
+        </div>
+    </div>
+    {% endblock %}
+    {% endif %}
+</div>
+</body>
+</html>

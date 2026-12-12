@@ -38,6 +38,25 @@ services:
             retries: 5
             start_period: 20s
 
+    meilisearch:
+        image: getmeili/meilisearch:v1.53
+        restart: unless-stopped
+        environment:
+            MEILI_ENV: development
+            MEILI_MASTER_KEY: ${MEILI_MASTER_KEY:-dev-master-key}
+            # Allows in-place DB upgrade when the Meilisearch image version changes.
+            MEILI_UPGRADE_DB: "true"
+        volumes:
+            - meili_data:/meili_data
+        ports:
+            - "7700:7700"
+        healthcheck:
+            test: ["CMD-SHELL", "wget --no-verbose --spider http://127.0.0.1:7700/health || exit 1"]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 30s
+
     db:
         image: postgres:18-alpine
         container_name: lunastore_db
@@ -88,7 +107,7 @@ services:
     admin:
         build: .
         container_name: lunastore_admin
-        command: python manage.py runserver 0.0.0.0:8088
+        command: python manage.py runserver 0.0.0.0:8088 --nostatic
         environment:
             DJANGO_ROOT_URLCONF: lunastore.urls_private
         ports:
@@ -96,17 +115,19 @@ services:
         depends_on:
             db:
                 condition: service_healthy
+            meilisearch:
+                condition: service_healthy
         env_file:
             - .env
         volumes:
             - .:/app
-            - static_volume:/app/staticfiles_build
+            - static_volume:/app/static
             - ./media:/root/lunastore/media
 
     web:
         build: .
         container_name: lunastore_web
-        command: python manage.py runserver 0.0.0.0:9088
+        command: python manage.py runserver 0.0.0.0:9088 --nostatic
         env_file:
             - .env
         ports:
@@ -114,9 +135,11 @@ services:
         depends_on:
             db:
                 condition: service_healthy
+            meilisearch:
+                condition: service_healthy
         volumes:
             - .:/app
-            - static_volume:/app/staticfiles_build
+            - static_volume:/app/static
             - ./media:/root/lunastore/media
 
     api:
@@ -132,9 +155,26 @@ services:
         depends_on:
             db:
                 condition: service_healthy
+            meilisearch:
+                condition: service_healthy
         volumes:
             - .:/app
-            - static_volume:/app/staticfiles_build
+            - static_volume:/app/static
+            - ./media:/root/lunastore/media
+
+    worker:
+        build: .
+        container_name: lunastore_worker
+        command: python manage.py run_tasks_worker --continuous --interval 1.0
+        env_file:
+            - .env
+        depends_on:
+            db:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+        volumes:
+            - .:/app
             - ./media:/root/lunastore/media
 
 volumes:
@@ -143,3 +183,4 @@ volumes:
     pg_data:
     redis_data:
     clickhouse_data:
+    meili_data:

@@ -1,6 +1,12 @@
-from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+from apps.marketplace.services.visibility import public_app_filter
+import time
+from uuid import UUID
+from apps.user.models import APISession
 from django.contrib.sessions.models import Session
-from .middleware import BlockBannedIP
+from .services.bans import active_bans, is_ip_banned
+from .services.login_security import (
+    TOTP_WINDOW, allow_password_attempt, allow_totp_attempt, clear_totp_challenge, start_totp_challenge, verify_totp,
+)
 from datetime import timedelta
 from .models import UserSession
 from .decorators import require_modern_browser
@@ -11,7 +17,6 @@ from .models import (
     InviteToken,
     User,
     UserActivityLog,
-    UserBan,
 )
 import io
 import re
@@ -27,8 +32,9 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import Group
-from django.http import FileResponse, Http404, JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
+from django.shortcuts import redirect, render
+from apps.core.objects import get_integer_object_or_404
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
@@ -60,7 +66,7 @@ from .forms import (
     CustomPasswordResetForm,
 )
 from django.utils.decorators import method_decorator
-from apps.core.utils import get_client_ip
+from apps.core.utils import get_client_ip, get_country_from_request, get_ip_limit_key
 from .services.antispam import AntiSpamService, NoSpamContext
 
 logger = logging.getLogger("user")
@@ -89,7 +95,7 @@ def _run_nospam(
         user_agent=request.META.get("HTTP_USER_AGENT", ""),
         invite_code=invite_code,
         user=user,
-        extra={"path": request.path},
+        extra={"path": request.path, "country_code": get_country_from_request(request)},
     )
     try:
         return AntiSpamService.evaluate_and_apply(
@@ -102,11 +108,18 @@ def _run_nospam(
         return None
 
 
-def get_real_ip(group, request):
-    return get_client_ip(request)
+def _login_template_context(request, next_url=None, **extra):
+    from apps.user.services import lunapassport as passport_svc
+    ctx = {
+        "next": next_url,
+        "lunapassport_enabled": passport_svc.is_enabled(),
+        "pending_passport": passport_svc.get_pending_profile(request),
+    }
+    ctx.update(extra)
+    return ctx
 
 
-@method_decorator(ratelimit(key=get_real_ip,
+@method_decorator(ratelimit(key=get_ip_limit_key,
                   rate='15/h', block=True), name='post')
 @method_decorator(ratelimit(key='post:email',
                   rate='10/h', block=True), name='post')
@@ -122,22 +135,8 @@ def login(request):
     ip = get_client_ip(request)
     user_agent = request.META.get('HTTP_USER_AGENT', '')
 
-    if ip in BlockBannedIP.get_banned_set():
-        return render(
-            request, "banned_ip.html", {
-                "admin_email": settings.ADMIN_EMAIL}, status=403)
-
-    active_ip_bans = UserBan.objects.filter(ip=ip, ban_by_ip=True)
-    for ip_ban in active_ip_bans:
-        if ip_ban.is_permanent or (
-            ip_ban.expires_at and ip_ban.expires_at > timezone.now()
-        ):
-            return render(
-                request,
-                "banned_ip.html",
-                {"admin_email": settings.ADMIN_EMAIL},
-                status=403,
-            )
+    if is_ip_banned(ip):
+        return render(request, "banned_ip.html", {"admin_email": settings.ADMIN_EMAIL}, status=403)
 
     if request.user.is_authenticated:
         return redirect("home")
@@ -148,6 +147,10 @@ def login(request):
         username_val = request.POST.get(
             "login") or request.POST.get("username")
         password_val = request.POST.get("password")
+        if not allow_password_attempt(request, username_val):
+            messages.error(request, _("ERROR_RATE_LIMIT_EXCEEDED"))
+            return render(request, "login_splash.html", _login_template_context(request, next_url), status=429)
+        clear_totp_challenge(request)
         nospam_decision = _run_nospam(
             request=request,
             entrypoint="login",
@@ -155,10 +158,14 @@ def login(request):
         )
         if nospam_decision and nospam_decision.should_block:
             messages.error(request, _("VIEW_LOGIN_INVALID_CREDENTIALS"))
-            return render(request, "login_splash.html", {"next": next_url}, status=403)
+            return render(
+                request, "login_splash.html", _login_template_context(
+                    request, next_url), status=403)
         if nospam_decision is None and _should_deny_on_nospam_error():
             messages.error(request, _("VIEW_LOGIN_INVALID_CREDENTIALS"))
-            return render(request, "login_splash.html", {"next": next_url}, status=503)
+            return render(
+                request, "login_splash.html", _login_template_context(
+                    request, next_url), status=503)
 
         form_data = {"username": username_val, "password": password_val}
         form = AuthenticationForm(request, data=form_data)
@@ -176,37 +183,23 @@ def login(request):
             if user_nospam_decision and user_nospam_decision.should_block:
                 messages.error(request, _("VIEW_LOGIN_INVALID_CREDENTIALS"))
                 return render(
-                    request, "login_splash.html", {
-                        "next": next_url}, status=403)
+                    request, "login_splash.html", _login_template_context(
+                        request, next_url), status=403)
             if user_nospam_decision is None and _should_deny_on_nospam_error():
                 messages.error(request, _("VIEW_LOGIN_INVALID_CREDENTIALS"))
-                return render(request, "login_splash.html", {"next": next_url}, status=503)
-            ban = UserBan.objects.filter(user=user).first()
+                return render(
+                    request, "login_splash.html", _login_template_context(
+                        request, next_url), status=503)
+            ban = active_bans().filter(user=user).first()
             if ban:
-                if (
-                    not ban.is_permanent
-                    and ban.expires_at
-                    and ban.expires_at <= timezone.now()
-                ):
-                    ban.delete()
-                    user.is_active = True
-                    user.save(update_fields=["is_active"])
-                else:
-                    reason = ban.reason
-                    if not ban.is_permanent:
-                        exp_str = ban.expires_at.strftime("%d.%m.%Y %H:%M")
-                        reason += f" (до {exp_str})"
-
-                    error_msg = _("VIEW_LOGIN_BANNED_REASON") % {
-                        "reason": reason}
-                    messages.error(request, error_msg)
-                    return render(
-                        request, "login_splash.html", {
-                            "next": next_url})
+                reason = ban.reason
+                if not ban.is_permanent and ban.expires_at:
+                    reason += f" (до {ban.expires_at:%d.%m.%Y %H:%M})"
+                messages.error(request, _("VIEW_LOGIN_BANNED_REASON") % {"reason": reason})
+                return render(request, "login_splash.html", _login_template_context(request, next_url))
 
             if user.totp_enabled:
-                request.session["2fa_user_id"] = user.id
-                request.session["2fa_next_url"] = next_url
+                start_totp_challenge(request, user, next_url)
                 return redirect("two_factor_attempt")
 
             dj_login(request, user)
@@ -219,6 +212,9 @@ def login(request):
                 ip=ip,
                 user_agent=user_agent
             )
+
+            from apps.user.views_passport import try_auto_bind_pending_after_login
+            try_auto_bind_pending_after_login(request, user)
 
             if next_url and url_has_allowed_host_and_scheme(
                 url=next_url,
@@ -234,7 +230,11 @@ def login(request):
         else:
             messages.error(request, _("VIEW_LOGIN_INVALID_CREDENTIALS"))
 
-    return render(request, "login_splash.html", {"next": next_url})
+    return render(
+        request,
+        "login_splash.html",
+        _login_template_context(request, next_url),
+    )
 
 
 @require_POST
@@ -243,7 +243,7 @@ def logout(request):
     return redirect("/index.php")
 
 
-@ratelimit(key=get_real_ip, rate='20/10m', block=True)
+@ratelimit(key=get_ip_limit_key, rate='20/10m', block=True)
 def register(request):
     invite_obj = None
 
@@ -268,20 +268,13 @@ def register(request):
         if request.user.is_authenticated:
             return redirect("home")
         ip = get_client_ip(request)
-        active_ip_bans = UserBan.objects.filter(ip=ip, ban_by_ip=True)
-        for ip_ban in active_ip_bans:
-            if ip_ban.is_permanent or (
-                ip_ban.expires_at and ip_ban.expires_at > timezone.now()
-            ):
-                return render(
-                    request,
-                    "banned_ip.html",
-                    {"admin_email": settings.ADMIN_EMAIL},
-                    status=403,
-                )
+        if is_ip_banned(ip):
+            return render(request, "banned_ip.html", {"admin_email": settings.ADMIN_EMAIL}, status=403)
         raw_username = request.POST.get("username", "").lower().strip()
         raw_email = request.POST.get("email", "").lower().strip()
         raw_invite_code = request.session.get("allowed_invite_code", "")
+        if not config.INVITES_ON_REGISTER:
+            raw_invite_code = request.POST.get("code", "").strip()
         nospam_decision = _run_nospam(
             request=request,
             entrypoint="register",
@@ -307,6 +300,17 @@ def register(request):
             return redirect("502_error")
         form = UserRegistrationForm(request.POST, request=request)
         if form.is_valid():
+            if not config.INVITES_ON_REGISTER and raw_invite_code:
+                invite_form = InviteCodeForm({"code": raw_invite_code})
+                if not invite_form.is_valid():
+                    for error in invite_form.errors.get("code", []):
+                        form.add_error("code", error)
+                    return render(
+                        request,
+                        "register_on.html",
+                        {"form": form, "invite_obj": None},
+                    )
+                invite_obj = InviteToken.objects.get(code=raw_invite_code)
             if config.INVITES_ON_REGISTER and invite_obj:
                 if not validate_invite_limit(invite_obj.owner):
                     return redirect("invite_code")
@@ -339,8 +343,13 @@ def register(request):
             UserActivityLog.objects.create(
                 user=user, ip=get_client_ip(request), action="register_save_ip"
             )
+            from apps.core.logger import TelegramLogger
+
+            TelegramLogger.user_registered(user, source="site", ip=ip)
             user.backend = "django.contrib.auth.backends.ModelBackend"
             dj_login(request, user)
+            from apps.user.views_passport import try_auto_bind_pending_after_login
+            try_auto_bind_pending_after_login(request, user)
             send_notification.enqueue(
                 user_id=user.id,
                 title_key="NOTIF_WELCOME_TITLE",
@@ -351,7 +360,10 @@ def register(request):
     else:
         if request.user.is_authenticated:
             return redirect("home")
-        form = UserRegistrationForm(request=request)
+        invite_code = None
+        if config.INVITES_ON_REGISTER:
+            invite_code = request.session.get("allowed_invite_code")
+        form = UserRegistrationForm(request=request, invite_code=invite_code)
     return render(
         request, "register_on.html", {
             "form": form, "invite_obj": invite_obj})
@@ -361,27 +373,16 @@ def profile(request):
     id = request.GET.get("id")
 
     if id:
-        obj = get_object_or_404(User, id=id)
+        obj = get_integer_object_or_404(User, id=id)
     else:
         if not request.user.is_authenticated:
             raise Http404(
                 "No ID provided and you (maybe; or you just have a problem with your cookie) is anonymous"
             )
-        obj = get_object_or_404(User, id=request.user.id)
-    apps_count = Application.objects.filter(user=obj).count()
-    badges = [tag.strip()
-              for tag in obj.badges.split(";")] if obj.badges else []
-    active_ban = None
-    ban_record = UserBan.objects.filter(user=obj).first()
-    if ban_record:
-        if ban_record.is_permanent or (
-            ban_record.expires_at and ban_record.expires_at > timezone.now()
-        ):
-            active_ban = ban_record
-        else:
-            ban_record.delete()
-            obj.is_active = True
-            obj.save(update_fields=["is_active"])
+        obj = get_integer_object_or_404(User, id=request.user.id)
+    apps_count = Application.objects.filter(public_app_filter(), user=obj).count()
+    badges = obj.badge_list
+    active_ban = active_bans().filter(user=obj).first()
     from apps.marketplace.models import Review
     from django.core.paginator import Paginator
 
@@ -391,9 +392,16 @@ def profile(request):
     profile_collection_items = None
     profile_collections_count = 0
 
+    is_profile_owner = request.user.is_authenticated and (
+        request.user.id == obj.id or request.user.is_staff
+    )
+
     if act == "show_reviews":
-        reviews_list = Review.objects.filter(
-            user=obj).select_related(
+        if is_profile_owner:
+            reviews_list = Review.objects.filter(user=obj)
+        else:
+            reviews_list = Review.objects.filter(user=obj, status=Review.STATUS_APPROVED)
+        reviews_list = reviews_list.filter(public_app_filter("application__")).select_related(
             'application',
             'user').order_by('-created_at')
         paginator = Paginator(reviews_list, 5)
@@ -405,7 +413,7 @@ def profile(request):
 
         is_owner = request.user.is_authenticated and request.user.id == obj.id
         collections_qs = Collection.objects.filter(owner=obj).annotate(
-            items_count=Count("items")
+            items_count=Count("items", filter=public_app_filter("items__application__"))
         ).order_by("-is_system", "-updated_at")
         if not is_owner:
             collections_qs = collections_qs.filter(is_public=True)
@@ -424,7 +432,11 @@ def profile(request):
             )
         profile_collections_count = len(profile_collection_items)
     else:
-        recent_reviews = Review.objects.filter(user=obj).select_related(
+        if is_profile_owner:
+            recent_qs = Review.objects.filter(user=obj)
+        else:
+            recent_qs = Review.objects.filter(user=obj, status=Review.STATUS_APPROVED)
+        recent_reviews = recent_qs.filter(public_app_filter("application__")).select_related(
             'application', 'user').order_by('-created_at')[:5]
 
     return render(
@@ -449,12 +461,9 @@ def profile_settings(request):
     user = request.user
     forms = {
         "profile_form": ProfileUpdateForm(instance=user),
-        "password_form": PasswordChangeForm(user=user),
         "avatar_form": AvatarUpdateForm(instance=user),
         "del_acc_form": PasswordConfirmationForm(user=user),
-        "email_form": EmailChangeForm(user=user),
         "cdn_base_url": getattr(request, 'geo_domains', {}).get('SPIRE_URL', settings.LUNASPIRE_URL),
-        "api_base_url": getattr(request, 'geo_domains', {}).get('API_URL', settings.API_URL),
         "is_developer": request.user.groups.filter(name="Разработчики").exists(),
         "dev_status_enabled": config.DEVELOPER_REGISTRATION_IS_ENABLED,
     }
@@ -487,24 +496,10 @@ def profile_settings(request):
                 for field, errors in forms["profile_form"].errors.items():
                     for error in errors:
                         messages.error(request, error)
-        elif form_type == "password":
-            forms["password_form"] = PasswordChangeForm(
-                request.POST, user=user)
-            if forms["password_form"].is_valid():
-                user.set_password(
-                    forms["password_form"].cleaned_data["new_password"])
-                user.save()
-                update_session_auth_hash(request, user)
-                messages.success(request, _("INFO_PASSWORD_WAS_CHANGED"))
-                return redirect("settings")
-            else:
-                for field, errors in forms["password_form"].errors.items():
-                    for error in errors:
-                        messages.error(request, error)
         elif form_type == "avatar":
             # initialize form
             forms["avatar_form"] = AvatarUpdateForm(
-                request.POST, request.FILES, instance=user)
+                request.POST, request.FILES, instance=user, user=user)
 
             if forms["avatar_form"].is_valid():
                 forms["avatar_form"].save()
@@ -519,33 +514,63 @@ def profile_settings(request):
         elif form_type == "init_delete":
             request.session["can_view_delete_page"] = True
             return redirect("delete_account")
-        elif form_type == "email":
-            proposed_email = request.POST.get("new_email", "")
-            decision = _run_nospam(
-                request=request,
-                entrypoint="profile_email",
-                user=user,
-                email=proposed_email,
-                username=user.username,
-                target_user=user,
-            )
-            if decision and decision.should_block:
-                messages.error(request, _("ERROR_ACCESS_DENIED_PROFILE"))
-                return redirect("settings")
-            if decision is None and _should_deny_on_nospam_error():
-                messages.error(request, _("ERROR_ACCESS_DENIED_PROFILE"))
-                return redirect("settings")
-            forms["email_form"] = EmailChangeForm(request.POST, user=user)
-            if forms["email_form"].is_valid():
-                user.email = forms["email_form"].cleaned_data["new_email"]
-                user.save()
-                messages.success(request, _("INFO_EMAIL_WAS_CHANGED"))
-                return redirect("settings")
-            else:
-                for field, errors in forms["email_form"].errors.items():
-                    for error in errors:
-                        messages.error(request, error)
     return render(request, "settings.html", forms)
+
+
+@login_required
+def settings_ui(request):
+    from apps.marketplace.services.home import (
+        HOME_LAYOUT_COMPACT,
+        HOME_LAYOUT_RICH,
+        VALID_HOME_LAYOUTS,
+    )
+
+    from apps.user.forms import ThemePreferenceForm
+
+    user = request.user
+    if request.method == "POST" and request.POST.get("action") == "theme":
+        form = ThemePreferenceForm(request.POST, current_theme=user.theme)
+        if form.is_valid():
+            user.theme = form.cleaned_data["theme"]
+            user.save(update_fields=["theme"])
+            messages.success(request, _("INFO_THEME_UPDATED"))
+        else:
+            for errors in form.errors.values():
+                for error in errors:
+                    messages.error(request, error)
+        return redirect("settings_ui")
+
+    if request.method == "POST":
+        layout = request.POST.get("home_view", "")
+        if layout in VALID_HOME_LAYOUTS:
+            user.home_layout = layout
+            user.save(update_fields=["home_layout"])
+            messages.success(request, _("INFO_HOME_LAYOUT_UPDATED"))
+            response = redirect("settings_ui")
+            response.set_cookie(
+                "home_layout",
+                layout,
+                max_age=365 * 24 * 60 * 60,
+                path="/",
+                httponly=True,
+                samesite="Lax",
+            )
+            return response
+        messages.error(request, _("ERROR_HOME_LAYOUT_INVALID"))
+        return redirect("settings_ui")
+
+    current = getattr(user, "home_layout", None) or HOME_LAYOUT_RICH
+    if current not in VALID_HOME_LAYOUTS:
+        current = HOME_LAYOUT_RICH
+    return render(
+        request,
+        "settings_ui.html",
+        {
+            "home_layout": current,
+            "HOME_LAYOUT_RICH": HOME_LAYOUT_RICH,
+            "HOME_LAYOUT_COMPACT": HOME_LAYOUT_COMPACT,
+        },
+    )
 
 
 @login_required
@@ -608,6 +633,8 @@ def critical_error(request):
 
 @login_required
 def delete_account(request):
+    if request.session.get("impersonated_by"):
+        return HttpResponseForbidden()
     if not request.session.get("can_view_delete_page"):
         messages.warning(request, _("ERROR_ACCESS_DENIED_PROFILE"))
         return redirect("settings")
@@ -620,12 +647,15 @@ def delete_account(request):
             return redirect("home")
     else:
         form = PasswordConfirmationForm(request.user)
-    apps_loaded_count = Application.objects.filter(user=request.user).count()
+    form.fields["password"].widget.attrs.update({"class": "input-text", "autocomplete": "current-password"})
+    applications = Application.objects.filter(user=request.user)
+    apps_loaded_count = applications.count()
+    retained_apps_count = applications.filter(community_protected=True).count()
     invites = User.objects.filter(invited_by=request.user)
     return render(
         request,
         "del_acc.html",
-        {"apps_count": apps_loaded_count, "form": form, "invites": invites},
+        {"apps_count": apps_loaded_count, "retained_apps_count": retained_apps_count, "form": form, "invites": invites},
     )
 
 
@@ -741,48 +771,62 @@ def two_factor_attempt(request):
     user_id = request.session.get("2fa_user_id")
     next_url = request.session.get("2fa_next_url")
 
-    if not user_id:
+    started_at = request.session.get("2fa_started_at", 0)
+    if not user_id or time.time() >= started_at + TOTP_WINDOW:
+        clear_totp_challenge(request)
         return redirect("login")
 
-    user = get_object_or_404(User, id=user_id)
+    user = User.objects.filter(pk=user_id, is_active=True, totp_enabled=True).first()
+    if not user or (
+        active_bans().filter(user=user).exists() or is_ip_banned(get_client_ip(request))
+        or user.get_session_auth_hash() != request.session.get("2fa_auth_hash")
+    ):
+        clear_totp_challenge(request)
+        return redirect("login")
 
     if request.method == "POST":
         code = request.POST.get("2fa-code")
-        if code and user.totp_secret:
-            totp = pyotp.TOTP(user.totp_secret)
-            if totp.verify(code):
-                dj_login(
-                    request,
-                    user,
-                    backend="django.contrib.auth.backends.ModelBackend")
-                ip = get_client_ip(request)
-                user_agent = request.META.get('HTTP_USER_AGENT', '')
-                UserActivityLog.objects.create(
-                    user=user, ip=ip, action="login_save_ip")
-                process_login_notification.enqueue(
-                    user_id=user.id,
-                    ip=ip,
-                    user_agent=user_agent
-                )
-                del request.session["2fa_user_id"]
-                if "2fa_next_url" in request.session:
-                    del request.session["2fa_next_url"]
+        if not allow_totp_attempt(user):
+            clear_totp_challenge(request)
+            return redirect("login")
+        if verify_totp(user, code):
+            dj_login(
+                request,
+                user,
+                backend="django.contrib.auth.backends.ModelBackend")
+            ip = get_client_ip(request)
+            user_agent = request.META.get('HTTP_USER_AGENT', '')
+            UserActivityLog.objects.create(
+                user=user, ip=ip, action="login_save_ip")
+            process_login_notification.enqueue(
+                user_id=user.id,
+                ip=ip,
+                user_agent=user_agent
+            )
+            clear_totp_challenge(request)
 
-                if next_url and url_has_allowed_host_and_scheme(
-                    url=next_url,
-                    allowed_hosts={request.get_host()},
-                    require_https=request.is_secure(),
-                ):
-                    return redirect(next_url)
+            from apps.user.views_passport import try_auto_bind_pending_after_login
+            try_auto_bind_pending_after_login(request, user)
 
-                messages.success(
-                    request,
-                    _("VIEW_LOGIN_SUCCESS") % {
-                        "username": user.username})
-                return redirect("home")
-            else:
-                messages.error(request, _("ERROR_2FA_INVALID_CODE"))
-                return redirect("two_factor_attempt")
+            if next_url and url_has_allowed_host_and_scheme(
+                url=next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
+
+            messages.success(
+                request,
+                _("VIEW_LOGIN_SUCCESS") % {
+                    "username": user.username})
+            return redirect("home")
+        failures = request.session.get("2fa_failures", 0) + 1
+        messages.error(request, _("ERROR_2FA_INVALID_CODE"))
+        if failures >= 5:
+            clear_totp_challenge(request)
+            return redirect("login")
+        request.session["2fa_failures"] = failures
+        return redirect("two_factor_attempt")
 
     return render(request, "2fa_attempt.html")
 
@@ -790,30 +834,45 @@ def two_factor_attempt(request):
 @login_required
 def settings_security(request):
     user = request.user
+    from apps.user.models import LunaPassportLink
+    from apps.user.services import lunapassport as passport_svc
+
+    passport_link = None
+    pending_passport = None
+    if passport_svc.is_enabled():
+        passport_link = LunaPassportLink.objects.filter(user=user).first()
+        pending_passport = passport_svc.get_pending_profile(request)
+        if pending_passport and pending_passport.sign_in.lower() != user.email.lower():
+            passport_svc.clear_pending_link(request)
+            pending_passport = None
+
     forms = {
         "password_form": PasswordChangeForm(user=user),
         "email_form": EmailChangeForm(user=user),
         "user": user,
         "active_sessions": UserSession.objects.filter(user=user),
-        "api_sessions": OutstandingToken.objects.filter(
-            user=user,
-            expires_at__gt=timezone.now()
-        ).exclude(
-            blacklistedtoken__isnull=False
-        ).order_by('-created_at'),
+        "api_sessions": APISession.objects.filter(
+            user=user, expires_at__gt=timezone.now(), revoked_at__isnull=True,
+        ).order_by("-created_at"),
         "current_session_key": request.session.session_key,
         "is_new_session": False,
+        "lunapassport_enabled": passport_svc.is_enabled(),
+        "passport_link": passport_link,
+        "pending_passport": pending_passport,
+        "has_usable_password": user.has_usable_password(),
     }
 
     current_session = UserSession.objects.filter(
-        session_key=request.session.session_key).first()
-    if current_session and (
+        session_key=request.session.session_key, user=user).first()
+    if not current_session or (
             timezone.now() -
             current_session.created_at).total_seconds() < 86400:
         forms["is_new_session"] = True
 
     if request.method == "POST":
-        if forms["is_new_session"]:
+        if request.session.get("impersonated_by"):
+            return HttpResponseForbidden()
+        if forms["is_new_session"] and request.POST.get("form_type") in ("password", "email"):
             messages.error(
                 request,
                 "Ваше устройство (сессия) новое. В целях безопасности смена почты и пароля недоступны первые 24 часа.")
@@ -837,7 +896,15 @@ def settings_security(request):
         elif form_type == "email":
             forms["email_form"] = EmailChangeForm(request.POST, user=user)
             if forms["email_form"].is_valid():
-                user.email = forms["email_form"].cleaned_data["new_email"]
+                proposed_email = forms["email_form"].cleaned_data["new_email"]
+                decision = _run_nospam(
+                    request=request, entrypoint="profile_email", user=user,
+                    email=proposed_email, username=user.username, target_user=user,
+                )
+                if (decision and decision.should_block) or (decision is None and _should_deny_on_nospam_error()):
+                    messages.error(request, _("ERROR_ACCESS_DENIED_PROFILE"))
+                    return redirect("settings_security")
+                user.email = proposed_email
                 user.save()
                 messages.success(request, _("INFO_EMAIL_WAS_CHANGED"))
                 return redirect("settings_security")
@@ -846,15 +913,13 @@ def settings_security(request):
                     for error in errors:
                         messages.error(request, error)
         elif form_type == "revoke_api_token":
-            token_id = request.POST.get("token_id")
-            token = OutstandingToken.objects.filter(id=token_id, user=user).first()
-            if token:
-                from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
-                BlacklistedToken.objects.get_or_create(token=token)
-                # Add to cache to invalidate access token instantly
-                from django.core.cache import cache
-                cache_key = f"token_blacklist_{token.jti}"
-                cache.set(cache_key, True, timeout=86400)  # cache for 24h
+            try:
+                token_id = UUID(request.POST.get("token_id", ""))
+            except ValueError:
+                raise Http404
+            if APISession.objects.filter(pk=token_id, user=user, revoked_at__isnull=True).update(
+                revoked_at=timezone.now()
+            ):
                 messages.success(request, _("INFO_API_SESSION_REVOKED"))
             return redirect("settings_security")
 
@@ -863,11 +928,13 @@ def settings_security(request):
 
 @login_required
 def settings_2fa_set(request):
+    if request.session.get("impersonated_by"):
+        return HttpResponseForbidden()
     user = request.user
 
     current_session = UserSession.objects.filter(
         session_key=request.session.session_key).first()
-    if current_session and (
+    if not current_session or (
             timezone.now() -
             current_session.created_at).total_seconds() < 86400:
         messages.error(
@@ -916,17 +983,39 @@ def settings_2fa_set(request):
     return render(request, "2fa_set.html", context)
 
 
+@login_required
+@require_POST
 def revert_impersonation(request):
     admin_id = request.session.get("impersonated_by")
     if admin_id:
-        admin_user = get_object_or_404(User, id=admin_id)
-        if admin_user.is_staff:
-            dj_login(
-                request,
-                admin_user,
-                backend="django.contrib.auth.backends.ModelBackend")
-            if "impersonated_by" in request.session:
-                del request.session["impersonated_by"]
+        admin_user = get_integer_object_or_404(User, id=admin_id)
+        can_impersonate = admin_user.is_superuser or (
+            config.ALLOW_MODERATOR_LOGIN_AS_USER and admin_user.groups.filter(name="Модераторы").exists()
+        )
+        if (
+            admin_user.is_staff and admin_user.is_active and can_impersonate
+            and admin_user.get_session_auth_hash() == request.session.get("impersonator_auth_hash")
+            and not active_bans().filter(user=admin_user).exists()
+        ):
+            target_user = request.user
+            logger.info("User %s ended impersonation of user %s", admin_user.pk, target_user.pk)
+            backend = request.session.pop("impersonator_backend", None)
+            if backend not in settings.AUTHENTICATION_BACKENDS:
+                return HttpResponseForbidden()
+            return_url = request.session.pop("impersonator_return_url", None)
+            dj_login(request, admin_user, backend=backend)
+            if backend == "apps.user.auth.OIDCModel":
+                request.session["oidc_identity_bound"] = True
+            request.session.pop("impersonated_by", None)
+            request.session.pop("impersonator_auth_hash", None)
+
+            from apps.core.logger import TelegramLogger, record_admin_log
+
+            record_admin_log(admin_user, target_user, "Выход из аккаунта пользователя")
+            TelegramLogger.impersonation_ended(admin_user, target_user)
+
+            if return_url:
+                return redirect(return_url)
 
             host = request.get_host()
             if ":9088" in host:
@@ -944,6 +1033,31 @@ def revert_impersonation(request):
 
             return redirect(admin_url)
     return redirect("home")
+
+
+def admin_redirect(request):
+    if not request.user.is_authenticated or not request.user.is_staff:
+        raise Http404()
+
+    host = request.get_host()
+    if ":908" in host:
+        host = host.replace(":908", ":808")
+
+    admin_path = getattr(settings, "ADMIN_URL", None)
+    if not admin_path:
+        try:
+            from constance import config
+            admin_path = getattr(config, "ADMIN_URL", "admin")
+        except Exception:
+            admin_path = "admin"
+
+    if admin_path.startswith("http://") or admin_path.startswith("https://"):
+        admin_url = f"{admin_path.rstrip('/')}/"
+    else:
+        admin_path = admin_path.strip("/")
+        admin_url = f"{request.scheme}://{host}/{admin_path}/"
+
+    return redirect(admin_url)
 
 
 def _get_2fa_setup_context(request):
@@ -986,7 +1100,7 @@ def terminate_session(request, session_pk):
             "Ваше устройство (сессия) новое. Управление сеансами недоступно первые 24 часа.")
         return redirect("settings_security")
 
-    user_session = get_object_or_404(
+    user_session = get_integer_object_or_404(
         UserSession, pk=session_pk, user=request.user)
 
     # Do not allow terminating the current session this way

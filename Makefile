@@ -47,8 +47,17 @@ dev-restart:
 dev-logs:
 	docker compose -f $(DEV_COMPOSE) logs -f
 
+dev-worker-logs:
+	docker compose -f $(DEV_COMPOSE) logs -f worker
+
+dev-worker-restart:
+	docker compose -f $(DEV_COMPOSE) restart worker
+
 dev-test:
 	docker compose -f $(DEV_COMPOSE) exec web python manage.py test
+
+dev-reindex-search:
+	docker compose -f $(DEV_COMPOSE) exec web python manage.py reindex_search
 
 #
 # development analytics (clickhouse, optional profile)
@@ -68,6 +77,9 @@ dev-analytics-migrate:
 
 dev-analytics-ping:
 	docker compose -f $(DEV_COMPOSE) exec web python manage.py analytics_ping
+
+dev-analytics-flush:
+	docker compose -f $(DEV_COMPOSE) exec web python manage.py analytics_flush
 
 #
 # production commands
@@ -115,6 +127,9 @@ i18n-make:
 i18n-compile:
 	$(PYTHON) manage.py compilemessages
 
+i18n-fix-percents:
+	$(PYTHON) manage.py fix_translation_percents
+
 test:
 	docker compose -f $(PROD_COMPOSE) exec lunastore python manage.py test
 
@@ -139,11 +154,15 @@ analytics-migrate:
 analytics-ping:
 	docker compose -f $(PROD_COMPOSE) exec lunastore python manage.py analytics_ping
 
+analytics-flush:
+	docker compose -f $(PROD_COMPOSE) exec lunastore python manage.py analytics_flush
+
 tolgee-push:
 	tolgee push
 
 tolgee-pull:
 	tolgee pull
+	$(PYTHON) manage.py fix_translation_percents
 
 i18n-sync: i18n-make tolgee-push tolgee-pull i18n-compile
 

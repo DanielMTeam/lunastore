@@ -20,6 +20,11 @@
     <link rel="stylesheet" href="{% static 'css/tabs.css' %}">
     <script src="{% static './js/field_locale_tabs.js' %}"></script>
     <style>
+        .theme-classic-dark .distribution_pending a {
+            color: #fff;
+            text-decoration: underline;
+        }
+
         .lang-field-wrapper { display: none; }
         .lang-field-wrapper.active { display: block; }
 
@@ -53,33 +58,22 @@
     </style>
 
     <div class="tabs">
-        <div class="tab-bar">
-            <a href="{% url 'edit_app_info' pk=app.pk%}" class="tab" style="text-decoration: none; color: inherit;">
-                <img src="{% static './img/tabs/main.png'%}" class="tab-icon" alt="">
-                {% trans "PAGE_ADMIN_APP_FIRST_BLOCK" %}
-            </a>
-            <div class="tab active">
-                <img src="{% static './img/tabs/programs.png'%}" class="tab-icon" alt="">
-                {% trans "PAGE_ADMIN_APP_TAB_DISTRIBUTIONS" %}
-            </div>
-            <a href="{% url 'app_stats' pk=app.pk %}" class="tab" style="text-decoration: none; color: inherit;">
-                <img src="{% static './img/tabs/stats.png'%}" class="tab-icon" alt="">
-                {% trans "PAGE_ADMIN_APP_TAB_STATS" %}
-            </a>
-        </div>
+        {% include "includes/app_management_tabs.html" with app=app active_tab="files" user=request.user request=request only %}
 
         <div class="tab-content" id="tab-view">
             <div class="section" style="border: none; padding: 0;">
                 <div class="profile_block">{% trans "PAGE_ADMIN_APP_DIST_HEADER" %}{{ app.title }}</div>
                 <div class="profile_block_content">
                     {% if pending_requests or pending_edits %}
-                    <div class="info_splash" style="margin-bottom: 15px;">
-                        <strong style="color: #0b3a72;">{% trans "PAGE_ADMIN_APP_DIST_PENDING_TITLE" %}</strong>
-                        <ul style="margin-top: 5px; margin-bottom: 0; padding-left: 25px; color: #333;">
+                    <div class="info_splash distribution_pending" style="margin-bottom: 15px;">
+                        <strong>{% trans "PAGE_ADMIN_APP_DIST_PENDING_TITLE" %}</strong>
+                        <ul style="margin-top: 5px; margin-bottom: 0; padding-left: 25px;">
                         {% for req in pending_requests %}
                             <li>
                                 {% trans "PAGE_ADMIN_APP_DIST_VERSION_LABEL" %} <strong>{{ req.version }}</strong>
                                 {% trans "PAGE_ADMIN_APP_DIST_PENDING_CREATE" %}
+                                <br>
+                                <i>{% trans "PAGE_ADDAPP_CHECKINFO_AUTHOR_1" %} <a href="{% url 'profile' %}?id={{ req.user.id }}">{{ req.user }}</a></i>
                             </li>
                         {% endfor %}
                         {% for edit in pending_edits %}
@@ -104,7 +98,7 @@
                         <tbody>
                             {% for dist in distributions %}
                             <tr>
-                                <td>{{ dist.version }}</td>
+                                <td>{{ dist.version }} — {% for platform in dist.platforms %}{{ platform }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
                                 <td>{{ dist.published }}</td>
                                 <td>
                                     <a class="action_button" href="{{ dist.edit_url }}">{% trans "PAGE_ADMIN_APP_DIST_ACTION_EDIT" %}</a>
@@ -171,6 +165,16 @@
                         </div>
 
                         <div class="pref_pad">
+                            <div class="pref_item_title"><label for="{{ form.platforms.id_for_label }}">{% trans "FORM_PLATFORMS" %}</label></div>
+                            {{ form.platforms }} {{ form.platforms.errors }}
+                            <div class="pref_warn_label">{% trans "FORM_PLATFORMS_HELP" %}</div>
+                            <div class="pref_warn_label">
+                                <a class="distribution_nav_link" href="{% url 'edit_app_info' pk=app.pk %}#app-platforms">{% trans "PAGE_DIST_FORM_PLATFORM_EDIT_APP" %}</a>.
+                                {% trans "PAGE_DIST_FORM_PLATFORM_PENDING_DESC" %}
+                            </div>
+                        </div>
+
+                        <div class="pref_pad">
                             <div class="pref_item_title">{% trans "PAGE_DIST_FORM_FILE" %}</div>
 
                             <table cellpadding="0" cellspacing="0" border="0">
@@ -228,6 +232,18 @@
                             <div class="pref_warn_label">{% trans "PAGE_DIST_FORM_URL_DESC" %}</div>
                         </div>
 
+                        <div class="pref_pad">
+                            <div class="pref_item_title">{% trans "PAGE_DIST_FORM_LUNABOX_TYPE_TITLE" %}</div>
+                            {{ form.lunabox_type }}
+                            <div class="pref_warn_label">{% trans "PAGE_DIST_FORM_LUNABOX_TYPE_DESC" %}</div>
+                        </div>
+
+                        <div class="pref_pad" id="lunabox-path-pad" style="display: none;">
+                            <div class="pref_item_title">{% trans "PAGE_DIST_FORM_LUNABOX_PATH_TITLE" %}</div>
+                            {{ form.lunabox_path }}
+                            <div class="pref_warn_label">{% trans "PAGE_DIST_FORM_LUNABOX_PATH_DESC" %}</div>
+                        </div>
+
                         {% with trans=form.get_trans_fields %}
                         <div class="pref_pad">
                             <div class="pref_item_title">{% trans "PAGE_DIST_FORM_CHANGELOG" %}</div>
@@ -264,7 +280,7 @@
             <div class="section" style="border: none; padding: 0;">
                 <div class="profile_block">{% trans "PAGE_ADMIN_APP_DIST_DL_LINK_BLOCK" %}</div>
                 <div class="profile_block_content">
-                    <a href="{{ download_list_url }}">{% trans "PAGE_ADMIN_APP_DIST_DL_LINK_TEXT" %}</a>
+                    <a class="distribution_nav_link" href="{{ download_list_url }}">{% trans "PAGE_ADMIN_APP_DIST_DL_LINK_TEXT" %}</a>
                 </div>
             </div>
         </div>
@@ -301,5 +317,29 @@
             }
         };
     }
+</script>
+<script type="text/javascript">
+    var lunaboxTypeSelect = document.getElementById('id_lunabox_type');
+    var lunaboxPathPad = document.getElementById('lunabox-path-pad');
+    var lunaboxPathInput = document.getElementById('id_lunabox_path');
+
+    function toggleLunaboxPathField() {
+        if (!lunaboxTypeSelect) {
+            return;
+        }
+        var value = lunaboxTypeSelect.value;
+        var showPath = (value === 'app_zip' || value === 'installer_zip');
+        if (lunaboxPathPad) {
+            lunaboxPathPad.style.display = showPath ? '' : 'none';
+        }
+        if (lunaboxPathInput && !showPath) {
+            lunaboxPathInput.value = '';
+        }
+    }
+
+    if (lunaboxTypeSelect) {
+        lunaboxTypeSelect.onchange = toggleLunaboxPathField;
+    }
+    toggleLunaboxPathField();
 </script>
 {% endblock %}

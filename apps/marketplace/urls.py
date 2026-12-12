@@ -2,10 +2,15 @@
 from django.urls import path
 
 from . import views
+from .views_rights import application_rights
 
 urlpatterns = [
+    path("app_rights.php/<int:pk>/", application_rights, name="app_rights"),
+    path("app_rights_add.php/<int:pk>/", application_rights, {"add": True}, name="app_rights_add"),
+    path("app_rights_edit.php/<int:pk>/<int:user_id>/", application_rights, name="app_rights_edit"),
     path("", views.home_redirect, name="home"),
     path("index.php", views.marketplace, name="index"),
+    path("store.php", views.store_listing, name="store_listing"),
     path("category.php", views.category, name="category"),
     path("app.php", views.app, name="app"),
     path("app_add.php", views.app_add, name="app_add"),
@@ -14,6 +19,7 @@ urlpatterns = [
         "edit_app_info.php/<int:pk>/", views.application_edit_info, name="edit_app_info"
     ),
     path("app_stats.php/<int:pk>/", views.application_stats, name="app_stats"),
+    path("community_access.php/<int:pk>/", views.community_access, name="community_access"),
     path("search.php", views.search, name="search"),
     path("report_app.php", views.report_app, name="report_app"),
     path("report_problem.php", views.report_problem, name="report_problem"),
@@ -29,8 +35,15 @@ urlpatterns = [
         views.distribution_delete,
         name="distribution_delete",
     ),
+    path(
+        "distribution_create.php/<int:app_id>/",
+        views.distribution_create,
+        name="distribution_create",
+    ),
     path("get_dist_file/<int:dist_pk>/", views.get_file_action, name="download_action"),
     path("rate_app.php", views.rate_app, name="rate_app"),
     path("delete_review.php", views.delete_review, name="delete_review"),
+    path("reply_review.php", views.reply_review, name="reply_review"),
+    path("delete_review_reply.php", views.delete_review_reply, name="delete_review_reply"),
     path("collections.php", views.collections, name="collections"),
 ]

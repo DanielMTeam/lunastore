@@ -1,3 +1,4 @@
+from django.contrib.admin.forms import AdminAuthenticationForm
 import os
 import re
 from io import BytesIO
@@ -18,14 +19,14 @@ from django.core.files.base import ContentFile
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from PIL import Image
-from apps.core.utils import force_logout
-
-from .middleware import BlockBannedIP
+from apps.core.themes import THEME_CHOICES
 from apps.core.utils import get_client_ip
+
+from .services.bans import active_bans, is_ip_banned
 from .models import BlacklistedUsername, InviteToken, NoSpamRule, User, UserActivityLog, UserBan
 from .utils import get_cached_blacklist
 from .tasks import CACHE_KEY
-from .validators import validate_invite_limit
+from .validators import validate_english_username, validate_invite_limit
 from apps.core.mixins import CDNTokenValidationMixin
 
 import threading
@@ -35,12 +36,6 @@ from django.core.mail import EmailMultiAlternatives
 from django.core.mail.backends.smtp import EmailBackend
 from constance import config
 from django.template import loader
-from unfold.widgets import (
-    UnfoldAdminIntegerFieldWidget,
-    UnfoldAdminSelectWidget,
-    UnfoldAdminTextInputWidget,
-    UnfoldBooleanWidget,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -66,9 +61,6 @@ class UserBanForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super().clean()
 
-        if self.instance and self.instance.pk:
-            return cleaned_data
-
         username = cleaned_data.get("username")
         ban_by_ip = cleaned_data.get("ban_by_ip")
         is_permanent = cleaned_data.get("is_permanent")
@@ -85,6 +77,11 @@ class UserBanForm(forms.ModelForm):
                     "expires_at",
                     "Дата окончания блокировки не может быть в прошлом")
 
+        if self.instance.pk:
+            if ban_by_ip and not self.instance.ip:
+                self.add_error("ban_by_ip", _("This ban has no IP address."))
+            return cleaned_data
+
         if username:
             try:
                 user = get_user_model().objects.get(username=username)
@@ -93,7 +90,7 @@ class UserBanForm(forms.ModelForm):
                                "Пользователь с таким юзернеймом не найден")
                 return cleaned_data
 
-            if UserBan.objects.filter(user=user).exists():
+            if active_bans().filter(user=user).exists():
                 self.add_error("username", "Этот пользователь уже забанен")
                 return cleaned_data
 
@@ -124,7 +121,6 @@ class UserBanForm(forms.ModelForm):
             self.instance.user = user_to_ban
             if self.cleaned_data.get("ban_by_ip"):
                 self.instance.ip = self.found_ip
-            force_logout(user_to_ban)
         ban_instance = super().save(commit=commit)
         cache.delete(CACHE_KEY)
         return ban_instance
@@ -133,13 +129,18 @@ class UserBanForm(forms.ModelForm):
 class UserRegistrationForm(UserCreationForm):
     def __init__(self, *args, **kwargs):
         self.request = kwargs.pop("request", None)
+        invite_code = kwargs.pop("invite_code", None)
         super().__init__(*args, **kwargs)
+
+        if invite_code:
+            self.fields["code"].initial = invite_code
+            self.fields["code"].widget.attrs["readonly"] = True
 
     def clean(self):
         cleaned_data = super().clean()
         if self.request:
             ip = get_client_ip(self.request)
-            if ip in BlockBannedIP.get_banned_set():
+            if is_ip_banned(ip):
                 raise forms.ValidationError(_("INFO_YOUR_IP_WAS_BANNED"))
         return cleaned_data
 
@@ -147,6 +148,10 @@ class UserRegistrationForm(UserCreationForm):
         username = self.cleaned_data.get("username")
         if not username:
             return username
+        validate_english_username(username)
+
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError(_("ERROR_USERNAME_ALREADY_IN_USE"))
 
         banned_records = get_cached_blacklist()
 
@@ -171,12 +176,16 @@ class UserRegistrationForm(UserCreationForm):
             return email
 
         email = email.lower().strip()
-        if User.all_objects.filter(email__iexact=email).exists():
+        if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError(_("ERROR_EMAIL_ALREADY_IN_USE"))
 
         return email
 
-    username = forms.CharField(max_length=45, min_length=2)
+    username = forms.CharField(
+        max_length=45,
+        min_length=2,
+        validators=[validate_english_username],
+    )
     email = forms.EmailField(max_length=45)
     captcha = CaptchaField(label=_("FORM_CAPTCHA"))
     agree_with_site_rules = forms.BooleanField(
@@ -189,6 +198,7 @@ class UserRegistrationForm(UserCreationForm):
         widget=forms.CheckboxInput,
         required=True,
     )
+    code = forms.CharField(max_length=12, required=False)
 
     class Meta:
         model = User
@@ -200,7 +210,6 @@ class ProfileUpdateForm(forms.ModelForm):
         model = User
         fields = [
             "username",
-            "email",
             "telegram",
             "website",
             "description",
@@ -211,6 +220,9 @@ class ProfileUpdateForm(forms.ModelForm):
     username = forms.CharField(
         label=_("FORM_DEVSTATUS_YOUR_USERNAME"),
         required=True,
+        max_length=45,
+        min_length=2,
+        validators=[validate_english_username],
         widget=forms.TextInput(attrs={"class": "input-text"}),
     )
 
@@ -237,18 +249,20 @@ class ProfileUpdateForm(forms.ModelForm):
 
     def clean_username(self):
         username = self.cleaned_data.get("username")
+        if username:
+            validate_english_username(username)
         user = self.instance
         if username and user.username != username:
             if user.last_username_change:
                 import datetime
                 if (timezone.now() - user.last_username_change).days < 365:
                     raise ValidationError(
-                        "Юзернейм можно менять только 1 раз в год.")
+                        _("ERROR_USERNAME_CHANGE_COOLDOWN"))
 
             if User.objects.filter(
                     username__iexact=username).exclude(
                     pk=user.pk).exists():
-                raise ValidationError("Этот юзернейм уже занят.")
+                raise ValidationError(_("ERROR_USERNAME_ALREADY_IN_USE"))
 
             is_blacklisted = False
             for ban in get_cached_blacklist():
@@ -262,7 +276,7 @@ class ProfileUpdateForm(forms.ModelForm):
                         is_blacklisted = True
                         break
             if is_blacklisted:
-                raise ValidationError("Этот юзернейм запрещен.")
+                raise ValidationError(_("ERROR_USERNAME_BLACKLISTED"))
 
         return username
 
@@ -405,7 +419,7 @@ class AvatarUpdateForm(forms.ModelForm, CDNTokenValidationMixin):
         if token:
             # validate token (protect from tampering and reuse)
             decoded = self.validate_cdn_token(
-                token, expected_type="cdn-confirm")
+                token, expected_object="avatar", expected_mode="public")
 
             # get file info from CDN
             file_id = decoded.get("file_id")
@@ -653,7 +667,7 @@ def send_mail_in_background(subject, body, from_email, to_email, html_email):
             host=config.EMAIL_HOST,
             port=config.EMAIL_PORT,
             username=config.EMAIL_HOST_USER,
-            password=config.EMAIL_HOST_PASSWORD,
+            password=settings.EMAIL_HOST_PASSWORD,
             use_tls=use_tls,
             use_ssl=use_ssl,
             fail_silently=False,
@@ -721,50 +735,50 @@ class NoSpamMassScanForm(forms.Form):
             if choice[0] != NoSpamRule.MatchType.REQUEST_RATE_SIGNAL
         ],
         help_text="По какому признаку искать уже существующих пользователей.",
-        widget=UnfoldAdminSelectWidget(),
+        widget=forms.Select(),
     )
     pattern = forms.CharField(
         label="Паттерн",
         max_length=255,
         help_text="Домен, regex, CIDR, код страны или диапазон ID (100:500).",
-        widget=UnfoldAdminTextInputWidget(),
+        widget=forms.TextInput(attrs={"class": "input-text"}),
     )
     action = forms.ChoiceField(
         label="Действие",
         choices=NoSpamRule.RuleAction.choices,
         initial=NoSpamRule.RuleAction.LOG,
         help_text="Сначала рекомендуется «Только лог», затем бан или удаление.",
-        widget=UnfoldAdminSelectWidget(),
+        widget=forms.Select(),
     )
     reason = forms.CharField(
         label="Причина",
         max_length=255,
         initial="mass noSpam scan",
         help_text="Попадёт в журнал noSpam и в причину бана.",
-        widget=UnfoldAdminTextInputWidget(),
+        widget=forms.TextInput(attrs={"class": "input-text"}),
     )
     ban_by_ip = forms.BooleanField(
         label="Банить также по последнему IP",
         required=False,
-        widget=UnfoldBooleanWidget(),
+        widget=forms.CheckboxInput(attrs={"class": "checkbox-element"}),
     )
     is_permanent = forms.BooleanField(
         label="Перманентный бан",
         required=False,
-        widget=UnfoldBooleanWidget(),
+        widget=forms.CheckboxInput(attrs={"class": "checkbox-element"}),
     )
     ban_duration_minutes = forms.IntegerField(
         label="Длительность бана (мин)",
         min_value=1,
         initial=60,
         required=False,
-        widget=UnfoldAdminIntegerFieldWidget(),
+        widget=forms.NumberInput(attrs={"class": "input-text"}),
     )
     confirm = forms.BooleanField(
         label="Подтверждаю массовое действие",
         required=False,
         help_text="Обязательно для применения бана или удаления.",
-        widget=UnfoldBooleanWidget(),
+        widget=forms.CheckboxInput(attrs={"class": "checkbox-element"}),
     )
 
     def __init__(self, *args, **kwargs):
@@ -792,3 +806,44 @@ class NoSpamMassScanForm(forms.Form):
                 self.add_error("pattern", str(exc))
 
         return cleaned_data
+
+
+class ThemePreferenceForm(forms.Form):
+    theme = forms.ChoiceField(choices=THEME_CHOICES)
+    windows7_supported = forms.BooleanField(required=False)
+
+    def __init__(self, *args, current_theme=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.current_theme = current_theme
+
+    def clean(self):
+        cleaned = super().clean()
+        if (cleaned.get("theme") == "windows7" and self.current_theme != "windows7"
+                and not cleaned.get("windows7_supported")):
+            raise forms.ValidationError(_("ERROR_THEME_UNSUPPORTED"))
+        return cleaned
+
+
+class StaffAuthenticationForm(AdminAuthenticationForm):
+    totp_code = forms.CharField(required=False, label=_("Two-factor authentication code"), max_length=6)
+
+    def clean(self):
+        from .services.login_security import allow_password_attempt
+
+        username = self.cleaned_data.get("username")
+        if self.cleaned_data.get("password") and (
+            is_ip_banned(get_client_ip(self.request)) or not allow_password_attempt(self.request, username)
+        ):
+            raise self.get_invalid_login_error()
+        return super().clean()
+
+    def confirm_login_allowed(self, user):
+        from .services.login_security import allow_totp_attempt, verify_totp
+
+        super().confirm_login_allowed(user)
+        if active_bans().filter(user=user).exists():
+            raise self.get_invalid_login_error()
+        if user.totp_enabled and (
+            not allow_totp_attempt(user) or not verify_totp(user, self.cleaned_data.get("totp_code"))
+        ):
+            raise ValidationError(_("ERROR_2FA_INVALID_CODE"))

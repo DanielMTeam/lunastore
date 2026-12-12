@@ -32,185 +32,49 @@
     {% endif %}
     <div class="separator_store"></div>
     <div class="section">
-        <div class="st_general_card">
-
-        {% if not is_dmca %}
-        <div class="st_collection_wrap">
-            <div class="likewrap">
-                {% if user.is_authenticated %}
-                <form method="post" action="{% url 'collections' %}?act=toggle_like" class="like_form">
-                    {% csrf_token %}
-                    <input type="hidden" name="appid" value="{{ app_id }}">
-                    <button type="submit" class="lbtnlink like_submit">
-                        <table class="like{% if is_liked %} activelike{% endif %}" cellpadding="0" cellspacing="0">
-                            <tr>
-                                <td class="icon"></td>
-                                <td class="text">{% if is_liked %}{% trans "PAGE_COLLECTION_ACTION_REMOVE_APP" %}{% else %}{% trans "PAGE_APP_ADD_TO_COLLECTION" %}{% endif %}</td>
-                                <td class="likecounter">{{ likes_count }}</td>
-                                <td class="right"></td>
-                            </tr>
-                        </table>
-                    </button>
-                </form>
-                {% else %}
-                <a href="{% url 'login' %}?next={% url 'app' %}?id={{ app_id }}" class="lbtnlink">
-                    <table class="like{% if is_liked %} activelike{% endif %}" cellpadding="0" cellspacing="0">
-                        <tr>
-                            <td class="icon"></td>
-                            <td class="text">{% if is_liked %}{% trans "PAGE_COLLECTION_ACTION_REMOVE_APP" %}{% else %}{% trans "PAGE_APP_ADD_TO_COLLECTION" %}{% endif %}</td>
-                            <td class="likecounter">{{ likes_count }}</td>
-                            <td class="right"></td>
-                        </tr>
-                    </table>
-                </a>
-                {% endif %}
-            </div>
-            <div class="st_to_collection">
-                {% if user.is_authenticated %}
-                <a href="{% url 'collections' %}?act=add&appid={{ app_id }}">{% trans "PAGE_APP_TO_COLLECTION" %}</a>
-                {% else %}
-                <a href="{% url 'login' %}?next={% url 'collections' %}?act=add%26appid={{ app_id }}">{% trans "PAGE_APP_TO_COLLECTION" %}</a>
-                {% endif %}
-            </div>
-        </div>
-        {% endif %}
-
-        <div class="st_app_icon" style="width: 64px; height: 64px; margin-right: 10px; float: left;">
-            {% if icon_path %}
-                <img src="{{ icon_url }}" alt="{{ title }}" width="64" height="64" style="display: block; border: 0;">
-            {% else %}
-                <img src="{% static 'img/noavatar_64.jpg' %}" alt="{{ title }}" width="64" height="64" style="display: block; border: 0;">
-            {% endif %}
-        </div>
-
-        <div class="st_app_precard">
-            <div class="st_card_title st_app_title" title="{{ title|escapejs }}">{{ title }}</div>
-            <div class="st_card_desc" style="font-size: 13px; margin-bottom: 2px;">{{ slogan|render_markdown }}</div>
-            <div class="st_card_author" style="font-size: 11px;">
-                {% trans "PAGE_APP_LABEL_AUTHOR" %} <a href="/profile.php?id={{ developer_id }}">{{ developer_name }}</a><br>
-                {% trans "PAGE_APP_LABEL_ORIGINAL_AUTHOR" %} {{ original_author }}
-            </div>
-        </div>
-
-        <div class="st_clearb"></div>
-
-        {% if not is_dmca %}
-            <div class="st_app_actions">
-
-                {% if is_demo %}
-                      {% if price > 0 %}
-                        <div class="st_price demo" style="line-height: 28px; margin: 0;">
-                          {% trans "PAGE_APP_PRICE_DEMO_WITH_COST" %} ${{ price }}
-                        </div>
-                      {% else %}
-                        <div class="st_price demo" style="line-height: 28px; margin: 0;">
-                          {% trans "PAGE_APP_PRICE_DEMO_FREE" %}
-                        </div>
-                      {% endif %}
-                  {% else %}
-                    <div class="st_price free" style="line-height: 28px; margin: 0;">
-                      {% if price > 0 %}
-                          {% trans "PAGE_APP_PRICE_PAID" %} ${{ price }}
-                      {% else %}
-                          {% trans "PAGE_APP_PRICE_FREE" %}
-                      {% endif %}
-                    </div>
-                  {% endif %}
-
-                <div class="setup" style="float: left;">
-                    <a href="{{ download_page_url }}" style="display: block; text-decoration: none; height: 28px;">
-                        <div class="setup_button_img" style="float: left; margin: 0;"></div>
-                        <div class="st_inst_button" style="float: left; margin: 0 0 0 8px; line-height: 28px;">
-                            {% if price > 0 and not is_demo %}
-                                {% trans "PAGE_APP_BTN_BUY" %}
-                            {% else %}
-                                {% trans "PAGE_APP_BTN_INSTALL" %}
-                            {% endif %}
-                        </div>
-                    </a>
-                </div>
-
-                <div class="st_clearb"></div>
-            </div>
-            {% endif %}
-        </div>
-
-    <div class="st_headerline"></div>
-
-    <div class="st_general_card">
-        {% if is_demo %}
-        <div class="splash">
-            <div class="alert_splash">
-                <div class="warning_icon_small"></div>
-                <div class="splash_text">{% trans "PAGE_APP_MSG_DEMO_WARNING" %}</div>
-            </div>
-        </div>
-        {% endif %}
-
-        {% if is_dmca %}
-        <div class="splash">
-            <div class="error_splash">
-                <div class="error_icon_small"></div>
-                <div class="splash_text">{% trans "PAGE_APP_MSG_DMCA_ERROR" %}</div>
-            </div>
-        </div>
-        {% endif %}
-    </div>
-
-        {% for badge in badges %}
-            {% if badge.predefined_style == 'editor_choice' %}
-                <div class="app_badge" id="editor_choice"><li id="award">{{ badge.name }}</li></div>
-            {% elif badge.predefined_style == 'verified' %}
-                <div class="app_badge" id="verified"><li id="official">{{ badge.name }}</li></div>
-            {% elif badge.predefined_style == 'exclusive' %}
-                <div class="app_badge" id="exclusive"><li id="exclusive">{{ badge.name }}</li></div>
-            {% else %}
-                <div class="app_badge" style="{% if badge.icon_class %}padding: 1px 5px;{% endif %} background-color: {{ badge.bg_color }}; color: {{ badge.text_color }}; border-top: 1px solid {{ badge.border_color }}; border-bottom: 1px solid {{ badge.border_color }};">
-                    {% if badge.icon_class %}
-                        <div class="sidebar" style="float: none; width: auto;"><li class="{{ badge.icon_class }} custom_icon" style="color: {{ badge.text_color }}"><span style="position: relative; top: -2px;">{{ badge.name }}</span></li></div>
-                    {% elif badge.icon_text %}
-                        {{ badge.icon_text }} {{ badge.name }}
-                    {% else %}
-                        {{ badge.name }}
-                    {% endif %}
-                </div>
-            {% endif %}
-        {% endfor %}
-
-    <div class="st_other_card">
-        <h2>{% trans "PAGE_APP_SECTION_SCREENSHOTS" %}</h2>
-        <div class="separator_store"></div>
-
-        <div class="st_screenshots_container">
-            {% for screenshot_url in screenshot_urls %}
-                <div class="st_scr">
-                    <a href="{{ screenshot_url }}" class="thickbox" rel="gallery-screenshots">
-                        <img src="{{ screenshot_url }}" alt="{% trans 'PAGE_APP_IMG_ALT_SCREENSHOT' %}" style="width: 120px; height: 90px; border: 0;">
-                    </a>
-                </div>
-            {% empty %}
-                <p>{% trans "PAGE_APP_MSG_NO_SCREENSHOTS" %}</p>
-            {% endfor %}
-            <div class="st_clearb"></div>
-        </div>
-    </div>
-
-    <div class="st_other_card">
-        <h2>{% trans "PAGE_APP_SECTION_DESC" %}</h2>
-        <div class="separator_store"></div>
-        <div class="st_desc">{{ description|render_markdown }}</div>
-    </div>
-
-    <div class="st_other_card">
-        <h2>{% trans "PAGE_APP_SECTION_REQ" %}</h2>
-        <div class="separator_store"></div>
-        <div class="st_desc">{{ requirements|render_markdown }}</div>
-    </div>
+        {% include "includes/storepage_card.html" %}
 
     <div class="st_other_card">
         <h2>{% trans "PAGE_APP_SECTION_RATING" %}</h2>
         <div class="separator_store"></div>
 
+        {% if allow_reviews and user.is_authenticated %}
+        <form id="rating-form" method="POST" action="{% url 'rate_app' %}?id={{ app_id }}">
+            {% csrf_token %}
+            <input type="hidden" name="rating" id="rating-input" value="{% if user_review %}{{ user_review.rating }}{% endif %}">
+            <div class="st_rate_block">
+              <div class="st_rate_block_left">
+                <div class="st_rate_summary">{{ avg_rating_display }}</div>
+                <div class="rating {{ star_class }}"></div>
+              </div>
+
+              <div class="st_rate_block_right">
+                <span class="st_rate_info">
+                  {% blocktrans count counter=review_count %}PAGE_APP_RATING_BASED_ON_COUNT {{ counter }}{% plural %}PAGE_APP_RATING_BASED_ON_COUNT_PLURAL {{ counter }}{% endblocktrans %}
+                  <br>
+                  {% trans "PAGE_APP_RATING_YOUR" %}
+                  <div id="interactive-rating" class="rating {% if user_review %}r{{ user_review.rating }}{% endif %}" data-current-rating="{% if user_review %}r{{ user_review.rating }}{% endif %}" style="cursor: pointer; display: inline-block; vertical-align: middle; margin-left: 5px;">
+                      <a href="#" class="rate-star" data-rating="1" style="display:block; float:left; width:16px; height:16px; text-decoration:none;"></a>
+                      <a href="#" class="rate-star" data-rating="2" style="display:block; float:left; width:16px; height:16px; text-decoration:none;"></a>
+                      <a href="#" class="rate-star" data-rating="3" style="display:block; float:left; width:16px; height:16px; text-decoration:none;"></a>
+                      <a href="#" class="rate-star" data-rating="4" style="display:block; float:left; width:16px; height:16px; text-decoration:none;"></a>
+                      <a href="#" class="rate-star" data-rating="5" style="display:block; float:left; width:16px; height:16px; text-decoration:none;"></a>
+                  </div>
+                </span>
+              </div>
+              <div style="clear: both;"></div>
+            </div>
+
+            <div class="st_rate_form_wrap">
+                <div class="st_rate_form_text">
+                    <textarea name="text" id="review-text-input" maxlength="2000" placeholder="{% trans "PAGE_APP_REVIEW_PLACEHOLDER" %}" style="height: 52px; min-height: 52px; max-height: 52px; resize: none; width: 100%; box-sizing: border-box;">{% if user_review %}{{ user_review.text }}{% endif %}</textarea>
+                </div>
+                <div class="st_rate_form_actions">
+                    <input type="submit" id="rating-submit-btn" value="{% if user_review %}{% trans "PAGE_APP_REVIEW_UPDATE_BTN" %}{% else %}{% trans "PAGE_APP_REVIEW_SUBMIT_BTN" %}{% endif %}" />
+                </div>
+            </div>
+        </form>
+        {% else %}
         <div class="st_rate_block">
           <div class="st_rate_block_left">
             <div class="st_rate_summary">{{ avg_rating_display }}</div>
@@ -221,54 +85,108 @@
             <span class="st_rate_info">
               {% blocktrans count counter=review_count %}PAGE_APP_RATING_BASED_ON_COUNT {{ counter }}{% plural %}PAGE_APP_RATING_BASED_ON_COUNT_PLURAL {{ counter }}{% endblocktrans %}
               <br>
-              {% if allow_reviews %}
-                {% if user.is_authenticated %}
-                  <form id="rating-form" method="POST" action="{% url 'rate_app' %}?id={{ app_id }}" style="display:none;">
-                      {% csrf_token %}
-                      <input type="hidden" name="rating" id="rating-input" value="{% if user_review %}{{ user_review.rating }}{% endif %}">
-                  </form>
-                  {% trans "PAGE_APP_RATING_YOUR" %} 
-                  <div id="interactive-rating" class="rating {% if user_review %}r{{ user_review.rating }}{% endif %}" data-current-rating="{% if user_review %}r{{ user_review.rating }}{% endif %}" style="cursor: pointer; display: inline-block; vertical-align: middle; margin-left: 5px;">
-                      <a href="#" class="rate-star" data-rating="1" style="display:block; float:left; width:16px; height:16px; text-decoration:none;"></a>
-                      <a href="#" class="rate-star" data-rating="2" style="display:block; float:left; width:16px; height:16px; text-decoration:none;"></a>
-                      <a href="#" class="rate-star" data-rating="3" style="display:block; float:left; width:16px; height:16px; text-decoration:none;"></a>
-                      <a href="#" class="rate-star" data-rating="4" style="display:block; float:left; width:16px; height:16px; text-decoration:none;"></a>
-                      <a href="#" class="rate-star" data-rating="5" style="display:block; float:left; width:16px; height:16px; text-decoration:none;"></a>
-                  </div>
-                  <script src="{% static './js/rating.js' %}"></script>
-                {% else %}
-                  <a href="/login.php" class="rating_login_btn">{% trans "PAGE_APP_RATING_LOGIN_PROMPT" %}</a>
-                {% endif %}
+              {% if not allow_reviews %}
+                <span style="color: #888;">{% trans "PAGE_APP_RATING_DISABLED" %}</span>
               {% else %}
-                {% trans "PAGE_APP_RATING_DISABLED" %}
+                <a href="/login.php" class="rating_login_btn">{% trans "PAGE_APP_RATING_LOGIN_PROMPT" %}</a>
               {% endif %}
             </span>
           </div>
+          <div style="clear: both;"></div>
         </div>
-        <div style="clear: both;"></div>
+        {% endif %}
     </div>
 
     <div class="st_other_card">
         <h2>{% trans "PAGE_APP_RATING_USERS" %}</h2>
         <div class="separator_store"></div>
           <br>
+
         {% for review in page_obj %}
         <div class="review_body" id="rev{{ review.id }}">
             <div class="review_author">
                 <a href="/profile.php?id={{ review.user.id }}">{{ review.user.username }}</a> 
                 {% if review.user == request.user %}<b>{% trans "PAGE_APP_RATING_YOUR_REVIEW" %}</b>{% endif %}
             </div>
-            <div class="review_date">{{ review.created_at|date:"d E Y в H:i" }}</div>
+            <div class="review_date">{{ review.created_at|date:"d E Y H:i" }}</div>
             <hr>
+            {% if review.text %}
+            <div class="review_text">{{ review.text|linebreaksbr }}</div>
+            <hr>
+            {% endif %}
             <div class="rating r{{ review.rating }}"></div>
-            {% if review.user == request.user or perms.marketplace.delete_review %}
-            <div style="margin-top: 5px; font-size: 11px;">
-                {% trans "ARE_YOU_SURE" as are_you_sure %}
-                <form method="post" action="{% url 'delete_review' %}" style="display:inline;margin:0;padding:0;" onsubmit="return confirm('{{ are_you_sure|escapejs }}');">
+
+            {% if review.user == request.user or perms.marketplace.delete_review or is_app_developer %}
+            <div class="review_actions">
+                {% if review.user == request.user %}
+                    <a href="#rating-form" onclick="editReview('{{ review.rating }}', '{{ review.text|escapejs }}'); return false;">{% trans "PAGE_APP_REVIEW_ACTION_EDIT" %}</a>
+                    -
+                {% endif %}
+                {% if review.user == request.user or perms.marketplace.delete_review %}
+                    <a href="#" onclick="deleteReview('{{ review.id }}'); return false;">{% trans "PAGE_APP_REVIEW_ACTION_DELETE" %}</a>
+                {% endif %}
+                {% if is_app_developer and not review.developer_reply %}
+                    {% if review.user == request.user or perms.marketplace.delete_review %} - {% endif %}
+                    <a href="#" onclick="toggleReplyForm('{{ review.id }}'); return false;">{% trans "PAGE_APP_REVIEW_ACTION_REPLY" %}</a>
+                {% endif %}
+            </div>
+            <form id="delete-review-form-{{ review.id }}" method="post" action="{% url 'delete_review' %}" style="display:none;">
+                {% csrf_token %}
+                <input type="hidden" name="id" value="{{ review.id }}" />
+            </form>
+            {% endif %}
+
+            {% if is_app_developer and not review.developer_reply %}
+            <div id="reply-form-{{ review.id }}" class="reply_form_wrap" style="display:none; margin-top:8px;">
+                <form method="post" action="{% url 'reply_review' %}">
                     {% csrf_token %}
-                    <input type="hidden" name="id" value="{{ review.id }}" />
-                    <input type="submit" value="{% trans "PAGE_ADMIN_APP_DIST_ACTION_DELETE" %}" />
+                    <input type="hidden" name="review_id" value="{{ review.id }}">
+                    <textarea name="developer_reply" rows="2" maxlength="2000" placeholder="{% trans "PAGE_APP_REVIEW_REPLY_PLACEHOLDER" %}" style="height:48px; min-height:48px; max-height:48px; resize:none; width:100%; box-sizing:border-box;"></textarea>
+                    <div style="text-align:right; margin-top:4px;">
+                        <input type="submit" value="{% trans "PAGE_APP_REVIEW_REPLY_SUBMIT" %}" />
+                    </div>
                 </form>
+            </div>
+            {% endif %}
+
+            {% if review.developer_reply %}
+            <div class="reply_adm">
+                <div class="reply_adm_arrow"></div>
+                <div class="reply_adm_body">
+                    <div class="review_author">
+                        <b>{% trans "PAGE_APP_REVIEW_DEV_REPLY" %}</b>
+                        {% if is_app_developer %}
+                        <span class="review_actions" style="font-weight:normal; margin-left:6px;">
+                            <a href="#" onclick="toggleEditReplyForm('{{ review.id }}'); return false;">{% trans "PAGE_APP_REVIEW_ACTION_EDIT" %}</a>
+                            -
+                            <a href="#" onclick="deleteReviewReply('{{ review.id }}'); return false;">{% trans "PAGE_APP_REVIEW_ACTION_DELETE" %}</a>
+                        </span>
+                        {% endif %}
+                    </div>
+                    {% if review.developer_reply_at %}
+                    <div class="review_date">{{ review.developer_reply_at|date:"d E Y H:i" }}</div>
+                    {% endif %}
+                    <hr>
+                    <div class="reply_adm_text">{{ review.developer_reply|linebreaksbr }}</div>
+
+                    {% if is_app_developer %}
+                    <div id="edit-reply-form-{{ review.id }}" class="reply_form_wrap" style="display:none; margin-top:8px;">
+                        <form method="post" action="{% url 'reply_review' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="review_id" value="{{ review.id }}">
+                            <textarea name="developer_reply" rows="2" maxlength="2000" style="height:48px; min-height:48px; max-height:48px; resize:none; width:100%; box-sizing:border-box;">{{ review.developer_reply }}</textarea>
+                            <div style="text-align:right; margin-top:4px;">
+                                <input type="submit" value="{% trans "PAGE_APP_REVIEW_REPLY_UPDATE" %}" />
+                            </div>
+                        </form>
+                    </div>
+                    <form id="delete-reply-form-{{ review.id }}" method="post" action="{% url 'delete_review_reply' %}" style="display:none;">
+                        {% csrf_token %}
+                        <input type="hidden" name="review_id" value="{{ review.id }}" />
+                    </form>
+                    {% endif %}
+                </div>
+                <div style="clear: both;"></div>
             </div>
             {% endif %}
         </div>
@@ -299,17 +217,31 @@
                 </div>
             </div>
         {% endif %}
+        <script type="text/javascript">
+            window.LUNA_RATING_I18N = {
+                selectRating: "{% trans "PAGE_APP_RATING_SELECT_REQUIRED"|escapejs %}",
+                confirmDeleteReview: "{% trans "PAGE_APP_REVIEW_CONFIRM_DELETE"|escapejs %}",
+                confirmDeleteReply: "{% trans "PAGE_APP_REVIEW_CONFIRM_DELETE_REPLY"|escapejs %}"
+            };
+        </script>
+        <script src="{% static 'js/rating.js' %}"></script>
     </div>
 
     <div class="st_other_card">
         <h2>{% trans "PAGE_APP_SECTION_ACTIONS" %}</h2>
         <div class="separator_store"></div>
         <div class="actionsm">
+            {% load app_access %}{% app_capabilities app user as app_caps %}
+            {% if app_caps.info %}
+            <li class="editapp"><a href="{% url 'edit_app_info' pk=app_id %}">{% trans "BASE_SIDEBAR_APP_EDIT" %}</a></li>
+            {% elif can_propose_changes %}
+            <li class="editapp"><a href="{% url 'edit_app_info' pk=app_id %}">{% trans "COMMUNITY_PROPOSE_EDIT" %}</a></li>
+            {% endif %}
             {% if developer_site %}
                 <li class="offsite"><a href="{{ developer_site }}">{% trans "PAGE_APP_ACTION_SITE" %}</a></li>
             {% endif %}
             <li class="alert"><a href="/report_app.php?id={{ app_id }}">{% trans "PAGE_APP_ACTION_REPORT" %}</a></li>
-            <li class="otherapps"><a href="/search.php?page=apps&author={{ developer_id|default:1 }}">{% trans "PAGE_APP_ACTION_MORE_APPS" %}</a></li>
+            {% if developer_id %}<li class="otherapps"><a href="/search.php?page=apps&author={{ developer_id }}">{% trans "PAGE_APP_ACTION_MORE_APPS" %}</a></li>{% endif %}
         </div>
     </div>
     </div>

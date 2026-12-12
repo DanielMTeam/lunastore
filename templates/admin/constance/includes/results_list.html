@@ -1,64 +1,57 @@
 {% load admin_list static i18n %}
 
-<tbody {% if fieldset.collapse %} x-data="{ rowsOpen: false }" {% endif %}>
+<tbody data-constance-group{% if fieldset.collapse %} class="luna-constance-collapsed"{% endif %}>
     {% if fieldset.title %}
-        <tr {% if fieldset.collapse %} x-on:click="rowsOpen = !rowsOpen" {% endif %} class="{% if fieldset.collapse %}cursor-pointer{% endif %}">
-            <th class="bg-base-50 border-t border-base-200 font-semibold px-3 py-2 text-left text-font-important-light dark:text-font-important-dark dark:border-base-800 dark:bg-white/[.04] {% if forloop.first %}border-t-0{% endif %}" colspan="100%">
-                {{ fieldset.title }}
-
-                {% if fieldset.collapse %}
-                    <span class="material-symbols-outlined float-right select-none transition-all" title="{% trans "Collapse" %}" x-bind:class="rowsOpen ? 'rotate-180' : ''">
-                        expand_more
-                    </span>
-                {% endif %}
-            </th>
-        </tr>
+    <tr class="luna-constance-group-row"{% if fieldset.collapse %} data-constance-toggle{% endif %}>
+        <th colspan="6">
+            <span>{{ fieldset.title }}</span>
+            {% if fieldset.collapse %}
+                <span style="float: right; font-weight: normal;">&#9662;</span>
+            {% endif %}
+        </th>
+    </tr>
     {% endif %}
 
     {% for item in config_values %}
-        <tr class="border-t border-base-200 *:px-3 *:py-2 *:align-middle dark:border-base-800 hover:shadow-raised dark:hover:shadow-raised-dark" {% if fieldset.collapse %}x-show="rowsOpen"{% endif %}>
-            <th class="font-normal leading-relaxed text-left max-w-sm">
-                {{ item.help_text|linebreaksbr }}
-            </th>
-
-            <td class="{% if item.form_field.errors %}group errors{% endif %}">
-                {{ item.form_field }}
-
-                {% include "unfold/helpers/form_errors.html" with errors=item.form_field.errors %}
-            </td>
-
-            <td>
-                {% if item.default %}
-                    {% include "unfold/helpers/label.html" with text=item.default %}
-                {% else %}
-                    -
-                {% endif %}
-            </td>
-
-            <td>
-                <a class="item-name item-anchor" href="#{{ item.name|slugify }}" tabindex="-1" id="{{ item.name|slugify }}" title="Link to this setting">
-                    {% include "unfold/helpers/label.html" with text=item.name type="info" %}
-                </a>
-            </td>
-
-            <td class="!px-0">
-                {% include "unfold/helpers/boolean.html" with value=item.modified %}
-            </td>
-
-            <td class="w-px">
-                {% if not item.is_file %}
-                    <a href="#"
-                       tabindex="-1"
-                       class="flex items-center gap-1 reset-link whitespace-nowrap"
-                       data-default="{% spaceless %}{% if item.is_checkbox %}{% if item.raw_default %} true {% else %} false {% endif %}{% elif item.is_date %}{{ item.raw_default|date:"U" }}{% elif item.is_datetime %}{{ item.raw_default|date:"U" }}{% else %}{{ item.default }}{% endif %}{% endspaceless %}"
-                       data-field-type="{% spaceless %}{% if item.is_checkbox %}checkbox{% elif item.is_datetime %}datetime{% elif item.is_date %}date{% endif %}{% endspaceless %}"
-                       data-field-id="{{ item.form_field.auto_id }}">
-                        <span class="material-symbols-outlined text-base-400 hover:text-base-700  dark:border-base-700 dark:text-base-500 dark:hover:text-base-200" title="{% trans "Reset to default" %}">
-                            refresh
-                        </span>
-                    </a>
-                {% endif %}
-            </td>
-        </tr>
+    <tr class="luna-constance-item-row">
+        <td>{{ item.help_text|linebreaksbr }}</td>
+        <td>
+            {{ item.form_field }}
+            {% if item.form_field.errors %}
+                <div class="status-text rejected">{{ item.form_field.errors }}</div>
+            {% endif %}
+        </td>
+        <td>
+            {% if item.default %}
+                <code class="luna-code-block">{{ item.default }}</code>
+            {% else %}
+                -
+            {% endif %}
+        </td>
+        <td>
+            <a class="item-name item-anchor luna-object-link" href="#{{ item.name|slugify }}" tabindex="-1" id="{{ item.name|slugify }}">
+                <code>{{ item.name }}</code>
+            </a>
+        </td>
+        <td style="text-align: center;">
+            {% if item.modified %}
+                <span class="luna-badge luna-badge-pending">да</span>
+            {% else %}
+                <span class="luna-muted">—</span>
+            {% endif %}
+        </td>
+        <td style="text-align: center;">
+            {% if not item.is_file %}
+                <a href="#"
+                   tabindex="-1"
+                   class="reset-link action_button action_button_secondary"
+                   style="padding: 2px 6px; font-size: 11px;"
+                   title="{% trans 'Reset to default' %}"
+                   data-default="{% spaceless %}{% if item.is_checkbox %}{% if item.raw_default %} true {% else %} false {% endif %}{% elif item.is_date %}{{ item.raw_default|date:'U' }}{% elif item.is_datetime %}{{ item.raw_default|date:'U' }}{% else %}{{ item.default }}{% endif %}{% endspaceless %}"
+                   data-field-type="{% spaceless %}{% if item.is_checkbox %}checkbox{% elif item.is_datetime %}datetime{% elif item.is_date %}date{% endif %}{% endspaceless %}"
+                   data-field-id="{{ item.form_field.auto_id }}">&#8634;</a>
+            {% endif %}
+        </td>
+    </tr>
     {% endfor %}
 </tbody>
