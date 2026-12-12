@@ -1876,6 +1876,33 @@ msgstr "Відображати вміст списком"
 msgid "PAGE_CATEGORY_SHOWCONTENTASTILES"
 msgstr "Відображати вміст плитками"
 
+msgid "PAGE_CLIENT_BTN_INSTALL"
+msgstr "Встановити"
+
+msgid "PAGE_CLIENT_DESC_1"
+msgstr "<b>Адаптація</b> застарілих посилань каталогу Windows"
+
+msgid "PAGE_CLIENT_DESC_2"
+msgstr "<b>Швидкий пошук</b> застосунку в каталозі"
+
+msgid "PAGE_CLIENT_DESC_2_1"
+msgstr "(у два кліки, ми перевірили)"
+
+msgid "PAGE_CLIENT_DESC_3"
+msgstr "...та <b>багато іншого</b>"
+
+msgid "PAGE_CLIENT_DESC_3_1"
+msgstr "(у майбутньому)"
+
+msgid "PAGE_CLIENT_DISCLAIMER"
+msgstr "Призначено для Microsoft Windows XP. Розмір файлу: ~3 МБ. Доповнення не збирає аналітичні дані.<br>Це ПЗ надається \"як є\", і його встановлення з офіційних джерел є <b>суто добровільним</b>. Доступно російською та англійською мовами."
+
+msgid "PAGE_CLIENT_PAGETITLE"
+msgstr "LunaBox"
+
+msgid "PAGE_CLIENT_TITLE"
+msgstr "Інтегруйте LunaStore у свій Windows"
+
 msgid "PAGE_COLLECTION_ACTION_DELETE"
 msgstr "видалити"
 

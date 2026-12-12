@@ -976,6 +976,33 @@ msgstr "リスト形式でコンテンツを表示"
 msgid "PAGE_CATEGORY_SHOWCONTENTASTILES"
 msgstr "タイル形式でコンテンツを表示"
 
+msgid "PAGE_CLIENT_BTN_INSTALL"
+msgstr "インストール"
+
+msgid "PAGE_CLIENT_DESC_1"
+msgstr "古いWindowsカタログリンクの<b>最適化</b>"
+
+msgid "PAGE_CLIENT_DESC_2"
+msgstr "カタログ内のアプリを<b>素早く検索</b>"
+
+msgid "PAGE_CLIENT_DESC_2_1"
+msgstr "(2クリックで確認済み)"
+
+msgid "PAGE_CLIENT_DESC_3"
+msgstr "...さらに<b>多くの機能</b>"
+
+msgid "PAGE_CLIENT_DESC_3_1"
+msgstr "(今後追加予定)"
+
+msgid "PAGE_CLIENT_DISCLAIMER"
+msgstr "Microsoft Windows XP向け。ファイルサイズ: 約3 MB。このアドオンは分析データを収集しません。<br>本ソフトウェアは「現状のまま」提供され、公式ソースからのインストールは<b>完全に任意</b>です。ロシア語と英語に対応しています。"
+
+msgid "PAGE_CLIENT_PAGETITLE"
+msgstr "LunaBox"
+
+msgid "PAGE_CLIENT_TITLE"
+msgstr "LunaStoreをWindowsに統合"
+
 msgid "PAGE_DEBUG_DESC"
 msgstr "このページはテストおよび情報収集を目的として使用されます。このページが表示されている場合、settings.pyの定数DEBUG = Trueです。"
 

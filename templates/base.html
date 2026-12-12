@@ -216,6 +216,9 @@
                             {% trans "BASE_SIDEBAR_CATEGORIES_HOME" %}
                         </a></li>
                         {% show_categories active_category=active_category %}
+                        {% if show_lunabox_button %}
+                        <li><a class="lunastore"{% if request.resolver_match.url_name == 'help_center' and request.GET.page == 'client' %} id="active"{% endif %} href="/help_center.php?page=client">LunaBox</a></li>
+                        {% endif %}
                     </ul>
                 </div>
 
