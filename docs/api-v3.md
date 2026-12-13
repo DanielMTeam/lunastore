@@ -38,6 +38,17 @@ Each `V3Application` object includes `in_collection`, `is_liked`, and `collectio
 
 For `DELETE /v3/me/likes/{app_id}/`, `collection_id` is `null` if the user does not have a system likes collection yet. Attempting to modify another user's public collection returns HTTP 403; another user's private collection returns HTTP 404.
 
+## Read and write application reviews
+
+Each `V3Application` object includes `rating` (average approved rating), `reviews_count`, and `allow_reviews`.
+
+1. Read `GET /v3/apps/{id}/reviews/` to list approved reviews (`status: "approved"`). Optional query parameters: `rating` (`1`–`5`), `ordering` (`-created_at`, `created_at`, `-rating`, `rating`), `limit`, and `offset`. This read operation is also available in `/v3/batch/` as `v3_apps_reviews_list`.
+2. Send `PUT /v3/apps/{app_id}/reviews/me/` with a bearer token and `{"rating": 5, "text": "Great on XP!"}` (`text` is optional, up to 2000 characters) to create (`201`) or update (`200`) your review. Empty-text ratings are approved immediately; text reviews pass through AI moderation and return `status: "approved"` or `status: "pending"`.
+   - `403` (`code: "reviews_disabled"`) when `allow_reviews` is `false`.
+   - `422` (`code: "review_rejected"`) when content moderation rejects the review (existing approved reviews are preserved).
+   - `429` (`code: "throttled"`) with `Retry-After` when write rate limits are exceeded (`60/hour` per user, `120/hour` per IP).
+3. Send `DELETE /v3/apps/{app_id}/reviews/me/` with a bearer token to delete your review (`204 No Content`, or `404` if you have no review for that app).
+
 ## Batch catalog requests
 
 Post a JSON body of up to 64 KiB to `/v3/batch/` with 1–25 read operations and at most two distinct searches. Each has a unique client-supplied `id`, an OpenAPI `operationId` in `operation`, and optional scalar `params`. Detail operations take `pk`.
@@ -112,6 +123,9 @@ V2 and V3 both return `{count, next, previous, results}` for catalog lists. Use 
       "title": "Cleaner",
       "version": "1.0",
       "icon_url": "https://spire.lunastore.app/public/cleaner.png",
+      "rating": 4.5,
+      "reviews_count": 2,
+      "allow_reviews": true,
       "in_collection": true,
       "is_liked": true,
       "collection_ids": [12],

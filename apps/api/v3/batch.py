@@ -39,6 +39,7 @@ BATCH_OPERATIONS = {
     "v3_apps_list": CatalogOperation(catalog.ApplicationViewSet, "list", "v3-app-list", searchable=True),
     "v3_apps_retrieve": CatalogOperation(catalog.ApplicationViewSet, "retrieve", "v3-app-detail", True),
     "v3_apps_distributions_list": CatalogOperation(catalog.ApplicationViewSet, "distributions", "v3-app-distributions", True),
+    "v3_apps_reviews_list": CatalogOperation(catalog.ApplicationViewSet, "reviews", "v3-app-reviews", True),
     "v3_categories_list": CatalogOperation(catalog.CategoryViewSet, "list", "v3-category-list"),
     "v3_categories_retrieve": CatalogOperation(catalog.CategoryViewSet, "retrieve", "v3-category-detail", True),
     "v3_categories_apps_list": CatalogOperation(catalog.CategoryViewSet, "apps", "v3-category-apps", True),

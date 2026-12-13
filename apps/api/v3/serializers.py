@@ -5,7 +5,7 @@ from rest_framework import serializers
 from rest_framework.reverse import reverse
 
 from apps.api.media import absolute_media_url, public_api_url
-from apps.marketplace.models import Application, CollectionItem, Platform
+from apps.marketplace.models import Application, CollectionItem, Platform, Review
 from apps.marketplace.serializers import (
     ApplicationSerializer as BaseApplicationSerializer,
     CategorySerializer as BaseCategorySerializer,
@@ -53,6 +53,7 @@ class ApplicationSerializer(BaseApplicationSerializer):
     in_collection = serializers.SerializerMethodField()
     is_liked = serializers.SerializerMethodField()
     collection_ids = serializers.SerializerMethodField()
+    rating = serializers.FloatField(source="rating_cache", read_only=True)
 
     class Meta(BaseApplicationSerializer.Meta):
         model = Application
@@ -60,6 +61,9 @@ class ApplicationSerializer(BaseApplicationSerializer):
             *BaseApplicationSerializer.Meta.fields,
             "platforms",
             "categories",
+            "rating",
+            "reviews_count",
+            "allow_reviews",
             "in_collection",
             "is_liked",
             "collection_ids",
@@ -146,9 +150,61 @@ class CollectionMembershipSerializer(serializers.Serializer):
     collection_ids = serializers.ListField(child=serializers.IntegerField())
 
 
+@extend_schema_serializer(component_name="V3Review")
+class ReviewSerializer(serializers.ModelSerializer):
+    app_id = serializers.IntegerField(source="application_id", read_only=True)
+    user = UserSerializer(read_only=True)
+    status = serializers.ChoiceField(
+        choices=(Review.STATUS_APPROVED, Review.STATUS_PENDING),
+        read_only=True,
+    )
+    developer_reply_at = serializers.DateTimeField(read_only=True, allow_null=True, default_timezone=UTC)
+    developer_reply_by = UserSerializer(read_only=True, allow_null=True)
+    created_at = serializers.DateTimeField(read_only=True, default_timezone=UTC)
+    updated_at = serializers.DateTimeField(read_only=True, default_timezone=UTC)
+
+    class Meta:
+        model = Review
+        fields = (
+            "id",
+            "app_id",
+            "user",
+            "rating",
+            "text",
+            "status",
+            "developer_reply",
+            "developer_reply_at",
+            "developer_reply_by",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+
+@extend_schema_serializer(component_name="V3ReviewWrite")
+class ReviewWriteSerializer(serializers.Serializer):
+    rating = serializers.IntegerField(min_value=1, max_value=5)
+    text = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        default="",
+        max_length=2000,
+        trim_whitespace=True,
+    )
+
+
 class PageParams(serializers.Serializer):
     limit = serializers.IntegerField(required=False, min_value=1, max_value=100)
     offset = serializers.IntegerField(required=False, min_value=0)
+
+
+class ReviewParams(PageParams):
+    rating = serializers.IntegerField(required=False, min_value=1, max_value=5)
+    ordering = serializers.ChoiceField(
+        required=False,
+        choices=("-created_at", "created_at", "-rating", "rating"),
+        default="-created_at",
+    )
 
 
 class UserParams(PageParams):

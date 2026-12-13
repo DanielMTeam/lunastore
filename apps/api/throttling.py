@@ -1,4 +1,4 @@
-"""drf throttle classes with real client ip and live constance rates."""
+# drf throttle classes with real client ip and live constance rates
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from constance import config
 from django.conf import settings
-from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle, UserRateThrottle
 
 from apps.core.utils import get_client_ip
 
@@ -16,15 +16,15 @@ logger = logging.getLogger(__name__)
 _VALID_PERIODS = frozenset({"s", "sec", "m", "min", "h", "hour", "d", "day"})
 
 
+# return default throttle rate from rest framework settings
 def _fallback_rate(scope: str) -> str:
-    """return default throttle rate from rest framework settings."""
     rates = settings.REST_FRAMEWORK.get("DEFAULT_THROTTLE_RATES", {})
     defaults = {"anon": "1000/hour", "user": "5000/hour"}
     return str(rates.get(scope) or defaults[scope])
 
 
+# validate drf-style rate string like '1000/hour'
 def _is_valid_rate(rate: str) -> bool:
-    """validate drf-style rate string like '1000/hour'."""
     try:
         num, period = rate.split("/")
         int(num)
@@ -38,8 +38,8 @@ def _is_valid_rate(rate: str) -> bool:
         return False
 
 
+# read live rate from constance with validation and settings fallback
 def resolve_throttle_rate(constance_key: str, scope: str) -> str:
-    """read live rate from constance with validation and settings fallback."""
     fallback = _fallback_rate(scope)
     try:
         raw = getattr(config, constance_key, fallback)
@@ -57,8 +57,8 @@ def resolve_throttle_rate(constance_key: str, scope: str) -> str:
     return fallback
 
 
+# whether drf api throttles are enabled (live via constance)
 def is_api_throttle_enabled() -> bool:
-    """whether drf api throttles are enabled (live via constance)."""
     try:
         return bool(getattr(config, "API_THROTTLE_ENABLED", True))
     except Exception:
@@ -66,9 +66,8 @@ def is_api_throttle_enabled() -> bool:
         return True
 
 
+# resolve client identity via cloudflare / proxy-aware helpers
 class RealIPMixin:
-    """resolve client identity via cloudflare / proxy-aware helpers."""
-
     def get_ident(self, request: Any) -> str:
         ip = get_client_ip(request)
         if ip:
@@ -76,9 +75,8 @@ class RealIPMixin:
         return super().get_ident(request)  # type: ignore[misc]
 
 
+# anonymous throttle: real ip + constance-configurable rate
 class RealIPAnonRateThrottle(RealIPMixin, AnonRateThrottle):
-    """anonymous throttle: real ip + constance-configurable rate."""
-
     scope = "anon"
 
     def get_rate(self) -> Optional[str]:
@@ -93,9 +91,8 @@ class RealIPAnonRateThrottle(RealIPMixin, AnonRateThrottle):
         return super().allow_request(request, view)
 
 
+# user throttle: real ip fallback + constance-configurable rate
 class RealIPUserRateThrottle(RealIPMixin, UserRateThrottle):
-    """user throttle: real ip fallback + constance-configurable rate."""
-
     scope = "user"
 
     def get_rate(self) -> Optional[str]:
@@ -106,4 +103,30 @@ class RealIPUserRateThrottle(RealIPMixin, UserRateThrottle):
             return True
         self.rate = self.get_rate()
         self.num_requests, self.duration = self.parse_rate(self.rate)
+        return super().allow_request(request, view)
+
+
+# per-user review write throttle
+class ReviewWriteUserRateThrottle(RealIPMixin, UserRateThrottle):
+    scope = "review_write_user"
+
+    def allow_request(self, request: Any, view: Any) -> bool:
+        if not is_api_throttle_enabled():
+            return True
+        return super().allow_request(request, view)
+
+
+# per-ip review write throttle
+class ReviewWriteIPRateThrottle(RealIPMixin, SimpleRateThrottle):
+    scope = "review_write_ip"
+
+    def get_cache_key(self, request: Any, view: Any) -> Optional[str]:
+        ident = self.get_ident(request)
+        if not ident:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": ident}
+
+    def allow_request(self, request: Any, view: Any) -> bool:
+        if not is_api_throttle_enabled():
+            return True
         return super().allow_request(request, view)

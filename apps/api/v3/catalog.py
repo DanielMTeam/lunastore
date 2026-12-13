@@ -16,7 +16,7 @@ from apps.api.catalog import (
 from apps.api.media import absolute_media_url
 from apps.core.search import SearchService, SearchUnavailableError
 from apps.core.search.service import is_query_too_short
-from apps.marketplace.models import Category, Collection, CollectionItem, Platform
+from apps.marketplace.models import Category, Collection, CollectionItem, Platform, Review
 from apps.marketplace.services.distributions import resolve_distribution_download
 from apps.marketplace.services.visibility import public_app_filter
 from apps.user.models import User
@@ -24,8 +24,8 @@ from apps.user.models import User
 from .contract import SearchUnavailable, V3ContractMixin
 from .serializers import (
     ApplicationParams, ApplicationSerializer, CategorySerializer, CollectionParams, CollectionSerializer,
-    DistributionSerializer, HealthSerializer, PageParams, PlatformSerializer, SuggestionParams,
-    SuggestionSerializer, UserParams, UserSerializer,
+    DistributionSerializer, HealthSerializer, PageParams, PlatformSerializer, ReviewParams, ReviewSerializer,
+    SuggestionParams, SuggestionSerializer, UserParams, UserSerializer,
 )
 
 
@@ -125,6 +125,25 @@ class ApplicationViewSet(CatalogViewSet):
         app = get_object_or_404(application_queryset(request.user, include_private=True), pk=pk)
         distributions = distribution_queryset(request.user).filter(app=app).order_by("-published", "-pk")
         return self.serialize_page(distributions, DistributionSerializer)
+
+    @extend_schema(
+        operation_id="v3_apps_reviews_list",
+        parameters=[ReviewParams],
+        responses=ReviewSerializer(many=True),
+    )
+    @action(detail=True)
+    def reviews(self, request, pk=None):
+        params = self.validate_query(request, ReviewParams)
+        app = get_object_or_404(application_queryset(request.user, include_private=True), pk=pk)
+        reviews = Review.objects.filter(
+            application=app,
+            status=Review.STATUS_APPROVED,
+        ).select_related("user", "developer_reply_by")
+        if "rating" in params:
+            reviews = reviews.filter(rating=params["rating"])
+        ordering = params.get("ordering", "-created_at")
+        reviews = reviews.order_by(ordering, "-pk")
+        return self.serialize_page(reviews, ReviewSerializer)
 
 
 @extend_schema_view(

@@ -265,6 +265,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": API_THROTTLE_ANON_RATE,
         "user": API_THROTTLE_USER_RATE,
+        "review_write_user": "60/hour",
+        "review_write_ip": "120/hour",
     },
 }
 

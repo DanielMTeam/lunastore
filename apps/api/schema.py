@@ -57,4 +57,10 @@ def document_v3_problems(result, **kwargs):
             "description": HTTPStatus(413).phrase,
             "content": {PROBLEM_JSON: {"schema": {"$ref": "#/components/schemas/V3Problem"}}},
         }
+    review_me = paths.get("/v3/apps/{app_id}/reviews/me/", {}).get("put")
+    if review_me:
+        review_me["responses"]["422"] = {
+            "description": HTTPStatus(422).phrase,
+            "content": {PROBLEM_JSON: {"schema": {"$ref": "#/components/schemas/V3Problem"}}},
+        }
     return result

@@ -16,10 +16,12 @@ from apps.api.auth_serializers import (
     CustomTokenObtainPairSerializer, CustomTokenRefreshSerializer, TokenPairSerializer,
 )
 from apps.api.authentication import CustomJWTAuthentication
+from apps.api.catalog import application_queryset
 from apps.api.media import public_api_url
+from apps.api.throttling import RealIPUserRateThrottle, ReviewWriteIPRateThrottle, ReviewWriteUserRateThrottle
 from apps.api.token_sessions import revoke_tokens
 from apps.core.notifications.services import NotificationService, NotificationsThrottled, NotificationsUnavailable
-from apps.marketplace.models import Application, Collection
+from apps.marketplace.models import Application, Collection, Review
 from apps.marketplace.services.collections import (
     add_app_to_collection,
     like_app,
@@ -27,11 +29,12 @@ from apps.marketplace.services.collections import (
     unlike_app,
     user_app_collection_membership,
 )
+from apps.marketplace.services.reviews import ReviewsDisabledError, delete_user_review, submit_review
 from apps.marketplace.services.visibility import public_app_filter
 
 from .catalog import validated_query
 from .contract import V3ContractMixin
-from .serializers import CollectionMembershipSerializer, UserSerializer
+from .serializers import CollectionMembershipSerializer, ReviewSerializer, ReviewWriteSerializer, UserSerializer
 
 MAX_BIGINT = 9223372036854775807
 COLLECTION_ID_PARAM = OpenApiParameter("id", OpenApiTypes.INT64, OpenApiParameter.PATH)
@@ -237,6 +240,65 @@ class MeLikeItemView(AccountView):
             collection_id=likes.pk if likes is not None else None,
             app_id=parsed_app_id,
         )
+
+
+class ReviewsDisabled(exceptions.APIException):
+    status_code = 403
+    default_detail = "Reviews are disabled for this application."
+    default_code = "reviews_disabled"
+
+
+class ReviewRejected(exceptions.APIException):
+    status_code = 422
+    default_detail = "Review did not pass content moderation."
+    default_code = "review_rejected"
+
+
+class AppReviewMeView(AccountView):
+    throttle_classes = (RealIPUserRateThrottle, ReviewWriteUserRateThrottle, ReviewWriteIPRateThrottle)
+
+    @extend_schema(
+        operation_id="v3_apps_reviews_me_upsert",
+        parameters=[APP_ID_PARAM],
+        request=ReviewWriteSerializer,
+        responses={200: ReviewSerializer, 201: ReviewSerializer},
+    )
+    def put(self, request, app_id):
+        parsed_app_id = parse_positive_int64(app_id)
+        application = get_object_or_404(
+            application_queryset(request.user, include_private=True),
+            pk=parsed_app_id,
+        )
+        serializer = ReviewWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            result = submit_review(
+                request.user,
+                application,
+                rating=serializer.validated_data["rating"],
+                text=serializer.validated_data["text"],
+                request=request,
+            )
+        except ReviewsDisabledError as exc:
+            raise ReviewsDisabled() from exc
+
+        if result.status == Review.STATUS_REJECTED or result.review is None:
+            raise ReviewRejected()
+
+        review = Review.objects.select_related("user", "developer_reply_by").get(pk=result.review.pk)
+        return Response(ReviewSerializer(review).data, status=201 if result.created else 200)
+
+    @extend_schema(
+        operation_id="v3_apps_reviews_me_delete",
+        parameters=[APP_ID_PARAM],
+        request=None,
+        responses={204: None},
+    )
+    def delete(self, request, app_id):
+        parsed_app_id = parse_positive_int64(app_id)
+        if not delete_user_review(request.user, parsed_app_id):
+            raise Http404
+        return Response(status=204)
 
 
 class TokenObtainView(PrivateResponseMixin, V3ContractMixin, TokenObtainPairView):

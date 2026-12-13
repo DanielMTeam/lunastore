@@ -3,12 +3,13 @@ from unittest.mock import patch
 from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.api.authentication import CustomJWTAuthentication
 from apps.api.token_sessions import issue_tokens
 from apps.api.v3.batch import MAX_BATCH_BYTES
-from apps.marketplace.models import Application, Category, Collection, CollectionItem, Distribution, Platform
+from apps.marketplace.models import Application, Category, Collection, CollectionItem, Distribution, Platform, Review
 from apps.user.models import User
 
 
@@ -339,3 +340,119 @@ class CatalogContractTests(APITestCase):
         self.assertEqual(second.status_code, 200)
         self.assertEqual(second.data["count"], 6)
         self.assertEqual(len(after), len(before))
+
+    def test_app_reviews_list_filters_visibility_batch_and_no_n_plus_one(self):
+        reviewer1 = User.objects.create_user(username="rev1", email="rev1@example.test")
+        reviewer2 = User.objects.create_user(username="rev2", email="rev2@example.test")
+        User.objects.filter(pk=reviewer1.pk).update(avatar_path="cdn/rev1.png")
+
+        rev_low = Review.objects.create(
+            application=self.app,
+            user=reviewer1,
+            rating=2,
+            text="Needs polish",
+            status=Review.STATUS_APPROVED,
+            developer_reply="Working on a fix",
+            developer_reply_at=timezone.now(),
+            developer_reply_by=self.owner,
+        )
+        rev_high = Review.objects.create(
+            application=self.app,
+            user=reviewer2,
+            rating=5,
+            text="Great on XP",
+            status=Review.STATUS_APPROVED,
+        )
+        pending_user = User.objects.create_user(username="pending-u", email="pending@example.test")
+        Review.objects.create(
+            application=self.app,
+            user=pending_user,
+            rating=1,
+            text="Pending moderation",
+            status=Review.STATUS_PENDING,
+        )
+        rejected_user = User.objects.create_user(username="rejected-u", email="rejected@example.test")
+        Review.objects.create(
+            application=self.app,
+            user=rejected_user,
+            rating=1,
+            text="Rejected review",
+            status=Review.STATUS_REJECTED,
+        )
+
+        # rating summary on app card
+        app_detail = self.client.get(f"/v3/apps/{self.app.pk}/")
+        self.assertEqual(app_detail.status_code, 200)
+        self.assertEqual(app_detail.data["rating"], 3.5)
+        self.assertEqual(app_detail.data["reviews_count"], 2)
+        self.assertIs(app_detail.data["allow_reviews"], True)
+
+        # only approved reviews, no internal moderation fields
+        listed = self.client.get(f"/v3/apps/{self.app.pk}/reviews/")
+        self.assertEqual(listed.status_code, 200, listed.data)
+        self.assertEqual(listed.data["count"], 2)
+        self.assertEqual([item["id"] for item in listed.data["results"]], [rev_high.pk, rev_low.pk])
+        first_item = listed.data["results"][1]
+        self.assertEqual(first_item["app_id"], self.app.pk)
+        self.assertEqual(first_item["status"], Review.STATUS_APPROVED)
+        self.assertEqual(first_item["developer_reply"], "Working on a fix")
+        self.assertTrue(first_item["developer_reply_at"].endswith("Z"))
+        self.assertEqual(first_item["developer_reply_by"]["id"], self.owner.pk)
+        self.assertTrue(first_item["user"]["avatar_url"].startswith("https://"))
+        for hidden_field in ("ai_score", "ai_flags", "ai_reason", "ai_raw_response", "moderation_note"):
+            self.assertNotIn(hidden_field, first_item)
+
+        # filter & ordering
+        filtered = self.client.get(f"/v3/apps/{self.app.pk}/reviews/", {"rating": 5})
+        self.assertEqual([item["id"] for item in filtered.data["results"]], [rev_high.pk])
+        ordered = self.client.get(f"/v3/apps/{self.app.pk}/reviews/", {"ordering": "rating", "limit": 1, "offset": 1})
+        self.assertEqual([item["id"] for item in ordered.data["results"]], [rev_high.pk])
+
+        invalid = self.client.get(f"/v3/apps/{self.app.pk}/reviews/", {"rating": 6, "ordering": "unknown"})
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(invalid["Content-Type"], "application/problem+json")
+
+        # private / dmca apps
+        dmca_app = Application.objects.create(user=self.owner, title="DMCA App", is_under_dmca=True)
+        self.assertEqual(self.client.get(f"/v3/apps/{self.private.pk}/reviews/").status_code, 404)
+        self.assertEqual(self.client.get(f"/v3/apps/{dmca_app.pk}/reviews/").status_code, 404)
+
+        owner_tokens = issue_tokens(self.owner)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {owner_tokens['access']}")
+        self.assertEqual(self.client.get(f"/v3/apps/{self.private.pk}/reviews/").status_code, 200)
+        self.client.credentials()
+
+        # batch allows read and blocks write
+        batch = self.client.post("/v3/batch/", {"requests": [
+            {"id": "reviews", "operation": "v3_apps_reviews_list", "params": {"pk": self.app.pk}},
+            {"id": "write", "operation": "v3_apps_reviews_me_upsert", "params": {"pk": self.app.pk}},
+            {"id": "delete", "operation": "v3_apps_reviews_me_delete", "params": {"pk": self.app.pk}},
+        ]}, format="json")
+        self.assertEqual(batch.status_code, 200, batch.data)
+        self.assertEqual(batch.data["results"][0]["status"], 200)
+        self.assertEqual(batch.data["results"][0]["body"], listed.data)
+        self.assertEqual(batch.data["results"][1]["status"], 400)
+        self.assertEqual(batch.data["results"][1]["body"]["code"], "unknown_operation")
+        self.assertEqual(batch.data["results"][2]["status"], 400)
+        self.assertEqual(batch.data["results"][2]["body"]["code"], "unknown_operation")
+
+        # avoid n+1 on review list
+        with CaptureQueriesContext(connection) as before_extra:
+            self.assertEqual(self.client.get(f"/v3/apps/{self.app.pk}/reviews/").status_code, 200)
+        for idx in range(5):
+            extra_user = User.objects.create_user(username=f"extra-rev-{idx}", email=f"extra-rev-{idx}@example.test")
+            Review.objects.create(
+                application=self.app,
+                user=extra_user,
+                rating=4,
+                text=f"Extra review {idx}",
+                status=Review.STATUS_APPROVED,
+                developer_reply="Thanks!",
+                developer_reply_at=timezone.now(),
+                developer_reply_by=self.owner,
+            )
+        with CaptureQueriesContext(connection) as after_extra:
+            many = self.client.get(f"/v3/apps/{self.app.pk}/reviews/")
+        self.assertEqual(many.status_code, 200)
+        self.assertEqual(many.data["count"], 7)
+        self.assertEqual(len(after_extra), len(before_extra))

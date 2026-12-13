@@ -29,6 +29,11 @@ urlpatterns = [
         account.CollectionAppItemView.as_view(),
         name="v3-collection-app-item",
     ),
+    re_path(
+        r"^apps/(?P<app_id>[0-9]{1,19})/reviews/me/$",
+        account.AppReviewMeView.as_view(),
+        name="v3-app-review-me",
+    ),
     path("health/", catalog.HealthView.as_view(), name="v3-health"),
     path("search/suggestions/", catalog.SuggestionView.as_view(), name="v3-suggestions"),
     path("", include(router.urls)),

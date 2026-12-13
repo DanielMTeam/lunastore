@@ -33,20 +33,33 @@ class V3SchemaContractTests(SimpleTestCase):
             "#/components/schemas/V3Category",
         )
         self.assertTrue(
-            {"in_collection", "is_liked", "collection_ids"} <= components["V3Application"]["properties"].keys()
+            {"in_collection", "is_liked", "collection_ids", "rating", "reviews_count", "allow_reviews"}
+            <= components["V3Application"]["properties"].keys()
         )
+        self.assertIn("V3Review", components)
+        self.assertIn("V3ReviewWrite", components)
+        for hidden_field in ("ai_score", "ai_flags", "ai_reason", "ai_raw_response", "moderated_by", "moderation_note"):
+            self.assertNotIn(hidden_field, components["V3Review"]["properties"])
         self.assertTrue(
             {"collection_id", "app_id", "in_collection", "is_liked", "collection_ids"}
             <= components["V3CollectionMembership"]["properties"].keys()
         )
+        self.assertIn("v3_apps_reviews_list", operations)
         for operation_id in (
             "v3_collections_apps_add",
             "v3_collections_apps_remove",
             "v3_me_likes_add",
             "v3_me_likes_remove",
+            "v3_apps_reviews_me_upsert",
+            "v3_apps_reviews_me_delete",
         ):
             self.assertIn(operation_id, operations)
             self.assertIn({"jwtAuth": []}, operations[operation_id]["security"])
+        self.assertIn("422", operations["v3_apps_reviews_me_upsert"]["responses"])
+        self.assertEqual(
+            operations["v3_apps_reviews_me_upsert"]["responses"]["422"]["content"]["application/problem+json"]["schema"]["$ref"],
+            "#/components/schemas/V3Problem",
+        )
         self.assertIn("is_developer", components["V3Me"]["properties"])
         self.assertIn("unread_count", components["NotificationPage"]["properties"])
 

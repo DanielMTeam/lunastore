@@ -71,6 +71,7 @@ from .models import (
 from .views_collections import collections
 from constance import config
 from .services.ai_moderation import moderate_review_text
+from .services.reviews import ReviewsDisabledError, submit_review
 from .tasks import moderate_review_task
 
 logger = logging.getLogger(__name__)
@@ -1114,109 +1115,27 @@ def rate_app(request):
         if not can_view_app(obj, request.user):
             raise Http404
 
-        if not obj.allow_reviews:
+        try:
+            result = submit_review(
+                request.user,
+                obj,
+                rating=rating,
+                text=request.POST.get("text") or "",
+                request=request,
+                moderate_fn=moderate_review_text,
+            )
+        except ReviewsDisabledError:
             messages.error(request, _("PAGE_APP_RATING_DISABLED"))
             return redirect(f"{reverse('app')}?id={app_id}")
 
-        review_text = (request.POST.get("text") or "").strip()[:2000]
-        status = Review.STATUS_APPROVED
-        ai_score = None
-        ai_flags = []
-        ai_reason = ""
-        ai_raw_response = None
-        should_enqueue_async = False
-        should_notify_pending = False
-
-        if review_text:
-            ai_enabled = getattr(config, "AI_MODERATION_ENABLED", True)
-            fast_path = getattr(config, "AI_MODERATION_FAST_PATH", True)
-
-            if ai_enabled and fast_path:
-                result = moderate_review_text(review_text, app_title=obj.title)
-                if result.reason == "service_error" or (result.decision == "pending" and result.score is None):
-                    status = Review.STATUS_PENDING
-                    ai_reason = result.reason or "service_error"
-                    if result.reason == "service_error":
-                        should_enqueue_async = True
-                    else:
-                        should_notify_pending = True
-                    messages.info(request, _("PAGE_APP_REVIEW_PENDING"))
-                elif result.decision == Review.STATUS_REJECTED:
-                    logger.info(
-                        "Review for app %s by user %s rejected by AI: flags=%s, score=%s, reason=%s",
-                        obj.id, request.user.id, result.flags, result.score, result.reason,
-                    )
-                    if "prompt_injection" in (result.flags or []):
-                        from apps.core.logger import TelegramLogger
-
-                        TelegramLogger.review_ai_security_block(
-                            app=obj,
-                            author=request.user,
-                            reason=result.reason or "prompt_injection",
-                            text=review_text,
-                        )
-                    messages.error(request, _("PAGE_APP_REVIEW_REJECTED_GENERIC"))
-                    return redirect(f"{reverse('app')}?id={app_id}")
-                elif result.decision == Review.STATUS_APPROVED:
-                    status = Review.STATUS_APPROVED
-                    ai_score = result.score
-                    ai_flags = result.flags
-                    ai_reason = result.reason
-                    ai_raw_response = result.raw_response
-                    messages.success(request, _("PAGE_APP_REVIEW_APPROVED"))
-                else:  # pending (borderline score 0.31 - 0.79)
-                    status = Review.STATUS_PENDING
-                    ai_score = result.score
-                    ai_flags = result.flags
-                    ai_reason = result.reason
-                    ai_raw_response = result.raw_response
-                    should_notify_pending = True
-                    messages.info(request, _("PAGE_APP_REVIEW_PENDING"))
-            elif ai_enabled:
-                status = Review.STATUS_PENDING
-                should_enqueue_async = True
-                messages.info(request, _("PAGE_APP_REVIEW_PENDING"))
-            else:
-                status = Review.STATUS_PENDING
-                ai_reason = "ai_disabled"
-                should_notify_pending = True
-                messages.info(request, _("PAGE_APP_REVIEW_PENDING"))
+        if result.outcome == "rejected":
+            messages.error(request, _("PAGE_APP_REVIEW_REJECTED_GENERIC"))
+        elif result.outcome == "approved":
+            messages.success(request, _("PAGE_APP_REVIEW_APPROVED"))
+        elif result.outcome == "pending":
+            messages.info(request, _("PAGE_APP_REVIEW_PENDING"))
         else:
             messages.success(request, _("PAGE_APP_RATING_SUCCESS"))
-
-        # create or update the review
-        review, created = Review.objects.update_or_create(
-            application=obj,
-            user=request.user,
-            defaults={
-                'rating': rating,
-                'text': review_text,
-                'status': status,
-                'ai_score': ai_score,
-                'ai_flags': ai_flags,
-                'ai_reason': ai_reason,
-                'ai_raw_response': ai_raw_response,
-            }
-        )
-
-        if should_notify_pending:
-            from apps.core.logger import TelegramLogger
-
-            TelegramLogger.review_pending(
-                app=obj,
-                author=request.user,
-                rating=rating,
-                text=review_text,
-                review_id=review.id,
-                ai_score=ai_score,
-                ai_flags=ai_flags,
-                ai_reason=ai_reason,
-            )
-
-        if should_enqueue_async:
-            moderate_review_task.enqueue(review.id)
-
-        track_app_rate(request, app_id=obj.pk, rating=rating)
 
         # go back to app page
         return redirect(f"{reverse('app')}?id={app_id}")
