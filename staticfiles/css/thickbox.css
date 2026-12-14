@@ -41,6 +41,7 @@
 	max-width: 100% !important;
 	max-height: calc(100vh - 100px) !important;
 	object-fit: contain;
+	-ms-interpolation-mode: bicubic;
 }
 
 /* The caption and image counter at the bottom */
