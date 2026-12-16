@@ -3,6 +3,8 @@ import signal
 import time
 
 from django.core.management.base import BaseCommand
+from django.db import close_old_connections, connections
+from django.db.utils import InterfaceError, OperationalError
 from django_tasks_redis import executor
 
 logger = logging.getLogger("core")
@@ -133,11 +135,17 @@ class Command(BaseCommand):
                 last_analytics_flush_time = current_time
 
             try:
+                close_old_connections()
                 result = executor.process_one_task(
                     queue_name=queue_name,
                     backend_name=backend_name,
                     worker_id=worker_id,
                 )
+            except (OperationalError, InterfaceError) as e:
+                logger.warning("Database connection error during task processing: %s", e)
+                connections.close_all()
+                time.sleep(interval)
+                result = None
             except Exception as e:
                 logger.warning("Worker task processing exception: %s", e)
                 try:
@@ -161,6 +169,8 @@ class Command(BaseCommand):
                     logger.debug("Failed to ack unstartable task message: %s", ack_err)
                 time.sleep(interval)
                 result = None
+            finally:
+                close_old_connections()
 
             if result is not None:
                 tasks_processed += 1

@@ -321,6 +321,61 @@ class TasksAndWorkerIntegrationTest(TestCase):
         output = out.getvalue()
         self.assertIn("Starting LunaStore Redis task worker", output)
 
+    def test_database_conn_health_checks_enabled(self):
+        from django.conf import settings
+
+        self.assertTrue(settings.DATABASES["default"].get("CONN_HEALTH_CHECKS"))
+
+    def test_run_tasks_worker_closes_old_connections_around_tasks(self):
+        from django.core.management import call_command
+        from io import StringIO
+
+        mock_backend = mock.MagicMock()
+        mock_backend.get_client.return_value = mock.MagicMock()
+        mock_result = mock.MagicMock(id="task-12345678", status="SUCCESSFUL")
+
+        with mock.patch("django.tasks.task_backends", {"default": mock_backend}):
+            with mock.patch(
+                "apps.core.management.commands.run_tasks_worker.close_old_connections"
+            ) as mock_close:
+                with mock.patch(
+                    "apps.core.management.commands.run_tasks_worker.executor.process_one_task",
+                    return_value=mock_result,
+                ):
+                    out = StringIO()
+                    call_command("run_tasks_worker", max_tasks=1, interval=0, stdout=out)
+
+        self.assertEqual(mock_close.call_count, 2)
+        self.assertIn("Processed task task-123", out.getvalue())
+
+    def test_run_tasks_worker_recovers_from_db_operational_error(self):
+        from django.core.management import call_command
+        from django.db.utils import OperationalError
+        from io import StringIO
+
+        mock_backend = mock.MagicMock()
+        mock_backend.get_client.return_value = mock.MagicMock()
+        mock_result = mock.MagicMock(id="task-87654321", status="SUCCESSFUL")
+
+        with mock.patch("django.tasks.task_backends", {"default": mock_backend}):
+            with mock.patch(
+                "apps.core.management.commands.run_tasks_worker.close_old_connections"
+            ) as mock_close:
+                with mock.patch(
+                    "apps.core.management.commands.run_tasks_worker.connections.close_all"
+                ) as mock_close_all:
+                    with mock.patch(
+                        "apps.core.management.commands.run_tasks_worker.executor.process_one_task",
+                        side_effect=[OperationalError("the connection is closed"), mock_result],
+                    ) as mock_process:
+                        out = StringIO()
+                        call_command("run_tasks_worker", continuous=True, max_tasks=1, interval=0, stdout=out)
+
+        self.assertEqual(mock_process.call_count, 2)
+        mock_close_all.assert_called_once()
+        self.assertEqual(mock_close.call_count, 4)
+        self.assertIn("Processed task task-876", out.getvalue())
+
 
 @override_settings(ROOT_URLCONF="lunastore.urls_private", MEILISEARCH_ENABLED=False)
 class AdminBroadcastNotificationViewTest(TestCase):
