@@ -54,7 +54,7 @@ ANALYTICS_CIRCUIT_BREAKER_TIMEOUT = int(os.getenv("ANALYTICS_CIRCUIT_BREAKER_TIM
 ANALYTICS_FLUSH_THRESHOLD = int(os.getenv("ANALYTICS_FLUSH_THRESHOLD", "500"))
 ANALYTICS_BUFFER_MAX_SIZE = int(os.getenv("ANALYTICS_BUFFER_MAX_SIZE", "100000"))
 ANALYTICS_FLUSH_BATCH_SIZE = int(os.getenv("ANALYTICS_FLUSH_BATCH_SIZE", "1000"))
-ANALYTICS_FLUSH_INTERVAL = float(os.getenv("ANALYTICS_FLUSH_INTERVAL", "5.0"))
+ANALYTICS_FLUSH_INTERVAL = float(os.getenv("ANALYTICS_FLUSH_INTERVAL", "60.0"))
 
 # meilisearch full-text search
 MEILISEARCH_URL = os.getenv(
@@ -761,7 +761,7 @@ CONSTANCE_CONFIG = {
         int,
     ),
     "ANALYTICS_FLUSH_INTERVAL": (
-        float(os.getenv("ANALYTICS_FLUSH_INTERVAL", "5.0")),
+        float(os.getenv("ANALYTICS_FLUSH_INTERVAL", "60.0")),
         "Интервал периодического сброса аналитики в воркере (сек)",
         float,
     ),

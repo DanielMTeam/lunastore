@@ -118,7 +118,7 @@ class Command(BaseCommand):
 
                     flush_interval = get_flush_interval()
                 except Exception:
-                    flush_interval = 5.0
+                    flush_interval = 60.0
 
             if current_time - last_analytics_flush_time >= flush_interval:
                 try:

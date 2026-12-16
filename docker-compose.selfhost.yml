@@ -27,6 +27,7 @@ services:
             CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
         volumes:
             - clickhouse_data:/var/lib/clickhouse
+            - ./clickhouse/config.d:/etc/clickhouse-server/config.d:ro
         healthcheck:
             test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping || exit 1"]
             interval: 10s

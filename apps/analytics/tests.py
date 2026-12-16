@@ -833,11 +833,18 @@ class AnalyticsConfigTests(SimpleTestCase):
         mock_config.ANALYTICS_FLUSH_INTERVAL = None
 
         with patch("constance.config", mock_config):
-            self.assertEqual(get_circuit_breaker_timeout(), DEFAULT_CIRCUIT_BREAKER_TIMEOUT)
-            self.assertEqual(get_flush_threshold(), DEFAULT_FLUSH_THRESHOLD)
-            self.assertEqual(get_buffer_max_size(), DEFAULT_BUFFER_MAX_SIZE)
-            self.assertEqual(get_flush_batch_size(), DEFAULT_FLUSH_BATCH_SIZE)
-            self.assertEqual(get_flush_interval(), DEFAULT_FLUSH_INTERVAL)
+            with override_settings(
+                ANALYTICS_CIRCUIT_BREAKER_TIMEOUT=None,
+                ANALYTICS_FLUSH_THRESHOLD=None,
+                ANALYTICS_BUFFER_MAX_SIZE=None,
+                ANALYTICS_FLUSH_BATCH_SIZE=None,
+                ANALYTICS_FLUSH_INTERVAL=None,
+            ):
+                self.assertEqual(get_circuit_breaker_timeout(), DEFAULT_CIRCUIT_BREAKER_TIMEOUT)
+                self.assertEqual(get_flush_threshold(), DEFAULT_FLUSH_THRESHOLD)
+                self.assertEqual(get_buffer_max_size(), DEFAULT_BUFFER_MAX_SIZE)
+                self.assertEqual(get_flush_batch_size(), DEFAULT_FLUSH_BATCH_SIZE)
+                self.assertEqual(get_flush_interval(), DEFAULT_FLUSH_INTERVAL)
 
     def test_settings_override(self) -> None:
         from apps.analytics.config import (
