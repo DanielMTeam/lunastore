@@ -19,6 +19,7 @@ VALID_HOME_LAYOUTS = frozenset({HOME_LAYOUT_RICH, HOME_LAYOUT_COMPACT})
 
 # cap admin-configured block size so one section cannot pull hundreds of rows
 MAX_CATEGORY_APPS_LIMIT = 24
+HOME_POPULAR_POOL_LIMIT = 200
 
 
 def resolve_home_layout(request: HttpRequest) -> str:
@@ -128,24 +129,26 @@ def get_apps_for_category(
     *,
     limit: int = 4,
     days: int = 30,
+    popular_ids: Optional[list[int]] = None,
 ) -> list[Application]:
     # rank by global download popularity, then keep apps in this category (Postgres M2M).
     # CH category_id is incomplete historically; membership filter is the source of truth.
     from apps.analytics.services import get_popular_apps
 
     limit = max(1, min(int(limit or 4), MAX_CATEGORY_APPS_LIMIT))
-    popular_ids: list[int] = []
-    try:
-        popular = get_popular_apps(
-            days=days,
-            limit=max(limit * 20, 50),
-            event_type="download",
-        )
-        popular_ids = [item["app_id"] for item in popular]
-    except Exception:
-        logger.exception(
-            "get_popular_apps failed for category_id=%s", category.pk
-        )
+    if popular_ids is None:
+        popular_ids = []
+        try:
+            popular = get_popular_apps(
+                days=days,
+                limit=max(limit * 20, 50),
+                event_type="download",
+            )
+            popular_ids = [item["app_id"] for item in popular]
+        except Exception:
+            logger.exception(
+                "get_popular_apps failed for category_id=%s", category.pk
+            )
 
     apps = hydrate_apps_by_ids(
         popular_ids, limit=limit, category=category
@@ -153,7 +156,11 @@ def get_apps_for_category(
     return _fill_latest_apps(apps, limit=limit, category=category)
 
 
-def get_editor_choice_block(*, limit: int = 3) -> Optional[dict[str, Any]]:
+def get_editor_choice_block(
+    *,
+    limit: int = 3,
+    popular_ids: Optional[list[int]] = None,
+) -> Optional[dict[str, Any]]:
     from constance import config
 
     category_id = int(getattr(config, "HOME_EDITOR_CHOICE_CATEGORY_ID", 0) or 0)
@@ -164,47 +171,61 @@ def get_editor_choice_block(*, limit: int = 3) -> Optional[dict[str, Any]]:
     except Category.DoesNotExist:
         logger.warning("HOME_EDITOR_CHOICE_CATEGORY_ID=%s not found", category_id)
         return None
-    apps = get_apps_for_category(category, limit=limit)
+    apps = get_apps_for_category(category, limit=limit, popular_ids=popular_ids)
     if not apps:
         return None
     return {"category": category, "apps": apps}
 
 
-def get_monthly_top_apps(*, limit: int = 4) -> list[Application]:
+def get_monthly_top_apps(
+    *,
+    limit: int = 4,
+    popular_ids: Optional[list[int]] = None,
+) -> list[Application]:
     from apps.analytics.services import get_popular_apps
 
-    popular_ids: list[int] = []
-    try:
-        popular = get_popular_apps(days=30, limit=limit * 2, event_type="download")
-        popular_ids = [item["app_id"] for item in popular]
-    except Exception:
-        logger.exception("get_popular_apps monthly failed")
+    if popular_ids is None:
+        popular_ids = []
+        try:
+            popular = get_popular_apps(days=30, limit=limit * 2, event_type="download")
+            popular_ids = [item["app_id"] for item in popular]
+        except Exception:
+            logger.exception("get_popular_apps monthly failed")
+    else:
+        popular_ids = popular_ids[: max(limit * 10, 20)]
 
     apps = hydrate_apps_by_ids(popular_ids, limit=limit)
     return _fill_latest_apps(apps, limit=limit)
 
 
-def get_category_blocks() -> list[dict[str, Any]]:
-    blocks = (
-        HomeCategoryBlock.objects.filter(
-            is_enabled=True,
-            category__deleted__isnull=True,
+def get_category_blocks(
+    *,
+    popular_ids: Optional[list[int]] = None,
+    blocks: Optional[list[HomeCategoryBlock]] = None,
+) -> list[dict[str, Any]]:
+    if blocks is None:
+        blocks = list(
+            HomeCategoryBlock.objects.filter(
+                is_enabled=True,
+                category__deleted__isnull=True,
+            )
+            .select_related("category")
+            .order_by("sort_order", "id")
         )
-        .select_related("category")
-        .order_by("sort_order", "id")
-    )
     result: list[dict[str, Any]] = []
     for block in blocks:
         category = block.category
         if category is None or getattr(category, "deleted", None):
             continue
         apps_limit = max(1, min(block.apps_limit or 4, MAX_CATEGORY_APPS_LIMIT))
-        apps = get_apps_for_category(category, limit=apps_limit)
+        apps = get_apps_for_category(category, limit=apps_limit, popular_ids=popular_ids)
         if not apps:
             continue
-        total_count = (
-            public_apps_qs().filter(categories=category).count()
-        )
+        total_count = Application.objects.filter(
+            is_private=False,
+            is_under_dmca=False,
+            categories=category,
+        ).count()
         result.append(
             {
                 "block": block,
@@ -217,15 +238,39 @@ def get_category_blocks() -> list[dict[str, Any]]:
 
 
 def build_rich_home_context(request: HttpRequest) -> dict[str, Any]:
+    from apps.analytics.services import get_popular_apps
+
     categories = Category.objects.all()
+    blocks = list(
+        HomeCategoryBlock.objects.filter(
+            is_enabled=True,
+            category__deleted__isnull=True,
+        )
+        .select_related("category")
+        .order_by("sort_order", "id")
+    )
+    pool_limit = max(
+        HOME_POPULAR_POOL_LIMIT,
+        max(
+            (max(1, min(b.apps_limit or 4, MAX_CATEGORY_APPS_LIMIT)) * 20 for b in blocks),
+            default=HOME_POPULAR_POOL_LIMIT,
+        ),
+    )
+    popular_ids: list[int] = []
+    try:
+        popular = get_popular_apps(days=30, limit=pool_limit, event_type="download")
+        popular_ids = [item["app_id"] for item in popular]
+    except Exception:
+        logger.exception("get_popular_apps home pool failed")
+
     context: dict[str, Any] = {
         "categories": categories,
         "home_layout": HOME_LAYOUT_RICH,
         "app_of_the_day": get_app_of_the_day(),
         "for_you_apps": [],
-        "editor_choice": get_editor_choice_block(limit=3),
-        "monthly_top_apps": get_monthly_top_apps(limit=2),
-        "category_blocks": get_category_blocks(),
+        "editor_choice": get_editor_choice_block(limit=3, popular_ids=popular_ids),
+        "monthly_top_apps": get_monthly_top_apps(limit=2, popular_ids=popular_ids),
+        "category_blocks": get_category_blocks(popular_ids=popular_ids, blocks=blocks),
     }
     user = getattr(request, "user", None)
     if user is not None and getattr(user, "is_authenticated", False):

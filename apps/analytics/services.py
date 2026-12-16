@@ -840,10 +840,24 @@ def get_popular_apps(
     limit: int = 10,
     event_type: str = "view",
     category_id: Optional[int] = None,
+    *,
+    cache_ttl: int = 300,
 ) -> list[dict[str, Any]]:
-    # get top application ids by event count over time
+    # get top application ids by event count over time (cached)
     if not is_enabled():
         return []
+
+    cat_part = str(int(category_id)) if category_id is not None else "all"
+    cache_key = f"analytics:popular_apps:{event_type}:{int(days)}:{int(limit)}:{cat_part}"
+    if cache_ttl > 0:
+        try:
+            from django.core.cache import cache
+
+            cached = cache.get(cache_key)
+            if cached is not None:
+                return list(cached)
+        except Exception:
+            logger.debug("popular_apps cache get failed", exc_info=True)
 
     from apps.analytics.flusher import is_circuit_open, record_circuit_failure, record_circuit_success
 
@@ -877,11 +891,21 @@ def get_popular_apps(
         """
         rows = client.query_rows(query, params)
         record_circuit_success()
-        return [{"app_id": int(r[0]), "count": int(r[1])} for r in rows]
+        result = [{"app_id": int(r[0]), "count": int(r[1])} for r in rows]
     except Exception as exc:
         report_analytics_error(exc, "get_popular_apps failed")
         record_circuit_failure()
         return []
+
+    if cache_ttl > 0:
+        try:
+            from django.core.cache import cache
+
+            cache.set(cache_key, result, timeout=cache_ttl)
+        except Exception:
+            logger.debug("popular_apps cache set failed", exc_info=True)
+
+    return result
 
 
 def get_app_of_the_day_id(
@@ -1047,10 +1071,23 @@ def get_popular_collections(
     days: int = 7,
     limit: int = 10,
     event_type: str = "view",
+    *,
+    cache_ttl: int = 300,
 ) -> list[dict[str, Any]]:
-    # get top collection ids by event count over time
+    # get top collection ids by event count over time (cached)
     if not is_enabled():
         return []
+
+    cache_key = f"analytics:popular_collections:{event_type}:{int(days)}:{int(limit)}"
+    if cache_ttl > 0:
+        try:
+            from django.core.cache import cache
+
+            cached = cache.get(cache_key)
+            if cached is not None:
+                return list(cached)
+        except Exception:
+            logger.debug("popular_collections cache get failed", exc_info=True)
 
     from apps.analytics.flusher import is_circuit_open, record_circuit_failure, record_circuit_success
 
@@ -1077,8 +1114,18 @@ def get_popular_collections(
             {"event_type": str(event_type), "days": int(days), "limit": int(limit)},
         )
         record_circuit_success()
-        return [{"collection_id": int(r[0]), "count": int(r[1])} for r in rows]
+        result = [{"collection_id": int(r[0]), "count": int(r[1])} for r in rows]
     except Exception as exc:
         report_analytics_error(exc, "get_popular_collections failed")
         record_circuit_failure()
         return []
+
+    if cache_ttl > 0:
+        try:
+            from django.core.cache import cache
+
+            cache.set(cache_key, result, timeout=cache_ttl)
+        except Exception:
+            logger.debug("popular_collections cache set failed", exc_info=True)
+
+    return result

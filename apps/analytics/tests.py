@@ -336,7 +336,15 @@ class AnalyticsEnabledTrackingTests(SimpleTestCase):
 
 
 class AnalyticsReportingTests(SimpleTestCase):
+    def setUp(self) -> None:
+        from django.core.cache import cache
+
+        cache.clear()
+
     def tearDown(self) -> None:
+        from django.core.cache import cache
+
+        cache.clear()
         reset_analytics_client()
 
     def test_get_app_analytics_parses_results(self) -> None:
@@ -439,6 +447,53 @@ class AnalyticsReportingTests(SimpleTestCase):
                 call_kwargs = mock_client.query_rows.call_args
                 self.assertIn("category_id", call_kwargs[0][1])
                 self.assertEqual(call_kwargs[0][1]["category_id"], 3)
+
+    def test_get_popular_apps_caches_result(self) -> None:
+        mock_config = MagicMock()
+        mock_config.ANALYTICS_ENABLED = True
+        mock_client = MagicMock()
+        mock_client.query_rows.return_value = [(101, 500), (102, 350)]
+
+        with patch("constance.config", mock_config):
+            with patch("apps.analytics.client.get_analytics_client", return_value=mock_client):
+                first = get_popular_apps(days=30, limit=10, event_type="download")
+                second = get_popular_apps(days=30, limit=10, event_type="download")
+
+        self.assertEqual(first, second)
+        self.assertEqual(mock_client.query_rows.call_count, 1)
+
+    def test_get_popular_apps_does_not_cache_on_error(self) -> None:
+        mock_config = MagicMock()
+        mock_config.ANALYTICS_ENABLED = True
+        mock_client = MagicMock()
+        mock_client.query_rows.side_effect = [
+            RuntimeError("ClickHouse timeout"),
+            [(201, 42)],
+        ]
+
+        with _quiet_analytics_logs():
+            with patch("constance.config", mock_config):
+                with patch("apps.analytics.client.get_analytics_client", return_value=mock_client):
+                    first = get_popular_apps(days=30, limit=10, event_type="download")
+                    record_circuit_success()
+                    second = get_popular_apps(days=30, limit=10, event_type="download")
+
+        self.assertEqual(first, [])
+        self.assertEqual(second, [{"app_id": 201, "count": 42}])
+        self.assertEqual(mock_client.query_rows.call_count, 2)
+
+    def test_get_popular_apps_cache_ttl_zero_bypasses_cache(self) -> None:
+        mock_config = MagicMock()
+        mock_config.ANALYTICS_ENABLED = True
+        mock_client = MagicMock()
+        mock_client.query_rows.return_value = [(101, 500)]
+
+        with patch("constance.config", mock_config):
+            with patch("apps.analytics.client.get_analytics_client", return_value=mock_client):
+                get_popular_apps(days=30, limit=10, event_type="download", cache_ttl=0)
+                get_popular_apps(days=30, limit=10, event_type="download", cache_ttl=0)
+
+        self.assertEqual(mock_client.query_rows.call_count, 2)
 
     def test_get_app_of_the_day_id(self) -> None:
         mock_config = MagicMock()

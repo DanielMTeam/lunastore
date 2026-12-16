@@ -328,6 +328,35 @@ class HomeServiceTest(TestCase):
             apps = get_apps_for_category(self.category, limit=4)
         self.assertEqual([a.pk for a in apps], [self.app.pk])
 
+    def test_build_rich_home_context_queries_popular_apps_once(self):
+        from django.test import RequestFactory
+        from apps.marketplace.models import HomeCategoryBlock
+        from apps.marketplace.services.home import build_rich_home_context
+
+        other_cat = Category.objects.create(name="OtherHomeCat", description="o")
+        HomeCategoryBlock.objects.create(
+            category=self.category, sort_order=1, is_enabled=True, apps_limit=4,
+        )
+        HomeCategoryBlock.objects.create(
+            category=other_cat, sort_order=2, is_enabled=True, apps_limit=4,
+        )
+        request = RequestFactory().get("/index.php")
+
+        with override_config(
+            ANALYTICS_ENABLED=False,
+            HOME_EDITOR_CHOICE_CATEGORY_ID=self.category.pk,
+            HOME_APP_OF_THE_DAY_ID=self.app.pk,
+        ):
+            with patch(
+                "apps.analytics.services.get_popular_apps",
+                return_value=[{"app_id": self.app.pk, "count": 10}],
+            ) as mock_popular:
+                ctx = build_rich_home_context(request)
+
+        self.assertEqual(mock_popular.call_count, 1)
+        self.assertIsNotNone(ctx["editor_choice"])
+        self.assertTrue(len(ctx["category_blocks"]) >= 1)
+
 
 class ProxyDownloadTest(TestCase):
     @classmethod
