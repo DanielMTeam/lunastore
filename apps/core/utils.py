@@ -15,13 +15,22 @@ from django.utils.http import url_has_allowed_host_and_scheme
 logger = logging.getLogger(__name__)
 
 
+# in-memory cache of parsed trusted proxy networks keyed by normalized entry tuple
+_parsed_proxy_networks: tuple[tuple[str, ...], list] = ((), [])
+
+
 def _parse_proxy_networks() -> list:
     # parse TRUSTED_PROXIES setting into ip networks
+    global _parsed_proxy_networks
     raw = getattr(settings, "TRUSTED_PROXIES", None) or []
     if isinstance(raw, str):
         items = [p.strip() for p in raw.split(";") if p.strip()]
     else:
         items = [str(p).strip() for p in raw if str(p).strip()]
+
+    cache_key = tuple(items)
+    if _parsed_proxy_networks[0] == cache_key:
+        return _parsed_proxy_networks[1]
 
     networks = []
     for item in items:
@@ -29,6 +38,7 @@ def _parse_proxy_networks() -> list:
             networks.append(ipaddress.ip_network(item, strict=False))
         except ValueError:
             logger.warning("invalid trusted proxy entry skipped: %s", item)
+    _parsed_proxy_networks = (cache_key, networks)
     return networks
 
 

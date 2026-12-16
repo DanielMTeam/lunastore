@@ -1,3 +1,43 @@
+x-lunastore-template: &lunastore_base
+    build: .
+    image: lunastore:local
+    env_file:
+        - .env
+    environment:
+        API_PUBLIC_SCHEME: ${API_PUBLIC_SCHEME:-https}
+    restart: unless-stopped
+    networks:
+        - storenetwork
+    depends_on:
+        db:
+            condition: service_healthy
+        redis:
+            condition: service_healthy
+        lunaspire:
+            condition: service_healthy
+        meilisearch:
+            condition: service_healthy
+    volumes:
+        - /opt/lunastore/static:/app/static
+        - /opt/lunastore/media:/app/media
+        - /opt/lunastore/certs:/app/certs:ro
+    command: >
+        sh -c "python manage.py collectstatic --noinput && (
+               DJANGO_ROOT_URLCONF=lunastore.urls_api      gunicorn lunastore.wsgi:application --bind 0.0.0.0:7088 --workers 5 &
+               DJANGO_ROOT_URLCONF=lunastore.urls_private  gunicorn lunastore.wsgi:application --bind 0.0.0.0:8088 --workers 5 &
+               DJANGO_ROOT_URLCONF=lunastore.urls          gunicorn lunastore.wsgi:application --bind 0.0.0.0:9088 --workers 5 &
+               wait
+               )"
+    healthcheck:
+        test:
+            [
+                "CMD-SHELL",
+                "curl -fs http://127.0.0.1:7088/v3/health/ && curl -fs http://127.0.0.1:8088/${ADMIN_URL:-admin}/login/ && curl -fs http://127.0.0.1:9088/ || exit 1",
+            ]
+        interval: 10s
+        retries: 3
+        start_period: 60s
+
 services:
     redis:
         image: redis:7-alpine
@@ -106,46 +146,6 @@ services:
             retries: 3
             start_period: 5s
 
-    x-lunastore-template: &lunastore_base
-        build: .
-        image: lunastore:local
-        env_file:
-            - .env
-        environment:
-            API_PUBLIC_SCHEME: ${API_PUBLIC_SCHEME:-https}
-        restart: unless-stopped
-        networks:
-            - storenetwork
-        depends_on:
-            db:
-                condition: service_healthy
-            redis:
-                condition: service_healthy
-            lunaspire:
-                condition: service_healthy
-            meilisearch:
-                condition: service_healthy
-        volumes:
-            - /opt/lunastore/static:/app/static
-            - /opt/lunastore/media:/app/media
-            - /opt/lunastore/certs:/app/certs:ro
-        command: >
-            sh -c "python manage.py collectstatic --noinput && (
-                   DJANGO_ROOT_URLCONF=lunastore.urls_api      gunicorn lunastore.wsgi:application --bind 0.0.0.0:7088 --workers 5 &
-                   DJANGO_ROOT_URLCONF=lunastore.urls_private  gunicorn lunastore.wsgi:application --bind 0.0.0.0:8088 --workers 5 &
-                   DJANGO_ROOT_URLCONF=lunastore.urls          gunicorn lunastore.wsgi:application --bind 0.0.0.0:9088 --workers 5 &
-                   wait
-                   )"
-        healthcheck:
-            test:
-                [
-                    "CMD-SHELL",
-                    "curl -fs http://127.0.0.1:7088/v3/health/ && curl -fs http://127.0.0.1:8088/${ADMIN_URL:-admin}/login/ && curl -fs http://127.0.0.1:9088/ || exit 1",
-                ]
-            interval: 10s
-            retries: 3
-            start_period: 60s
-
     lunastore-blue:
         <<: *lunastore_base
         container_name: lunastore_blue
@@ -187,6 +187,10 @@ networks:
     storenetwork:
         name: lunastore_network
         driver: bridge
+        ipam:
+            config:
+                - subnet: 172.18.0.0/16
+                  gateway: 172.18.0.1
 
 volumes:
     media_volume:

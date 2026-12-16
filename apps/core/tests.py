@@ -807,3 +807,49 @@ class TaskPatchesTestCase(SimpleTestCase):
         self.assertIsNotNone(task)
         result = task.func() if hasattr(task, "func") else task()
         self.assertEqual(result.get("status"), "discarded")
+
+
+class ClientIPResolutionTest(SimpleTestCase):
+    def setUp(self):
+        super().setUp()
+        self.factory = RequestFactory()
+
+    def test_trusted_proxy_resolves_forwarded_headers(self):
+        from apps.core.utils import get_client_ip
+
+        with override_settings(TRUSTED_PROXIES=["172.18.0.1/32"]):
+            req_cf = self.factory.get(
+                "/", REMOTE_ADDR="172.18.0.1", HTTP_CF_CONNECTING_IP="203.0.113.10", HTTP_X_REAL_IP="198.51.100.2",
+            )
+            self.assertEqual(get_client_ip(req_cf), "203.0.113.10")
+
+            req_real = self.factory.get("/", REMOTE_ADDR="172.18.0.1", HTTP_X_REAL_IP="198.51.100.2")
+            self.assertEqual(get_client_ip(req_real), "198.51.100.2")
+
+            req_xff = self.factory.get(
+                "/", REMOTE_ADDR="172.18.0.1", HTTP_X_FORWARDED_FOR="198.51.100.3, 172.18.0.1",
+            )
+            self.assertEqual(get_client_ip(req_xff), "198.51.100.3")
+
+    def test_trusted_proxy_cache_updates_with_override_settings(self):
+        from apps.core.utils import get_client_ip
+
+        req = self.factory.get("/", REMOTE_ADDR="172.18.0.1", HTTP_X_REAL_IP="198.51.100.5")
+        with override_settings(TRUSTED_PROXIES=["172.19.0.1/32"]):
+            self.assertEqual(get_client_ip(req), "172.18.0.1")
+
+        with override_settings(TRUSTED_PROXIES=["172.18.0.1/32"]):
+            self.assertEqual(get_client_ip(req), "198.51.100.5")
+
+    def test_untrusted_peer_ignores_forwarded_headers(self):
+        from apps.core.utils import get_client_ip
+
+        with override_settings(TRUSTED_PROXIES=["172.18.0.1/32"]):
+            req = self.factory.get(
+                "/",
+                REMOTE_ADDR="93.184.216.34",
+                HTTP_CF_CONNECTING_IP="198.51.100.9",
+                HTTP_X_REAL_IP="198.51.100.9",
+                HTTP_X_FORWARDED_FOR="198.51.100.9",
+            )
+            self.assertEqual(get_client_ip(req), "93.184.216.34")
