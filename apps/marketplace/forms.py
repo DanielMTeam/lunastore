@@ -27,6 +27,15 @@ from .models import (
     Collection,
 )
 from apps.core.mixins import CDNTokenValidationMixin
+from apps.marketplace.services.distribution_metadata import (
+    eligible_dependency_distributions_qs,
+    get_windows_phone_platform_ids,
+    is_windows_phone_platforms,
+    normalize_package_family_name,
+    serialize_dependency_preview,
+    validate_distribution_dependencies,
+    validate_package_family_name,
+)
 from apps.marketplace.widgets import LunaMarkdownTextareaWidget
 from apps.user.forms import PasswordConfirmationForm
 
@@ -762,7 +771,42 @@ class ApplicationAdminForm(forms.ModelForm, CDNTokenValidationMixin):
         return cleaned_data
 
 
-ALLOWED_EXTENSIONS = ["exe", "zip", "rar", "7z"]
+ALLOWED_EXTENSIONS = ["exe", "zip", "rar", "7z", "xap", "appx", "appxbundle", "msix", "msixbundle"]
+
+
+def clean_wp_distribution_fields(form, cleaned_data, *, target_dist=None, validate_deps=True):
+    """Validate and normalize Windows Phone PFN and dependencies on distribution forms."""
+    platforms = cleaned_data.get("platforms")
+    if platforms:
+        form.instance._cleaned_platforms = list(platforms)
+
+    is_wp = is_windows_phone_platforms(platforms or [])
+    if is_wp:
+        pfn = normalize_package_family_name(cleaned_data.get("package_family_name"))
+        if not pfn:
+            form.add_error("package_family_name", _("ERROR_DIST_PFN_REQUIRED"))
+        else:
+            try:
+                pfn = validate_package_family_name(pfn)
+            except ValidationError as exc:
+                form.add_error("package_family_name", exc)
+        cleaned_data["package_family_name"] = pfn
+
+        if validate_deps and "dependencies" in cleaned_data:
+            deps = list(cleaned_data.get("dependencies") or [])
+            try:
+                cleaned_data["dependencies"] = validate_distribution_dependencies(
+                    [dep.pk for dep in deps],
+                    target_dist=target_dist,
+                )
+            except ValidationError as exc:
+                form.add_error("dependencies", exc)
+    else:
+        cleaned_data["package_family_name"] = ""
+        if "dependencies" in cleaned_data:
+            cleaned_data["dependencies"] = Distribution.objects.none()
+    return is_wp
+
 
 # UI-level types for the lunabox manifest. Stored values:
 #   program        - self contained app (already installed, use directly)
@@ -826,6 +870,8 @@ class DistributionAdminForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["platforms"].required = True
+        if "dependencies" in self.fields:
+            self.fields["dependencies"].queryset = eligible_dependency_distributions_qs()
         if self.instance and self.instance.pk:
             self.fields["lunabox_type"].initial = self.instance.lunabox_type
             self.fields["lunabox_path"].initial = self.instance.lunabox_path
@@ -840,6 +886,8 @@ class DistributionAdminForm(forms.ModelForm):
             app = cleaned_data.get("app")
             if app and app.pk and platforms.exclude(pk__in=app.platforms.values("pk")).exists():
                 self.add_error("platforms", _("ERROR_DIST_PLATFORM_UNSUPPORTED"))
+        target_dist = self.instance if self.instance and self.instance.pk else None
+        clean_wp_distribution_fields(self, cleaned_data, target_dist=target_dist, validate_deps=True)
         cdn_token = cleaned_data.get("cdn_confirm_token")
         if cdn_token:
             decoded = mixin.validate_cdn_token(cdn_token)
@@ -904,6 +952,25 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
                 "class": "input-text",
                 "placeholder": "folder1/inst.exe"}))
 
+    package_family_name = forms.CharField(
+        max_length=64,
+        required=False,
+        label=_("FORM_DIST_PACKAGE_FAMILY_NAME"),
+        widget=forms.TextInput(
+            attrs={
+                "class": "input-text",
+                "placeholder": "Microsoft.WindowsCalculator_8wekyb3d8bbwe",
+                "autocomplete": "off",
+            }
+        ),
+    )
+
+    dependencies = forms.ModelMultipleChoiceField(
+        queryset=Distribution.objects.none(),
+        required=False,
+        label=_("FORM_DIST_DEPENDENCIES"),
+    )
+
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop('user', None)
         self.app = kwargs.pop('app', None)
@@ -926,9 +993,63 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
         if app:
             platform_field.queryset = app.platforms.all()
         platform_field.widget.attrs["class"] = "input-text"
+        platform_field.widget.attrs["data-wp-platform-ids"] = json.dumps(get_windows_phone_platform_ids())
         platform_field.required = True
+        self.fields["dependencies"].queryset = eligible_dependency_distributions_qs()
         if self.target_dist and not self.is_bound:
             self.initial["platforms"] = [platform.pk for platform in self.target_dist.display_platforms]
+            self.initial.setdefault("package_family_name", self.target_dist.package_family_name)
+            self.initial.setdefault(
+                "dependencies",
+                list(self.target_dist.dependencies.values_list("pk", flat=True)),
+            )
+
+    @property
+    def is_wp_initially_selected(self) -> bool:
+        wp_ids = set(get_windows_phone_platform_ids())
+        if not wp_ids:
+            return False
+        if self.is_bound:
+            raw_ids = self.data.getlist("platforms") if hasattr(self.data, "getlist") else (
+                self.data.get("platforms") or []
+            )
+            if not isinstance(raw_ids, (list, tuple)):
+                raw_ids = [raw_ids]
+        else:
+            raw_ids = self.initial.get("platforms") or []
+        return any(str(pk).isdigit() and int(pk) in wp_ids for pk in raw_ids)
+
+    def get_selected_dependencies_json(self) -> str:
+        if self.is_bound:
+            if hasattr(self.data, "getlist"):
+                raw_ids = self.data.getlist("dependencies")
+            else:
+                val = self.data.get("dependencies")
+                raw_ids = val if isinstance(val, (list, tuple)) else ([val] if val else [])
+        else:
+            initial_deps = self.initial.get("dependencies") or []
+            raw_ids = [getattr(item, "pk", item) for item in initial_deps]
+
+        ordered_ids = []
+        seen = set()
+        for raw in raw_ids:
+            text = str(raw).strip()
+            if text.isdigit():
+                pk = int(text)
+                if pk > 0 and pk not in seen:
+                    seen.add(pk)
+                    ordered_ids.append(pk)
+
+        if not ordered_ids:
+            return "[]"
+
+        by_id = {
+            dist.pk: dist
+            for dist in eligible_dependency_distributions_qs().filter(pk__in=ordered_ids)
+        }
+        payload = [serialize_dependency_preview(by_id[pk]) for pk in ordered_ids if pk in by_id]
+        raw_json = json.dumps(payload, ensure_ascii=False)
+        return raw_json.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
     def clean(self):
         cleaned_data = super().clean()
@@ -936,6 +1057,8 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
         platforms = cleaned_data.get("platforms")
         if platforms:
             self.instance.platform = platforms[0]
+
+        clean_wp_distribution_fields(self, cleaned_data, target_dist=self.target_dist, validate_deps=True)
 
         lunabox_type = cleaned_data.get("lunabox_type")
         lunabox_path = cleaned_data.get("lunabox_path") or ""
@@ -1025,7 +1148,7 @@ class DistributionCreateForm(BaseDistributionForm):
         model = DistributionCreateRequests
         fields = get_translated_fields_list(
             ["version", "url", "changelog", "platforms"]) + [
-            "virustotal_url", "lunabox_type", "lunabox_path"]
+            "virustotal_url", "lunabox_type", "lunabox_path", "package_family_name", "dependencies"]
         widgets = get_translated_widgets_dict(
             {
                 "version": forms.TextInput(
@@ -1042,6 +1165,7 @@ class DistributionCreateForm(BaseDistributionForm):
         instance = super().save(commit=False)
         instance.cdn_file_id = self.cleaned_data.get("cdn_file_id")
         instance.lunabox_manifest = self.cleaned_data.get("lunabox_manifest")
+        instance.package_family_name = self.cleaned_data.get("package_family_name", "")
 
         if "cdn_hash_extracted" in self.cleaned_data:
             true_hash = self.cleaned_data["cdn_hash_extracted"]
@@ -1058,7 +1182,7 @@ class DistributionEditForm(BaseDistributionForm):
         model = DistributionEditRequests
         fields = get_translated_fields_list(
             ["version", "url", "changelog", "platforms"]) + [
-            "virustotal_url", "lunabox_type", "lunabox_path"]
+            "virustotal_url", "lunabox_type", "lunabox_path", "package_family_name", "dependencies"]
         widgets = get_translated_widgets_dict(
             {
                 "version": forms.TextInput(
@@ -1077,6 +1201,7 @@ class DistributionEditForm(BaseDistributionForm):
         instance.user = self.user
         instance.cdn_file_id = self.cleaned_data.get("cdn_file_id")
         instance.lunabox_manifest = self.cleaned_data.get("lunabox_manifest")
+        instance.package_family_name = self.cleaned_data.get("package_family_name", "")
 
         # write true hash from CDN
         if "cdn_hash_extracted" in self.cleaned_data:

@@ -1172,7 +1172,7 @@ msgid "PAGE_DIST_FORM_FILE_BUTTON"
 msgstr "参照..."
 
 msgid "PAGE_DIST_FORM_FILE_DESC"
-msgstr "許可されている形式: .exe, .zip, .rar, .7zおよび他のアーカイブ。"
+msgstr "許可されている形式: .exe, .zip, .rar, .7z, .xap, .appx, .appxbundle, .msix, .msixbundleおよび他のアーカイブ。"
 
 msgid "PAGE_DIST_FORM_FILE_NO_FILE"
 msgstr "ファイルが選択されていません。"
@@ -2066,3 +2066,100 @@ msgstr "寄付ボタンを押すと新しいタブが開きます"
 
 msgid "PAGE_FAQ_DONATE_USAGE"
 msgstr "LunaStoreへの金銭的な支援はすべて、プロジェクトの発展（ホスティング費用、開発者のコーヒーなど）に直接使われます。支援者にはプロフィールに対応するバッジが付与されます。"
+
+
+msgid "FORM_DIST_PACKAGE_FAMILY_NAME"
+msgstr "PackageFamilyName (Windows Phone)"
+
+msgid "FORM_DIST_DEPENDENCIES"
+msgstr "依存関係 (LunaStore ディストリビューション)"
+
+msgid "ERROR_DIST_PFN_REQUIRED"
+msgstr "Windows Phone プラットフォームでは PackageFamilyName が必須です。"
+
+msgid "ERROR_DIST_PFN_INVALID"
+msgstr "PackageFamilyName の形式が正しくありません。PackageName_13文字のPublisherId 形式で入力してください（例: Microsoft.WindowsCalculator_8wekyb3d8bbwe）。"
+
+msgid "ERROR_DIST_DEP_INVALID_LINK"
+msgstr "有効な LunaStore のディストリビューションまたはアプリへのリンク（あるいはディストリビューション ID）を入力してください。"
+
+msgid "ERROR_DIST_DEP_EXTERNAL_HOST"
+msgstr "外部サイトへのリンクは使用できません。LunaStore 内のディストリビューションを指定してください。"
+
+msgid "ERROR_DIST_DEP_NOT_FOUND"
+msgstr "指定された依存関係が見つからないか利用できません（削除済み、非公開、または DMCA 対象）。"
+
+msgid "ERROR_DIST_DEP_SELF"
+msgstr "ディストリビューションが自分自身に依存することはできません。"
+
+msgid "ERROR_DIST_DEP_CYCLE"
+msgstr "ディストリビューション間で循環依存が検出されました。"
+
+msgid "ERROR_DIST_DEP_TOO_MANY"
+msgstr "1つのディストリビューションに指定できる依存関係は最大20件です。"
+
+msgid "ERROR_DIST_DEP_APP_NO_DISTS"
+msgstr "このアプリには依存関係として追加できる公開ディストリビューションがまだありません。"
+
+msgid "PAGE_ADMIN_PANEL_PACKAGE_FAMILY_NAME"
+msgstr "PackageFamilyName"
+
+msgid "PAGE_ADMIN_PANEL_DEPENDENCIES"
+msgstr "依存関係"
+
+msgid "PAGE_DIST_FORM_WP_SECTION_TITLE"
+msgstr "Windows Phone 設定"
+
+msgid "PAGE_DIST_FORM_WP_EXTRACT_BTN"
+msgstr ".appx / .appxbundle から自動検出"
+
+msgid "PAGE_DIST_FORM_WP_PFN_DESC"
+msgstr "Windows Phone クライアントがインストール状態を確認するために使用します。.appx/.appxbundle/.msix を選択するとブラウザ内でローカルに自動入力されます（ファイルはサーバーに送信されません）。Windows Device Portal や PowerShell (Get-AppxPackage) からも確認できます。"
+
+msgid "PAGE_DIST_FORM_WP_PFN_VALID"
+msgstr "PackageFamilyName の形式は有効です。"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_READING"
+msgstr "ブラウザでマニフェストを読み込んでいます..."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_EXTRACTED"
+msgstr "マニフェストから検出:"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"
+msgstr "マニフェスト内の依存関係（必要に応じて下に追加してください）:"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"
+msgstr "従来の .xap (WMAppManifest.xml) には PackageFamilyName 用の Publisher 情報がありません。必要に応じて手動で入力してください。"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_TOO_LARGE"
+msgstr "マニフェストのサイズが安全上限を超えているため展開されませんでした。"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_ERROR"
+msgstr "マニフェストを自動読み取りできませんでした。PackageFamilyName を手動で入力してください。"
+
+msgid "PAGE_DIST_FORM_DEP_PLACEHOLDER"
+msgstr "ディストリビューション URL、アプリ URL、または #ID（例: /download.php?id=10#dist-42）"
+
+msgid "PAGE_DIST_FORM_DEP_CHECK_ADD"
+msgstr "確認して追加"
+
+msgid "PAGE_DIST_FORM_DEP_DESC"
+msgstr "LunaStore のディストリビューション URL、アプリ URL、または数値 ID を指定して必要なパッケージ（Microsoft.VCLibs や .NET Native など）を追加します。"
+
+msgid "PAGE_DIST_FORM_DEP_EMPTY"
+msgstr "ディストリビューションのリンクまたは ID を入力してください。"
+
+msgid "PAGE_DIST_FORM_DEP_CHECKING"
+msgstr "リンクを確認中..."
+
+msgid "PAGE_DIST_FORM_DEP_ADDED"
+msgstr "依存関係を検証して追加しました。"
+
+msgid "PAGE_DIST_FORM_DEP_DUPLICATE"
+msgstr "このディストリビューションは既に依存関係リストに追加されています。"
+
+msgid "PAGE_DIST_FORM_DEP_PICK_VERSION"
+msgstr "追加するディストリビューションを選択:"
+
+msgid "PAGE_DIST_FORM_DEP_NETWORK_ERR"
+msgstr "ネットワークエラーによりリンクを検証できませんでした。"

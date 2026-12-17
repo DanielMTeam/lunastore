@@ -327,9 +327,28 @@ class BaseDistributionInfo(SafeDeleteModel):
 
     def clean(self):
         from django.core.exceptions import ValidationError
+        from .services.distribution_metadata import (
+            is_windows_phone_platforms,
+            normalize_package_family_name,
+            validate_package_family_name,
+        )
+
         super().clean()
         if self.app_id and self.platform_id and not self.app.platforms.filter(pk=self.platform_id).exists():
             raise ValidationError({"platform": _("ERROR_DIST_PLATFORM_UNSUPPORTED")})
+
+        self.package_family_name = normalize_package_family_name(self.package_family_name)
+        if self.package_family_name:
+            try:
+                self.package_family_name = validate_package_family_name(self.package_family_name)
+            except ValidationError as exc:
+                raise ValidationError({"package_family_name": exc.messages}) from exc
+
+        effective_platforms = getattr(self, "_cleaned_platforms", None)
+        if effective_platforms is None:
+            effective_platforms = self.display_platforms
+        if is_windows_phone_platforms(effective_platforms) and not self.package_family_name:
+            raise ValidationError({"package_family_name": _("ERROR_DIST_PFN_REQUIRED")})
 
     app = models.ForeignKey(
         'Application',
@@ -366,6 +385,20 @@ class BaseDistributionInfo(SafeDeleteModel):
         # install folder1/inst.exe if path = "folder1/inst.exe" it is should be relative to archive
         # {"type":"program","path":""}
     )
+    package_family_name = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        db_default="",
+        verbose_name=_("FORM_DIST_PACKAGE_FAMILY_NAME"),
+    )
+    dependencies = models.ManyToManyField(
+        "marketplace.Distribution",
+        blank=True,
+        symmetrical=False,
+        related_name="%(class)s_dependents",
+        verbose_name=_("FORM_DIST_DEPENDENCIES"),
+    )
 
     class Meta:
         abstract = True
@@ -376,6 +409,11 @@ class BaseDistributionInfo(SafeDeleteModel):
     def __repr__(self):
         # will be <Distribution AppName v1.0>
         return f"<{self.__class__.__name__} {self.app} {self.version}>"
+
+    @property
+    def has_windows_phone_platform(self) -> bool:
+        from .services.distribution_metadata import is_windows_phone_platforms
+        return is_windows_phone_platforms(self.display_platforms)
 
     @property
     def has_download(self) -> bool:

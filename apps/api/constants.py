@@ -82,6 +82,19 @@ ALLOWED_MIMES_LIST = [
     # .7z (7-Zip Archives)
     "application/x-7z-compressed",
     "application/7z",
+
+    # .xap (Windows Phone Silverlight)
+    "application/x-silverlight-app",
+
+    # .appx / .appxbundle / .msix / .msixbundle (Windows Phone / UWP)
+    "application/appx",
+    "application/vns.ms-appx",
+    "application/vnd.ms-appx",
+    "application/appxbundle",
+    "application/vns.ms-appxbundle",
+    "application/vnd.ms-appxbundle",
+    "application/msix",
+    "application/msixbundle",
 ]
 
 ALLOWED_MIMES = ";".join(ALLOWED_MIMES_LIST)

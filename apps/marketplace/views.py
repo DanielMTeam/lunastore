@@ -51,10 +51,11 @@ from .forms import (
 )
 from .services.lunabox import notify_unfilled_lunabox_manifests
 from .services.distributions import can_submit_community_distribution, distribution_upload_context
+from .services.distribution_metadata import eligible_dependency_distributions_qs, serialize_dependency_preview
 from .services.moderation import auto_approve_request
 from .services.access import can_manage_app, application_role, request_origin, accessible_app_ids
 from django.db import transaction
-from django.db.models import Avg, Case, Count, OuterRef, Subquery, Value, When
+from django.db.models import Avg, Case, Count, OuterRef, Prefetch, Subquery, Value, When
 from .models import (
     AppCreateRequests,
     Application,
@@ -309,7 +310,16 @@ def download_list(request):
 
     sort_prefix = "-" if order == "desc" else ""
 
-    distributions = Distribution.objects.filter(app=app_obj, app__is_under_dmca=False).select_related("platform").prefetch_related("platforms").order_by(
+    distributions = Distribution.objects.filter(app=app_obj, app__is_under_dmca=False).select_related(
+        "platform"
+    ).prefetch_related(
+        "platforms",
+        Prefetch(
+            "dependencies",
+            queryset=eligible_dependency_distributions_qs().order_by("id"),
+            to_attr="visible_dependencies",
+        ),
+    ).order_by(
         f"{sort_prefix}{db_sort_field}"
     )
 
@@ -333,6 +343,8 @@ def download_list(request):
                 "link": dist.link,
                 "has_download": dist.has_download,
                 "is_external": dist.is_external,
+                "package_family_name": dist.package_family_name,
+                "dependencies": [serialize_dependency_preview(dep) for dep in dist.visible_dependencies],
             }
         )
 
@@ -355,20 +367,6 @@ def download_list(request):
         next_order = "desc" if sort_field == field and order == "asc" else "asc"
         sort_links[field] = (
             f"{reverse('download')}?id={app_obj.id}&sort={field}&order={next_order}"
-        )
-
-    dist_rows = []
-    for dist in distributions:
-        dist_rows.append(
-            {
-                "id": dist.id,
-                "version": dist.version,
-                "changelog": dist.changelog,
-                "published": _format_legacy_date(dist.published),
-                "is_latest": dist.id == latest_id,
-                "link": dist.link,
-                "has_download": dist.has_download,
-            }
         )
 
     context = {
@@ -826,6 +824,73 @@ def report_problem(request):
 
 
 @login_required
+@ratelimit(key=get_ip_limit_key, rate="60/1m", block=True)
+def distribution_resolve(request):
+    if getattr(request, "rate_limit_exceeded", False):
+        return JsonResponse({"valid": False, "error": str(_("ERROR_RATE_LIMIT_EXCEEDED"))}, status=429)
+
+    from django.core.exceptions import ValidationError
+    from apps.marketplace.services.distribution_metadata import (
+        get_allowed_reference_hosts,
+        has_dependency_cycle,
+        parse_distribution_reference,
+    )
+
+    query = request.GET.get("q", "")
+    raw_exclude = (request.GET.get("exclude_dist_id") or "").strip()
+    exclude_dist_id = int(raw_exclude) if raw_exclude.isdigit() and int(raw_exclude) > 0 else None
+
+    try:
+        kind, ref_id = parse_distribution_reference(
+            query,
+            allowed_hosts=get_allowed_reference_hosts(request),
+        )
+    except ValidationError as exc:
+        return JsonResponse({"valid": False, "error": str(exc.messages[0])})
+
+    if kind == "distribution":
+        dist = eligible_dependency_distributions_qs().filter(pk=ref_id).first()
+        if dist is None:
+            return JsonResponse({"valid": False, "error": str(_("ERROR_DIST_DEP_NOT_FOUND"))})
+        if exclude_dist_id and dist.pk == exclude_dist_id:
+            return JsonResponse({"valid": False, "error": str(_("ERROR_DIST_DEP_SELF"))})
+        if exclude_dist_id and has_dependency_cycle(exclude_dist_id, [dist.pk]):
+            return JsonResponse({"valid": False, "error": str(_("ERROR_DIST_DEP_CYCLE"))})
+        return JsonResponse({
+            "valid": True,
+            "kind": "distribution",
+            "distribution": serialize_dependency_preview(dist),
+        })
+
+    app_obj = Application.objects.filter(public_app_filter(), pk=ref_id).first()
+    if app_obj is None:
+        return JsonResponse({"valid": False, "error": str(_("ERROR_DIST_DEP_NOT_FOUND"))})
+
+    distributions = list(
+        eligible_dependency_distributions_qs()
+        .filter(app=app_obj)
+        .order_by("-published", "-pk")[:30]
+    )
+    items = [
+        serialize_dependency_preview(dist)
+        for dist in distributions
+        if not (exclude_dist_id and dist.pk == exclude_dist_id)
+    ]
+    if not items:
+        return JsonResponse({"valid": False, "error": str(_("ERROR_DIST_DEP_APP_NO_DISTS"))})
+    return JsonResponse({
+        "valid": True,
+        "kind": "app",
+        "app": {
+            "id": app_obj.pk,
+            "title": app_obj.title,
+            "icon_url": app_obj.icon_url,
+        },
+        "distributions": items,
+    })
+
+
+@login_required
 @require_modern_browser
 @ratelimit(key=get_ip_limit_key, rate='20/1m', block=True)
 def distribution_create(request, app_id):
@@ -1003,6 +1068,8 @@ def distribution_edit(request, dist_pk):
         "url": distribution.url,
         "lunabox_type": distribution.lunabox_type,
         "lunabox_path": distribution.lunabox_path,
+        "package_family_name": distribution.package_family_name,
+        "dependencies": list(distribution.dependencies.values_list("pk", flat=True)),
     }
 
     # automatically populate changelog translations

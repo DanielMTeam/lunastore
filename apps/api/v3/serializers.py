@@ -5,7 +5,8 @@ from rest_framework import serializers
 from rest_framework.reverse import reverse
 
 from apps.api.media import absolute_media_url, public_api_url
-from apps.marketplace.models import Application, Badge, CollectionItem, Platform, Review
+from apps.marketplace.models import Application, Badge, CollectionItem, Distribution, Platform, Review
+from apps.marketplace.services.distribution_metadata import eligible_dependency_distributions_qs
 from apps.marketplace.serializers import (
     ApplicationSerializer as BaseApplicationSerializer,
     CategorySerializer as BaseCategorySerializer,
@@ -126,6 +127,39 @@ class ApplicationSerializer(BaseApplicationSerializer):
         return [item.collection_id for item in self._user_collection_items(obj)]
 
 
+@extend_schema_serializer(component_name="V3DistributionDependency")
+class DistributionDependencySerializer(serializers.ModelSerializer):
+    app_title = serializers.CharField(source="app.title", read_only=True)
+    package_family_name = serializers.SerializerMethodField()
+    download_url = serializers.SerializerMethodField()
+    platforms = PlatformSerializer(source="display_platforms", many=True, read_only=True)
+
+    class Meta:
+        model = Distribution
+        fields = (
+            "id",
+            "app",
+            "app_title",
+            "version",
+            "package_family_name",
+            "download_url",
+            "has_download",
+            "platforms",
+        )
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_package_family_name(self, obj):
+        return obj.package_family_name or None
+
+    @extend_schema_field(serializers.URLField(allow_null=True))
+    def get_download_url(self, obj):
+        if obj.has_download:
+            return public_api_url(reverse(
+                "v3-distribution-download", kwargs={"pk": obj.pk}, request=self.context["request"],
+            ))
+        return None
+
+
 @extend_schema_serializer(component_name="V3Distribution")
 class DistributionSerializer(BaseDistributionSerializer):
     platform = PlatformSerializer(read_only=True)
@@ -135,11 +169,13 @@ class DistributionSerializer(BaseDistributionSerializer):
     )
     download_url = serializers.SerializerMethodField()
     published = serializers.DateTimeField(read_only=True, default_timezone=UTC)
+    package_family_name = serializers.SerializerMethodField()
+    dependencies = serializers.SerializerMethodField()
 
     class Meta(BaseDistributionSerializer.Meta):
         fields = (
             "id", "app", "version", "release_description", "download_url", "has_download", "published",
-            "lunabox_manifest", "platform", "platforms",
+            "lunabox_manifest", "package_family_name", "dependencies", "platform", "platforms",
         )
 
     @extend_schema_field(serializers.URLField(allow_null=True))
@@ -149,6 +185,19 @@ class DistributionSerializer(BaseDistributionSerializer):
                 "v3-distribution-download", kwargs={"pk": obj.pk}, request=self.context["request"],
             ))
         return None
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_package_family_name(self, obj):
+        return obj.package_family_name or None
+
+    @extend_schema_field(DistributionDependencySerializer(many=True))
+    def get_dependencies(self, obj):
+        deps = getattr(obj, "visible_dependencies", None)
+        if deps is None:
+            deps = eligible_dependency_distributions_qs().filter(
+                pk__in=obj.dependencies.values("pk"),
+            ).order_by("id")
+        return DistributionDependencySerializer(deps, many=True, context=self.context).data
 
 
 @extend_schema_serializer(component_name="V3Collection")

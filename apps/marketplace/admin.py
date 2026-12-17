@@ -22,6 +22,7 @@ from .forms import (
     ApplicationAdminForm,
     DistributionAdminForm,
     build_lunabox_manifest,
+    clean_wp_distribution_fields,
     get_translated_widgets_dict,
     LUNABOX_PATH_REQUIRED_TYPES,
     LUNABOX_TYPE_CHOICES,
@@ -347,6 +348,25 @@ class DistributionRequestSecurityMixin:
             return f"{label} — путь: {path}"
         return label
 
+    @admin.display(description=_("FORM_DIST_DEPENDENCIES"))
+    def dependencies_display(self, obj):
+        deps = list(obj.dependencies.select_related("app").order_by("id"))
+        if not deps:
+            return "-"
+        return format_html_join(
+            mark_safe("<br>"),
+            '<a href="{}" target="_blank">{} {} (#{})</a>',
+            (
+                (
+                    reverse("admin:marketplace_distribution_change", args=[dep.pk]),
+                    dep.app.title,
+                    dep.version,
+                    dep.pk,
+                )
+                for dep in deps
+            ),
+        )
+
 
 class ModerationRequestActionsMixin:
     """Shared detail and changelist bulk moderation actions for request admins."""
@@ -526,6 +546,8 @@ class DistributionInlineForm(forms.ModelForm):
             self.instance.platform = platforms[0]
             if self.instance.app_id and platforms.exclude(pk__in=self.instance.app.platforms.values("pk")).exists():
                 self.add_error("platforms", _("ERROR_DIST_PLATFORM_UNSUPPORTED"))
+        target_dist = self.instance if self.instance and self.instance.pk else None
+        clean_wp_distribution_fields(self, cleaned_data, target_dist=target_dist, validate_deps=False)
         cdn_token = cleaned_data.get("cdn_confirm_token")
         if cdn_token:
             decoded = mixin.validate_cdn_token(cdn_token)
@@ -560,6 +582,7 @@ class DistributionInline(TranslationStackedInline):
     fields = (
         "version",
         "platforms",
+        "package_family_name",
         "dist_file",
         "cdn_confirm_token",
         "cdn_file_id",
@@ -581,6 +604,8 @@ class DistributionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
     form = DistributionAdminForm
     list_display = ("app", "version", "published_display", "download_preview")
     list_filter = SafeDeleteAdmin.list_filter + ["app"]
+    search_fields = ("app__title", "version", "package_family_name")
+    autocomplete_fields = ("dependencies",)
     readonly_fields = ("published_display", "download_preview")
     ordering = ["-published"]
 
@@ -592,6 +617,8 @@ class DistributionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                     "app",
                     "platforms",
                     "version",
+                    "package_family_name",
+                    "dependencies",
                     "dist_file",
                     "cdn_confirm_token",
                     "cdn_file_id",
@@ -684,6 +711,8 @@ class DistributionCreateAdmin(
         "user",
         "status",
         "version", "platforms_display",
+        "package_family_name",
+        "dependencies_display",
         "cdn_file_id",
         "url",
         "changelog",
@@ -692,7 +721,10 @@ class DistributionCreateAdmin(
 
     fieldsets = (
         ("Информация о дистрибуции", {
-            "fields": ("app", "platforms_display", "version", "changelog", "url", "cdn_file_id", "lunabox_manifest_display")
+            "fields": (
+                "app", "platforms_display", "version", "package_family_name",
+                "dependencies_display", "changelog", "url", "cdn_file_id", "lunabox_manifest_display",
+            )
         }),
         ("Безопасность", {
             "fields": ("security_check",),
@@ -764,6 +796,8 @@ class DistributionEditRequestAdmin(
         "status",
         "version",
         "platforms_display",
+        "package_family_name",
+        "dependencies_display",
         "cdn_file_id",
         "url",
         "changelog",
@@ -772,7 +806,10 @@ class DistributionEditRequestAdmin(
 
     fieldsets = (
         ("Информация об изменениях", {
-            "fields": ("target_distribution", "platforms_display", "version", "changelog", "url", "cdn_file_id", "lunabox_manifest_display")
+            "fields": (
+                "target_distribution", "platforms_display", "version", "package_family_name",
+                "dependencies_display", "changelog", "url", "cdn_file_id", "lunabox_manifest_display",
+            )
         }),
         ("Безопасность", {
             "fields": ("security_check",),

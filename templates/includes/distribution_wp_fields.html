@@ -1,0 +1,72 @@
+{% load i18n %}
+<style>
+    .theme-classic-dark #wp-fields-section {
+        background: #1f2733 !important;
+        border-color: #465a75 !important;
+    }
+    .theme-classic-dark #wp-fields-section .wp-section-title {
+        color: #9ec0ff !important;
+    }
+    .theme-classic-dark #wp-fields-section .dep-card,
+    .theme-classic-dark #wp-fields-section #dep-app-picker {
+        background: #28313e !important;
+        border-color: #465a75 !important;
+        color: #e6ecf5 !important;
+    }
+</style>
+<div id="wp-fields-section" style="{% if not form.is_wp_initially_selected %}display: none;{% endif %} border: 1px solid #9db4d8; padding: 10px 12px; margin: 10px 0; background: #f6f9ff;">
+    <div class="wp-section-title" style="font-weight: bold; margin-bottom: 8px; color: #163b6f;">
+        {% trans "PAGE_DIST_FORM_WP_SECTION_TITLE" %}
+    </div>
+
+    <div class="pref_pad" style="padding-left: 0; padding-right: 0;">
+        <div class="pref_item_title">
+            <label for="{{ form.package_family_name.id_for_label }}">{% trans "FORM_DIST_PACKAGE_FAMILY_NAME" %} <span style="color: #c00;">*</span></label>
+        </div>
+        {{ form.package_family_name }}
+        {{ form.package_family_name.errors }}
+        <div id="pfn-validation-status" class="pref_warn_label" style="margin-top: 4px;"></div>
+
+        <div style="margin-top: 6px;">
+            <label class="action_button action_button_secondary" id="wp-manifest-file-trigger" style="cursor: pointer; display: inline-block; font-size: 11px;">
+                {% trans "PAGE_DIST_FORM_WP_EXTRACT_BTN" %}
+                <input type="file" id="wp-manifest-file-input"
+                       accept=".appx,.appxbundle,.msix,.msixbundle,.xap"
+                       style="position: absolute; left: -9999px;">
+            </label>
+            <span id="wp-manifest-status" class="pref_warn_label" style="margin-left: 8px;"></span>
+        </div>
+        <div id="wp-manifest-deps-hint" class="info_splash_noicon" style="display: none; margin-top: 6px;"></div>
+
+        <div class="pref_warn_label">{% trans "PAGE_DIST_FORM_WP_PFN_DESC" %}</div>
+    </div>
+
+    <div class="pref_pad" id="dependencies-section" style="padding-left: 0; padding-right: 0; margin-bottom: 0;">
+        <div class="pref_item_title">
+            <label for="dep-link-input">{% trans "FORM_DIST_DEPENDENCIES" %}</label>
+        </div>
+        {{ form.dependencies.errors }}
+
+        <table cellpadding="0" cellspacing="0" border="0" style="width: 100%; margin-top: 4px;">
+            <tr>
+                <td style="width: 100%; padding-right: 8px;">
+                    <input type="text" id="dep-link-input" class="input-text"
+                           placeholder="{% trans 'PAGE_DIST_FORM_DEP_PLACEHOLDER' %}"
+                           autocomplete="off">
+                </td>
+                <td style="white-space: nowrap;">
+                    <button type="button" id="dep-add-btn" class="action_button">
+                        {% trans "PAGE_DIST_FORM_DEP_CHECK_ADD" %}
+                    </button>
+                </td>
+            </tr>
+        </table>
+
+        <div id="dep-status" class="pref_warn_label" style="margin-top: 5px;"></div>
+        <div id="dep-app-picker" style="display: none; margin-top: 6px; padding: 8px; border: 1px solid #b5c7e3; background: #fff;"></div>
+        <div id="dep-list" style="margin-top: 8px;"></div>
+        <div id="dep-hidden-inputs"></div>
+
+        <div class="pref_warn_label">{% trans "PAGE_DIST_FORM_DEP_DESC" %}</div>
+    </div>
+</div>

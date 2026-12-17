@@ -1,0 +1,28 @@
+{% load i18n static %}
+<script type="text/javascript">
+    window.DIST_WP_CONFIG = {
+        resolveUrl: "{{ distribution_resolve_url|escapejs }}",
+        excludeDistId: "{% if distribution %}{{ distribution.pk }}{% endif %}",
+        maxDependencies: 20,
+        initialDependencies: {{ form.get_selected_dependencies_json|safe }},
+        i18n: {
+            pfnValid: '{% trans "PAGE_DIST_FORM_WP_PFN_VALID"|escapejs %}',
+            pfnInvalid: '{% trans "ERROR_DIST_PFN_INVALID"|escapejs %}',
+            manifestReading: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_READING"|escapejs %}',
+            manifestExtracted: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_EXTRACTED"|escapejs %}',
+            manifestDepsFound: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"|escapejs %}',
+            manifestXapNoPfn: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"|escapejs %}',
+            manifestTooLarge: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_TOO_LARGE"|escapejs %}',
+            manifestError: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_ERROR"|escapejs %}',
+            depEmpty: '{% trans "PAGE_DIST_FORM_DEP_EMPTY"|escapejs %}',
+            depChecking: '{% trans "PAGE_DIST_FORM_DEP_CHECKING"|escapejs %}',
+            depAdded: '{% trans "PAGE_DIST_FORM_DEP_ADDED"|escapejs %}',
+            depDuplicate: '{% trans "PAGE_DIST_FORM_DEP_DUPLICATE"|escapejs %}',
+            depTooMany: '{% trans "ERROR_DIST_DEP_TOO_MANY"|escapejs %}',
+            depPickVersion: '{% trans "PAGE_DIST_FORM_DEP_PICK_VERSION"|escapejs %}',
+            depInvalid: '{% trans "ERROR_DIST_DEP_INVALID_LINK"|escapejs %}',
+            depNetworkErr: '{% trans "PAGE_DIST_FORM_DEP_NETWORK_ERR"|escapejs %}'
+        }
+    };
+</script>
+<script src="{% static 'js/distribution_wp_deps.js' %}"></script>

@@ -33,7 +33,8 @@ def comparison_rows(obj):
               ("is_demo", _("PAGE_ADMIN_PANEL_DEMO_VERSION")), ("is_private", _("PAGE_ADMIN_PANEL_PRIVATE_APPLICATION")),
               ("developer_site", _("PAGE_ADMIN_PANEL_DEVELOPER_WEBSITE"))) if is_app else (
                   ("version", _("PAGE_ADMIN_PANEL_VERSION")), ("url", _("PAGE_ADMIN_PANEL_DOWNLOAD_LINK")),
-                  ("lunabox_manifest", _("PAGE_ADMIN_PANEL_LUNABOX_MANIFEST")))
+                  ("lunabox_manifest", _("PAGE_ADMIN_PANEL_LUNABOX_MANIFEST")),
+                  ("package_family_name", _("PAGE_ADMIN_PANEL_PACKAGE_FAMILY_NAME")))
     for field, label in fields:
         add(label, getattr(target, field), getattr(obj, field))
     translated = (("title", _("PAGE_ADMIN_PANEL_TITLE")), ("description", _("PAGE_ADMIN_PANEL_DESCRIPTION")),
@@ -53,8 +54,16 @@ def comparison_rows(obj):
             add(_("PAGE_ADMIN_PANEL_ICON_ID"), target.icon_id, obj.icon_id)
         if obj.screenshots is not None:
             add(_("PAGE_ADMIN_PANEL_SCREENSHOTS"), target.screenshots, obj.screenshots)
-    elif obj.cdn_file_id:
-        add(_("PAGE_ADMIN_PANEL_CDN_FILE"), target.cdn_file_id, obj.cdn_file_id)
+    else:
+        if obj.cdn_file_id:
+            add(_("PAGE_ADMIN_PANEL_CDN_FILE"), target.cdn_file_id, obj.cdn_file_id)
+        current_deps = sorted(
+            f"{d.app.title} {d.version} (#{d.pk})" for d in target.dependencies.select_related("app").all()
+        )
+        proposed_deps = sorted(
+            f"{d.app.title} {d.version} (#{d.pk})" for d in obj.dependencies.select_related("app").all()
+        )
+        add(_("PAGE_ADMIN_PANEL_DEPENDENCIES"), current_deps, proposed_deps)
     return rows
 
 
