@@ -130,7 +130,10 @@ def build_dist_request_preview(request, obj, admin_site=None):
     from apps.marketplace.services.distribution_metadata import serialize_dependency_preview
 
     preview_deps = [
-        serialize_dependency_preview(dep)
+        serialize_dependency_preview(
+            dep,
+            url_builder=lambda path: _main_site_url(admin_site, request, path),
+        )
         for dep in obj.dependencies.select_related("app", "platform").prefetch_related("platforms").order_by("id")
     ]
     icon_url = app.icon_url if (app and app.icon_path) else ""

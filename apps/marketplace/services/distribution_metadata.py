@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse, urlsplit
 from constance import config
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext_lazy as _
 
 WINDOWS_PHONE_PLATFORM_CODES = frozenset({
@@ -312,7 +312,14 @@ def validate_distribution_dependencies(dep_ids: Iterable[int], *, target_dist=No
 
 
 # build preview dict used by dependency picker ui and download rows
-def serialize_dependency_preview(dist) -> dict:
+def serialize_dependency_preview(dist, *, url_builder=None) -> dict:
+    try:
+        download_path = reverse("download")
+    except NoReverseMatch:
+        download_path = "/download.php"
+    url = f"{download_path}?id={dist.app_id}#dist-{dist.pk}"
+    if url_builder is not None:
+        url = url_builder(url)
     return {
         "id": dist.pk,
         "app_id": dist.app_id,
@@ -322,5 +329,5 @@ def serialize_dependency_preview(dist) -> dict:
         "platforms": [str(p) for p in dist.display_platforms],
         "package_family_name": dist.package_family_name or None,
         "has_download": dist.has_download,
-        "url": f"{reverse('download')}?id={dist.app_id}#dist-{dist.pk}",
+        "url": url,
     }

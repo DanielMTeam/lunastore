@@ -3,7 +3,7 @@ from unittest.mock import patch
 from django.contrib.auth.models import Group
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django_smart_ratelimit.backends.memory import MemoryBackend
 
@@ -407,3 +407,31 @@ class WindowsPhoneDistributionTests(TestCase):
         )
         self.assertEqual(picker_res.status_code, 200)
         self.assertFalse(picker_res.json()["valid"])
+
+    @override_settings(ROOT_URLCONF="lunastore.urls_private")
+    def test_admin_preview_with_dependencies_works_under_urls_private(self):
+        from apps.marketplace.admin_preview import build_dist_request_preview
+        from apps.marketplace.services.distribution_metadata import serialize_dependency_preview
+
+        req = DistributionCreateRequests.objects.create(
+            app=self.app,
+            user=self.owner,
+            platform=self.wp10,
+            version="1.5.0",
+            url="https://example.test/wp15.appx",
+            package_family_name="WP.Client_8wekyb3d8bbwe",
+        )
+        req.platforms.add(self.wp10)
+        req.dependencies.add(self.dep_dist)
+
+        direct_dep = serialize_dependency_preview(self.dep_dist)
+        self.assertEqual(direct_dep["url"], f"/download.php?id={self.dep_app.pk}#dist-{self.dep_dist.pk}")
+
+        request = RequestFactory().get("/admin/marketplace/distributioncreaterequests/1/change/")
+        preview = build_dist_request_preview(request, req)
+        dist_preview = preview["panes"][0]["distributions"][0]
+        self.assertEqual(dist_preview["package_family_name"], "WP.Client_8wekyb3d8bbwe")
+        self.assertEqual(
+            dist_preview["dependencies"][0]["url"],
+            f"/download.php?id={self.dep_app.pk}#dist-{self.dep_dist.pk}",
+        )
