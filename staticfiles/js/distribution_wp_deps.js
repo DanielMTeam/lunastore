@@ -696,14 +696,14 @@
                     '<td style="width: 36px; vertical-align: middle; padding-right: 8px;">' +
                     '<img src="' + escapeHtml(safeIconUrl) + '" width="32" height="32" style="border-radius: 3px; display: block;">' +
                     "</td>" +
-                    '<td style="vertical-align: middle;">' +
+                    '<td class="dep-card-body" style="vertical-align: middle;">' +
                     '<div><a href="' + escapeHtml(safeDepUrl) + '" target="_blank" rel="noopener noreferrer"><strong>' +
                     escapeHtml(dep.app_title) + "</strong></a> — " + escapeHtml(dep.version) +
                     ' <span style="color: #666;">(#' + escapeHtml(dep.id) + ")</span></div>" +
                     '<div style="font-size: 11px; color: #666;">' + escapeHtml(platformsText) + "</div>" +
                     pfnHtml +
                     "</td>" +
-                    '<td style="width: 30px; text-align: right; vertical-align: middle;">' +
+                    '<td style="width: 34px; text-align: right; vertical-align: middle;">' +
                     '<button type="button" class="action_button action_button_secondary dep-remove-btn" data-dep-id="' +
                     escapeHtml(dep.id) + '" style="padding: 2px 7px;">×</button>' +
                     "</td>" +
