@@ -1,6 +1,7 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.admin.models import CHANGE, DELETION
 from django.core.exceptions import PermissionDenied
+from django.db.models import ProtectedError
 from safedelete.models import HARD_DELETE
 
 from apps.core.logger import TelegramLogger, record_admin_logs
@@ -52,14 +53,21 @@ class SafeDeleteAdmin(LunaModelAdmin):
 
     def delete_queryset(self, request, queryset):
         # Если массовое удаление выполняется в корзине, очищаем навсегда
-        if request.GET.get('trash') == 'deleted':
-            if not self.has_delete_permission(request):
-                raise PermissionDenied
-            for obj in queryset:
-                if self.has_delete_permission(request, obj):
-                    obj.delete(force_policy=HARD_DELETE)
-        else:
-            super().delete_queryset(request, queryset)
+        try:
+            if request.GET.get('trash') == 'deleted':
+                if not self.has_delete_permission(request):
+                    raise PermissionDenied
+                for obj in queryset:
+                    if self.has_delete_permission(request, obj):
+                        obj.delete(force_policy=HARD_DELETE)
+            else:
+                super().delete_queryset(request, queryset)
+        except ProtectedError as exc:
+            self.message_user(
+                request,
+                f"Не удалось удалить защищённые объекты: {exc}",
+                messages.ERROR,
+            )
 
     @action(description="Восстановить выбранные из корзины", permissions=["change"])
     def restore_objects(self, request, queryset):
@@ -85,15 +93,34 @@ class SafeDeleteAdmin(LunaModelAdmin):
         if not self.has_delete_permission(request):
             raise PermissionDenied
         to_delete = [obj for obj in queryset if self.has_delete_permission(request, obj)]
-        if to_delete:
-            record_admin_logs(request.user, to_delete, "permanently deleted", action_flag=DELETION)
-            labels = [str(o) for o in to_delete]
-            for obj in to_delete:
+        deleted_objs = []
+        deleted_labels = []
+        protected_labels = []
+        for obj in to_delete:
+            label = str(obj)
+            try:
                 obj.delete(force_policy=HARD_DELETE)
+                deleted_objs.append(obj)
+                deleted_labels.append(label)
+            except ProtectedError:
+                protected_labels.append(label)
+        if deleted_objs:
+            record_admin_logs(request.user, deleted_objs, "permanently deleted", action_flag=DELETION)
             TelegramLogger.trash_action(
                 restored=False,
                 actor=request.user,
                 model=self.model,
-                items=labels,
+                items=deleted_labels,
             )
-        self.message_user(request, f"Окончательно удалено из БД объектов: {len(to_delete)}.")
+        if deleted_objs:
+            self.message_user(
+                request,
+                f"Окончательно удалено из БД объектов: {len(deleted_objs)}.",
+                messages.SUCCESS,
+            )
+        if protected_labels:
+            self.message_user(
+                request,
+                "Защищённые объекты нельзя удалить: " + ", ".join(protected_labels),
+                messages.ERROR,
+            )

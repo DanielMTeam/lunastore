@@ -348,6 +348,141 @@ class DistributionRequestSecurityMixin:
         return label
 
 
+class ModerationRequestActionsMixin:
+    """Shared detail and changelist bulk moderation actions for request admins."""
+
+    def _get_moderation_requests(self, request, queryset=None, object_id=None, select_related=()):
+        is_bulk = queryset is not None
+        requests_qs = queryset if is_bulk else self.get_queryset(request).filter(pk=object_id)
+        if select_related:
+            requests_qs = requests_qs.select_related(*select_related)
+        return is_bulk, list(requests_qs)
+
+    def _handle_approve_requests(
+        self,
+        request,
+        *,
+        queryset=None,
+        object_id=None,
+        approver,
+        changelist_url_name: str,
+        select_related: tuple[str, ...] = (),
+        success_msg: str,
+        fail_msg: str,
+        already_msg: str = "Уже одобрено",
+    ):
+        is_bulk, items = self._get_moderation_requests(
+            request, queryset=queryset, object_id=object_id, select_related=select_related,
+        )
+        if not items:
+            self.message_user(request, "Заявка не найдена", messages.WARNING)
+            return None if is_bulk else redirect(reverse(changelist_url_name))
+
+        approved = 0
+        already_approved = 0
+        failed = 0
+        for req in items:
+            if req.status == "approved":
+                already_approved += 1
+                continue
+            if approver(req, actor=request.user) is None:
+                failed += 1
+            else:
+                approved += 1
+
+        if not is_bulk:
+            if already_approved:
+                self.message_user(request, already_msg, messages.WARNING)
+            elif failed:
+                self.message_user(request, fail_msg, messages.ERROR)
+            else:
+                self.message_user(request, success_msg, messages.SUCCESS)
+            return redirect(reverse(changelist_url_name))
+
+        if approved:
+            self.message_user(request, f"Одобрено заявок: {approved}.", messages.SUCCESS)
+        if already_approved:
+            self.message_user(request, f"Уже были одобрены: {already_approved}.", messages.WARNING)
+        if failed:
+            self.message_user(request, f"Не удалось одобрить заявок: {failed}.", messages.ERROR)
+        return None
+
+    def _handle_reject_requests(
+        self,
+        request,
+        *,
+        queryset=None,
+        object_id=None,
+        kind: str,
+        changelist_url_name: str,
+        notif_title_key: str,
+        notif_content_key: str,
+        select_related: tuple[str, ...] = (),
+        single_msg: str,
+        bulk_msg_prefix: str = "Отклонено заявок",
+        hard_delete: bool = False,
+    ):
+        is_bulk, items = self._get_moderation_requests(
+            request, queryset=queryset, object_id=object_id, select_related=select_related,
+        )
+        if not items:
+            self.message_user(request, "Заявка не найдена", messages.WARNING)
+            return None if is_bulk else redirect(reverse(changelist_url_name))
+
+        reason = (request.POST.get("reject_reason") or "").strip() or "Нарушение правил площадки"
+        for req in items:
+            req.status = "rejected"
+            req.save()
+
+            is_dist = kind in ("dist_create", "dist_edit")
+            if is_dist:
+                app_title = str(req.app.title) if getattr(req, "app", None) else ""
+                app_id = getattr(req, "app_id", None)
+                version = str(getattr(req, "version", "") or "")
+                notif_context = {"app_name": app_title, "version": version, "reason": reason}
+            else:
+                target_app = getattr(req, "target_application", None)
+                app_title = str(req.title or (target_app.title if target_app else ""))
+                app_id = getattr(req, "target_application_id", None)
+                version = ""
+                notif_context = {"app_name": req.title or app_title, "reason": reason}
+
+            if req.user_id:
+                send_notification.enqueue(
+                    user_id=req.user_id,
+                    title_key=notif_title_key,
+                    content_key=notif_content_key,
+                    context=notif_context,
+                    meta={"icon": "help.png"},
+                )
+            record_admin_log(
+                request.user,
+                req,
+                f"status rejected: {reason}",
+                action_flag=CHANGE,
+            )
+            TelegramLogger.request_rejected(
+                kind=kind,
+                author=req.user,
+                actor=request.user,
+                app_title=app_title,
+                app_id=app_id,
+                version=version,
+                reason=reason,
+            )
+            if hard_delete:
+                req.delete(force_policy=HARD_DELETE)
+            else:
+                req.delete()
+
+        if not is_bulk:
+            self.message_user(request, single_msg, messages.INFO)
+            return redirect(reverse(changelist_url_name))
+
+        self.message_user(request, f"{bulk_msg_prefix}: {len(items)}.", messages.INFO)
+        return None
+
+
 class DistributionInlineForm(forms.ModelForm):
     dist_file = forms.FileField(
         label="Файл дистрибуции (CDN)",
@@ -530,6 +665,7 @@ class DistributionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
 @admin.register(DistributionCreateRequests)
 class DistributionCreateAdmin(
+        ModerationRequestActionsMixin,
         RequestPreviewMixin,
         DistributionRequestSecurityMixin,
         SafeDeleteAdmin,
@@ -540,8 +676,8 @@ class DistributionCreateAdmin(
     list_display = ("id", "app", "version", "user", "status", "created_at")
     search_fields = ["app__title", "version", "user__username"]
     list_filter = SafeDeleteAdmin.list_filter + ["status", "created_at"]
+    actions = SafeDeleteAdmin.actions + ["approve_request", "reject_request"]
     actions_detail = ["approve_request", "reject_request"]
-    actions = ["approve_request", "reject_request"]
 
     readonly_fields = (
         "app",
@@ -568,72 +704,37 @@ class DistributionCreateAdmin(
     )
 
     @action(description="Одобрить заявку", variant="approve")
-    def approve_request(self, request, object_id):
-        req = self.get_object(request, object_id)
-        if req.status == "approved":
-            self.message_user(request, "Уже одобрено", messages.WARNING)
-            return redirect(
-                reverse("admin:marketplace_distributioncreaterequests_changelist"))
-
-        dist = approve_dist_create_request(req, actor=request.user)
-        if dist is None:
-            self.message_user(
-                request,
-                "Не удалось одобрить заявку",
-                messages.ERROR)
-            return redirect(
-                reverse("admin:marketplace_distributioncreaterequests_changelist"))
-
-        self.message_user(
+    def approve_request(self, request, queryset=None, object_id=None):
+        return self._handle_approve_requests(
             request,
-            "Дистрибуция успешно создана и опубликована!",
-            messages.SUCCESS)
-        return redirect(
-            reverse("admin:marketplace_distributioncreaterequests_changelist"))
+            queryset=queryset,
+            object_id=object_id,
+            approver=approve_dist_create_request,
+            changelist_url_name="admin:marketplace_distributioncreaterequests_changelist",
+            select_related=("app", "user"),
+            success_msg="Дистрибуция успешно создана и опубликована!",
+            fail_msg="Не удалось одобрить заявку",
+        )
 
     @action(description="Отклонить заявку", variant="danger")
-    def reject_request(self, request, object_id):
-        req = self.get_object(request, object_id)
-        reason = request.POST.get("reject_reason", "Нарушение правил площадки")
-        req.status = "rejected"
-        req.save()
-
-        send_notification.enqueue(
-            user_id=req.user.id,
-            title_key="NOTIF_DISTREQ_DECLINED_TITLE",
-            content_key="NOTIF_DISTREQ_DECLINED_DESCRIPTION",
-            context={
-                "app_name": req.app.title,
-                "version": req.version,
-                "reason": reason},
-            meta={
-                "icon": "help.png"})
-        record_admin_log(
-            request.user,
-            req,
-            f"status rejected: {reason}",
-            action_flag=CHANGE,
-        )
-        TelegramLogger.request_rejected(
-            kind="dist_create",
-            author=req.user,
-            actor=request.user,
-            app_title=str(req.app.title) if req.app else "",
-            app_id=req.app_id,
-            version=str(req.version),
-            reason=str(reason or ""),
-        )
-        req.delete(force_policy=HARD_DELETE)
-        self.message_user(
+    def reject_request(self, request, queryset=None, object_id=None):
+        return self._handle_reject_requests(
             request,
-            "Заявка на дистрибуцию отклонена",
-            messages.INFO)
-        return redirect(
-            reverse("admin:marketplace_distributioncreaterequests_changelist"))
+            queryset=queryset,
+            object_id=object_id,
+            kind="dist_create",
+            changelist_url_name="admin:marketplace_distributioncreaterequests_changelist",
+            notif_title_key="NOTIF_DISTREQ_DECLINED_TITLE",
+            notif_content_key="NOTIF_DISTREQ_DECLINED_DESCRIPTION",
+            select_related=("app", "user"),
+            single_msg="Заявка на дистрибуцию отклонена",
+            hard_delete=True,
+        )
 
 
 @admin.register(DistributionEditRequests)
 class DistributionEditRequestAdmin(
+        ModerationRequestActionsMixin,
         RequestPreviewMixin,
         RequestComparisonMixin,
         DistributionRequestSecurityMixin,
@@ -653,8 +754,8 @@ class DistributionEditRequestAdmin(
         "version",
         "user__username")
     list_filter = SafeDeleteAdmin.list_filter + ["status", "created_at"]
+    actions = SafeDeleteAdmin.actions + ["approve_request", "reject_request"]
     actions_detail = ["approve_request", "reject_request"]
-    actions = ["approve_request", "reject_request"]
 
     readonly_fields = (
         "app",
@@ -683,65 +784,32 @@ class DistributionEditRequestAdmin(
     )
 
     @action(description="Одобрить изменения", variant="approve")
-    def approve_request(self, request, object_id):
-        req = self.get_object(request, object_id)
-        if req.status == "approved":
-            self.message_user(request, "Уже одобрено", messages.WARNING)
-            return redirect(
-                reverse("admin:marketplace_distributioneditrequests_changelist"))
-
-        dist = approve_dist_edit_request(req, actor=request.user)
-        if dist is None:
-            self.message_user(
-                request,
-                "Не удалось применить изменения: целевая дистрибуция не найдена",
-                messages.ERROR)
-            return redirect(
-                reverse("admin:marketplace_distributioneditrequests_changelist"))
-
-        self.message_user(
+    def approve_request(self, request, queryset=None, object_id=None):
+        return self._handle_approve_requests(
             request,
-            "Изменения успешно применены к дистрибуции!",
-            messages.SUCCESS)
-        return redirect(
-            reverse("admin:marketplace_distributioneditrequests_changelist"))
+            queryset=queryset,
+            object_id=object_id,
+            approver=approve_dist_edit_request,
+            changelist_url_name="admin:marketplace_distributioneditrequests_changelist",
+            select_related=("app", "target_distribution", "user"),
+            success_msg="Изменения успешно применены к дистрибуции!",
+            fail_msg="Не удалось применить изменения: целевая дистрибуция не найдена",
+        )
 
     @action(description="Отклонить изменения", variant="danger")
-    def reject_request(self, request, object_id):
-        req = self.get_object(request, object_id)
-        reason = request.POST.get("reject_reason", "Нарушение правил площадки")
-        req.status = "rejected"
-        req.save()
-
-        send_notification.enqueue(
-            user_id=req.user.id,
-            title_key="NOTIF_DISTEDITREQ_DECLINED_TITLE",
-            content_key="NOTIF_DISTEDITREQ_DECLINED_DESCRIPTION",
-            context={
-                "app_name": req.app.title,
-                "version": req.version,
-                "reason": reason},
-            meta={
-                "icon": "help.png"})
-        record_admin_log(
-            request.user,
-            req,
-            f"status rejected: {reason}",
-            action_flag=CHANGE,
-        )
-        TelegramLogger.request_rejected(
+    def reject_request(self, request, queryset=None, object_id=None):
+        return self._handle_reject_requests(
+            request,
+            queryset=queryset,
+            object_id=object_id,
             kind="dist_edit",
-            author=req.user,
-            actor=request.user,
-            app_title=str(req.app.title) if req.app else "",
-            app_id=req.app_id,
-            version=str(req.version),
-            reason=str(reason or ""),
+            changelist_url_name="admin:marketplace_distributioneditrequests_changelist",
+            notif_title_key="NOTIF_DISTEDITREQ_DECLINED_TITLE",
+            notif_content_key="NOTIF_DISTEDITREQ_DECLINED_DESCRIPTION",
+            select_related=("app", "user"),
+            single_msg="Правки отклонены",
+            hard_delete=True,
         )
-        req.delete(force_policy=HARD_DELETE)
-        self.message_user(request, "Правки отклонены", messages.INFO)
-        return redirect(
-            reverse("admin:marketplace_distributioneditrequests_changelist"))
 
 
 @admin.register(Category)
@@ -911,6 +979,14 @@ class ApplicationAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
     def display_badges(self, obj):
         return ", ".join([b.name for b in obj.badges.all()])
 
+    def get_deleted_objects(self, objs, request):
+        deleted_objects, model_count, perms_needed, protected = super().get_deleted_objects(objs, request)
+        protected = list(protected)
+        for obj in objs:
+            if getattr(obj, "community_protected", False):
+                protected.append(f"{obj} (защищено режимом сообщества)")
+        return deleted_objects, model_count, perms_needed, protected
+
     list_display = [
         "title",
         "user",
@@ -925,14 +1001,18 @@ class ApplicationAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
 
 
 @admin.register(AppCreateRequests)
-class AppCreateRequestsAdmin(RequestPreviewMixin, SafeDeleteAdmin, TabbedTranslationAdmin):
+class AppCreateRequestsAdmin(
+        ModerationRequestActionsMixin,
+        RequestPreviewMixin,
+        SafeDeleteAdmin,
+        TabbedTranslationAdmin):
     change_list_template = "admin/decline_forms/change_list_custom.html"
     change_form_template = "admin/decline_forms/change_form_custom.html"
 
     list_display = ("id", "title", "user", "status")
     search_fields = ["title", "id"]
     list_filter = SafeDeleteAdmin.list_filter + ["status", "created_at"]
-    actions = ["approve_request", "reject_request"]
+    actions = SafeDeleteAdmin.actions + ["approve_request", "reject_request"]
     actions_detail = ["approve_request", "reject_request"]
     readonly_fields = (
         "user_info_link",
@@ -987,71 +1067,33 @@ class AppCreateRequestsAdmin(RequestPreviewMixin, SafeDeleteAdmin, TabbedTransla
     user_info_link.short_description = ""
 
     @action(description="Одобрить заявку", variant="approve", url_path="approve-request")
-    def approve_request(self, request, object_id):
-        req = self.get_object(request, object_id)
-
-        if req.status == "approved":
-            self.message_user(
-                request,
-                "Эта заявка уже одобрена",
-                messages.WARNING)
-            return redirect(
-                reverse(
-                    "admin:marketplace_appcreaterequests_change",
-                    args=[object_id]))
-
-        app = approve_app_create_request(req, actor=request.user)
-        if app is None:
-            self.message_user(
-                request,
-                "Не удалось одобрить заявку",
-                messages.ERROR)
-            return redirect(
-                reverse(
-                    "admin:marketplace_appcreaterequests_change",
-                    args=[object_id]))
-
-        self.message_user(
+    def approve_request(self, request, queryset=None, object_id=None):
+        return self._handle_approve_requests(
             request,
-            "Приложение(-ия) успешно создано!",
-            messages.SUCCESS)
-        return redirect(
-            reverse(
-                "admin:marketplace_appcreaterequests_change",
-                args=[object_id]))
+            queryset=queryset,
+            object_id=object_id,
+            approver=approve_app_create_request,
+            changelist_url_name="admin:marketplace_appcreaterequests_changelist",
+            select_related=("user",),
+            success_msg="Приложение(-ия) успешно создано!",
+            fail_msg="Не удалось одобрить заявку",
+            already_msg="Эта заявка уже одобрена",
+        )
 
     @action(description="Отклонить заявку", variant="danger")
-    def reject_request(self, request, object_id):
-        req = self.get_object(request, object_id)
-        reason = request.POST.get("reject_reason")
-        req.status = "rejected"
-        req.save()
-        send_notification.enqueue(
-            user_id=req.user.id,
-            title_key="NOTIF_APPREQ_DECLINED_TITLE",
-            content_key="NOTIF_APPREQ_DECLINED_DESCRIPTION",
-            context={"app_name": req.title, "reason": reason},
-            meta={"icon": "help.png"}
-        )
-        record_admin_log(
-            request.user,
-            req,
-            f"status rejected: {reason or ''}",
-            action_flag=CHANGE,
-        )
-        TelegramLogger.request_rejected(
+    def reject_request(self, request, queryset=None, object_id=None):
+        return self._handle_reject_requests(
+            request,
+            queryset=queryset,
+            object_id=object_id,
             kind="app_create",
-            author=req.user,
-            actor=request.user,
-            app_title=str(req.title or ""),
-            reason=str(reason or ""),
+            changelist_url_name="admin:marketplace_appcreaterequests_changelist",
+            notif_title_key="NOTIF_APPREQ_DECLINED_TITLE",
+            notif_content_key="NOTIF_APPREQ_DECLINED_DESCRIPTION",
+            select_related=("user",),
+            single_msg="Заявка отклонена",
+            hard_delete=False,
         )
-        req.delete()
-        self.message_user(request, "Заявка отклонена", messages.INFO)
-        return redirect(
-            reverse(
-                "admin:marketplace_appcreaterequests_change",
-                args=[object_id]))
 
     fieldsets = (("Основная информация по заявке",
                   {"fields": ("user",
@@ -1082,13 +1124,19 @@ class AppCreateRequestsAdmin(RequestPreviewMixin, SafeDeleteAdmin, TabbedTransla
 
 
 @admin.register(AppEditRequests)
-class AppEditRequestsAdmin(RequestPreviewMixin, RequestComparisonMixin, SafeDeleteAdmin, TabbedTranslationAdmin):
+class AppEditRequestsAdmin(
+        ModerationRequestActionsMixin,
+        RequestPreviewMixin,
+        RequestComparisonMixin,
+        SafeDeleteAdmin,
+        TabbedTranslationAdmin):
     change_list_template = "admin/decline_forms/change_list_custom.html"
     change_form_template = "admin/decline_forms/change_form_custom.html"
 
     list_display = ("id", "title", "user", "status")
     search_fields = ["title", "id"]
     list_filter = SafeDeleteAdmin.list_filter + ["status", "created_at"]
+    actions = SafeDeleteAdmin.actions + ["approve_request", "reject_request"]
     actions_detail = ["approve_request", "reject_request"]
     readonly_fields = (
         "user_info_link",
@@ -1156,73 +1204,33 @@ class AppEditRequestsAdmin(RequestPreviewMixin, RequestComparisonMixin, SafeDele
     user_info_link.short_description = ""
 
     @action(description="Одобрить заявку", variant="approve")
-    def approve_request(self, request, object_id):
-        req = self.get_object(request, object_id)
-
-        if req.status == "approved":
-            self.message_user(
-                request,
-                "Заявка уже была одобрена",
-                messages.WARNING)
-            return redirect(
-                reverse(
-                    "admin:marketplace_appeditrequests_change",
-                    args=[object_id]))
-
-        app = approve_app_edit_request(req, actor=request.user)
-        if app is None:
-            self.message_user(
-                request,
-                "Заявка устарела, доступ сообщества отключён или приложение недоступно",
-                messages.ERROR,
-            )
-            return redirect(
-                reverse(
-                    "admin:marketplace_appeditrequests_change",
-                    args=[object_id]))
-
-        self.message_user(
+    def approve_request(self, request, queryset=None, object_id=None):
+        return self._handle_approve_requests(
             request,
-            "Приложение успешно обновлено!",
-            messages.SUCCESS)
-        return redirect(
-            reverse(
-                "admin:marketplace_appeditrequests_change",
-                args=[object_id]))
+            queryset=queryset,
+            object_id=object_id,
+            approver=approve_app_edit_request,
+            changelist_url_name="admin:marketplace_appeditrequests_changelist",
+            select_related=("target_application", "user"),
+            success_msg="Приложение успешно обновлено!",
+            fail_msg="Заявка устарела, доступ сообщества отключён или приложение недоступно",
+            already_msg="Заявка уже была одобрена",
+        )
 
     @action(description="Отклонить заявку", variant="danger")
-    def reject_request(self, request, object_id):
-        req = self.get_object(request, object_id)
-        req.status = "rejected"
-        reason = request.POST.get("reject_reason")
-        req.save()
-        send_notification.enqueue(
-            user_id=req.user.id,
-            title_key="NOTIF_APPEDITREQ_DECLINED_TITLE",
-            content_key="NOTIF_APPEDITREQ_DECLINED_DESCRIPTION",
-            context={"app_name": req.title, "reason": reason},
-            meta={"icon": "help.png"}
-        )
-        record_admin_log(
-            request.user,
-            req,
-            f"status rejected: {reason or ''}",
-            action_flag=CHANGE,
-        )
-        TelegramLogger.request_rejected(
+    def reject_request(self, request, queryset=None, object_id=None):
+        return self._handle_reject_requests(
+            request,
+            queryset=queryset,
+            object_id=object_id,
             kind="app_edit",
-            author=req.user,
-            actor=request.user,
-            app_title=str(req.title or (req.target_application.title if req.target_application else "")),
-            app_id=req.target_application_id,
-            reason=str(reason or ""),
+            changelist_url_name="admin:marketplace_appeditrequests_changelist",
+            notif_title_key="NOTIF_APPEDITREQ_DECLINED_TITLE",
+            notif_content_key="NOTIF_APPEDITREQ_DECLINED_DESCRIPTION",
+            select_related=("target_application", "user"),
+            single_msg="Заявка отклонена",
+            hard_delete=False,
         )
-        req.delete()
-        self.message_user(request, "Заявка отклонена", messages.INFO)
-        return redirect(
-            reverse(
-                "admin:marketplace_appeditrequests_change",
-                args=[object_id]))
 
     fieldsets = (("Основная информация по заявке",
                   {"fields": ("user",

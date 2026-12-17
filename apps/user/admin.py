@@ -198,7 +198,7 @@ class UserBanAdmin(SafeDeleteAdmin):
         "ban_by_ip",
     ]
     search_fields = ["user__username", "reason", "ip"]
-    actions = ["unban_selected_users", "remove_ip_ban_only"]
+    actions = SafeDeleteAdmin.actions + ["unban_selected_users", "remove_ip_ban_only"]
 
     @admin.display(description="Пользователь", ordering="user__username")
     def get_username(self, obj):
@@ -283,7 +283,7 @@ class DevRequestsAdmin(SafeDeleteAdmin):
     list_display = ("id", "user", "github", "mail")
     search_fields = ["github", "mail"]
     list_filter = SafeDeleteAdmin.list_filter
-    actions = ["approve_request", "reject_request"]
+    actions = SafeDeleteAdmin.actions + ["approve_request", "reject_request"]
     actions_detail = ["approve_request", "reject_request"]
     readonly_fields = (
         "user_info_link",

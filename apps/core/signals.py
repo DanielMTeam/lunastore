@@ -1,3 +1,5 @@
+import logging
+
 from constance.signals import config_updated
 from django.conf import settings
 from django.contrib.admin.models import ADDITION, LogEntry
@@ -16,6 +18,8 @@ from apps.core.logger.services import (
     is_login_log_entry,
 )
 from .tasks import send_telegram_notification
+
+logger = logging.getLogger(__name__)
 
 
 def _category_for_log_entry(instance: LogEntry) -> str:
@@ -51,10 +55,13 @@ def notify_on_admin_action(sender, instance, created, **kwargs):
     if not is_category_enabled(category):
         return
 
-    message = LoggerService.format_log_message(instance)
+    try:
+        message = LoggerService.format_log_message(instance)
 
-    # send_telegram_notification enqueues the task after the DB transaction commits
-    send_telegram_notification(message)
+        # send_telegram_notification enqueues the task after the DB transaction commits
+        send_telegram_notification(message)
+    except Exception:
+        logger.exception("Failed to send admin action Telegram notification")
 
 
 @receiver(config_updated)
