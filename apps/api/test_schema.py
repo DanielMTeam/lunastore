@@ -39,6 +39,10 @@ class V3SchemaContractTests(SimpleTestCase):
         )
         self.assertIn("release_description", components["V3Distribution"]["properties"])
         self.assertTrue(
+            {"package_family_name", "dependencies"} <= components["V3Distribution"]["properties"].keys()
+        )
+        self.assertIn("V3DistributionDependency", components)
+        self.assertTrue(
             {"in_collection", "is_liked", "collection_ids", "rating", "reviews_count", "allow_reviews"}
             <= components["V3Application"]["properties"].keys()
         )

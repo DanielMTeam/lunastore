@@ -97,6 +97,8 @@
                     <div class="pref_warn_label">{% trans "FORM_PLATFORMS_HELP" %}</div>
                 </div>
 
+                {% include "includes/distribution_wp_fields.html" %}
+
                 {% if distribution.cdn_file_id %}
                 <div class="pref_pad">
                     <div class="pref_item_title">{% trans "PAGE_DIST_EDIT_CURRENT_FILE" %}</div>
@@ -119,7 +121,7 @@
                                 <label class="action_button" id="upload-button-label" style="cursor: pointer; float: left; display: block;">
                                     {% trans "PAGE_DIST_FORM_FILE_BUTTON" %}
                                     <input type="file" name="file" id="id_file"
-                                           accept=".exe,.zip,.rar,.7z"
+                                           accept=".exe,.zip,.rar,.7z,.xap,.appx,.appxbundle,.msix,.msixbundle"
                                            style="position: absolute; left: -9999px;">
                                 </label>
                             </td>
@@ -239,6 +241,7 @@
     };
 </script>
 <script src="{% static 'js/distribution_cdn.js' %}"></script>
+{% include "includes/distribution_wp_scripts.html" %}
 <script type="text/javascript">
     var fileInput = document.getElementById('id_file');
     if (fileInput) {

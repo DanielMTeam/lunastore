@@ -1,7 +1,7 @@
 {% load i18n markdown_tags %}
 {% for dist in distributions %}
-<tr>
-    <td>{% if dist.is_latest %}<b>{{ dist.version }}</b>{% else %}{{ dist.version }}{% endif %} — {% for platform in dist.platforms %}{{ platform }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+<tr{% if dist.id %} id="dist-{{ dist.id }}"{% endif %}>
+    <td>{% if dist.is_latest %}<b>{{ dist.version }}</b>{% else %}{{ dist.version }}{% endif %} — {% for platform in dist.platforms %}{{ platform }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if dist.id and not is_preview %} <a href="#dist-{{ dist.id }}" title="#{{ dist.id }}" style="font-size: 0.85em; color: #666;">#{{ dist.id }}</a>{% endif %}</td>
     <td>{{ dist.published }}</td>
     <td>
         {% if dist.has_download %}
@@ -34,6 +34,21 @@
                 {% trans "PAGE_DOWNLOAD_NO_NOTES" %}
             {% endif %}
         </small>
+        {% if dist.package_family_name or dist.dependencies %}
+        <div style="margin-top: 6px; font-size: 0.9em;">
+            {% if dist.package_family_name %}
+            <div><strong>{% trans "FORM_DIST_PACKAGE_FAMILY_NAME" %}:</strong> <code>{{ dist.package_family_name }}</code></div>
+            {% endif %}
+            {% if dist.dependencies %}
+            <div style="margin-top: 3px;">
+                <strong>{% trans "FORM_DIST_DEPENDENCIES" %}:</strong>
+                {% for dep in dist.dependencies %}
+                    <a href="{{ dep.url }}">{{ dep.app_title }} {{ dep.version }}</a> <span style="color: #666;">(#{{ dep.id }})</span>{% if not forloop.last %}, {% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
     </td>
 </tr>
 {% empty %}

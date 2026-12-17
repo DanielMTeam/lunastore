@@ -2232,7 +2232,7 @@ msgid "PAGE_DIST_FORM_FILE_BUTTON"
 msgstr "Browse..."
 
 msgid "PAGE_DIST_FORM_FILE_DESC"
-msgstr "Supported formats: .exe, .zip, .rar, .7z and other archives."
+msgstr "Supported formats: .exe, .zip, .rar, .7z, .xap, .appx, .appxbundle, .msix, .msixbundle and other archives."
 
 msgid "PAGE_DIST_FORM_FILE_NO_FILE"
 msgstr "No file selected."
@@ -4233,3 +4233,100 @@ msgstr "IP burst"
 
 msgid "TG_LOG_SHIELD_TRIGGER_USER_AGENT"
 msgstr "Repeated User-Agent"
+
+
+msgid "FORM_DIST_PACKAGE_FAMILY_NAME"
+msgstr "PackageFamilyName (Windows Phone)"
+
+msgid "FORM_DIST_DEPENDENCIES"
+msgstr "Dependencies (LunaStore distributions)"
+
+msgid "ERROR_DIST_PFN_REQUIRED"
+msgstr "PackageFamilyName is required for Windows Phone platforms."
+
+msgid "ERROR_DIST_PFN_INVALID"
+msgstr "Invalid PackageFamilyName format. Expected PackageName_13CharPublisherId (e.g., Microsoft.WindowsCalculator_8wekyb3d8bbwe)."
+
+msgid "ERROR_DIST_DEP_INVALID_LINK"
+msgstr "Enter a valid LunaStore distribution or application link (or a distribution ID)."
+
+msgid "ERROR_DIST_DEP_EXTERNAL_HOST"
+msgstr "External links are not allowed — specify a distribution inside LunaStore."
+
+msgid "ERROR_DIST_DEP_NOT_FOUND"
+msgstr "The specified dependency was not found or is unavailable (deleted, private, or under DMCA)."
+
+msgid "ERROR_DIST_DEP_SELF"
+msgstr "A distribution cannot depend on itself."
+
+msgid "ERROR_DIST_DEP_CYCLE"
+msgstr "Circular dependency detected between distributions."
+
+msgid "ERROR_DIST_DEP_TOO_MANY"
+msgstr "You can specify at most 20 dependencies per distribution."
+
+msgid "ERROR_DIST_DEP_APP_NO_DISTS"
+msgstr "This application has no eligible distributions to add as dependencies."
+
+msgid "PAGE_ADMIN_PANEL_PACKAGE_FAMILY_NAME"
+msgstr "PackageFamilyName"
+
+msgid "PAGE_ADMIN_PANEL_DEPENDENCIES"
+msgstr "Dependencies"
+
+msgid "PAGE_DIST_FORM_WP_SECTION_TITLE"
+msgstr "Windows Phone Settings"
+
+msgid "PAGE_DIST_FORM_WP_EXTRACT_BTN"
+msgstr "Detect from .appx / .appxbundle"
+
+msgid "PAGE_DIST_FORM_WP_PFN_DESC"
+msgstr "Used by the Windows Phone client to check whether the app is installed. Selecting an .appx/.appxbundle/.msix auto-fills this field locally in your browser (nothing is uploaded to the server), or you can copy the PFN from Windows Device Portal or PowerShell (Get-AppxPackage)."
+
+msgid "PAGE_DIST_FORM_WP_PFN_VALID"
+msgstr "PackageFamilyName format is valid."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_READING"
+msgstr "Reading package manifest in browser..."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_EXTRACTED"
+msgstr "Detected from manifest:"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"
+msgstr "Manifest declares dependencies (link matching builds below if needed):"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"
+msgstr "Classic .xap (WMAppManifest.xml) has no Publisher for PackageFamilyName — enter it manually if needed."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_TOO_LARGE"
+msgstr "The package manifest exceeds the safe size limit and was not decompressed."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_ERROR"
+msgstr "Could not read package manifest automatically — please enter PackageFamilyName manually."
+
+msgid "PAGE_DIST_FORM_DEP_PLACEHOLDER"
+msgstr "Distribution link, app link, or #ID (e.g., /download.php?id=10#dist-42)"
+
+msgid "PAGE_DIST_FORM_DEP_CHECK_ADD"
+msgstr "Check & Add"
+
+msgid "PAGE_DIST_FORM_DEP_DESC"
+msgstr "Add required packages (such as Microsoft.VCLibs or .NET Native) by pasting a LunaStore distribution link, app link, or numeric ID."
+
+msgid "PAGE_DIST_FORM_DEP_EMPTY"
+msgstr "Enter a distribution link or ID."
+
+msgid "PAGE_DIST_FORM_DEP_CHECKING"
+msgstr "Checking link..."
+
+msgid "PAGE_DIST_FORM_DEP_ADDED"
+msgstr "Dependency verified and added."
+
+msgid "PAGE_DIST_FORM_DEP_DUPLICATE"
+msgstr "This distribution is already in the dependency list."
+
+msgid "PAGE_DIST_FORM_DEP_PICK_VERSION"
+msgstr "Select a distribution for:"
+
+msgid "PAGE_DIST_FORM_DEP_NETWORK_ERR"
+msgstr "Failed to validate link due to a network error."

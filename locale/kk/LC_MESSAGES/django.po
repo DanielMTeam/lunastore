@@ -2224,7 +2224,7 @@ msgid "PAGE_DIST_FORM_FILE_BUTTON"
 msgstr "Шолу..."
 
 msgid "PAGE_DIST_FORM_FILE_DESC"
-msgstr "Рұқсат етілген пішімдер: .exe, .zip, .rar, .7z және басқа мұрағаттар."
+msgstr "Рұқсат етілген пішімдер: .exe, .zip, .rar, .7z, .xap, .appx, .appxbundle, .msix, .msixbundle және басқа мұрағаттар."
 
 msgid "PAGE_DIST_FORM_FILE_NO_FILE"
 msgstr "Файл таңдалмады."
@@ -3648,3 +3648,100 @@ msgstr "донат түймесін басқанда жаңа қойынды а�
 
 msgid "PAGE_FAQ_DONATE_USAGE"
 msgstr "LunaStore-ға берілген барлық қаржылық қолдау жобаның дамуына (хостингке, әзірлеушілерге кофе алуға және тағы басқаларға) жұмсалады; қолдаушылар профилінде тиісті белгі алады."
+
+
+msgid "FORM_DIST_PACKAGE_FAMILY_NAME"
+msgstr "PackageFamilyName (Windows Phone)"
+
+msgid "FORM_DIST_DEPENDENCIES"
+msgstr "Тәуелділіктер (LunaStore дистрибутивтері)"
+
+msgid "ERROR_DIST_PFN_REQUIRED"
+msgstr "Windows Phone платформалары үшін PackageFamilyName көрсету қажет."
+
+msgid "ERROR_DIST_PFN_INVALID"
+msgstr "PackageFamilyName пішімі қате. PackageName_13ТаңбалыPublisherId пішімі күтіледі (мысалы, Microsoft.WindowsCalculator_8wekyb3d8bbwe)."
+
+msgid "ERROR_DIST_DEP_INVALID_LINK"
+msgstr "LunaStore дистрибутивіне немесе қолданбасына дұрыс сілтемені (немесе дистрибутив ID-ін) енгізіңіз."
+
+msgid "ERROR_DIST_DEP_EXTERNAL_HOST"
+msgstr "Сыртқы сайттарға сілтемелерге рұқсат жоқ — LunaStore ішіндегі дистрибутивті көрсетіңіз."
+
+msgid "ERROR_DIST_DEP_NOT_FOUND"
+msgstr "Көрсетілген тәуелділік табылмады немесе қолжетімсіз (жойылған, жеке немесе DMCA бойынша жасырылған)."
+
+msgid "ERROR_DIST_DEP_SELF"
+msgstr "Дистрибутив өзіне-өзі тәуелді бола алмайды."
+
+msgid "ERROR_DIST_DEP_CYCLE"
+msgstr "Дистрибутивтер арасында циклдік тәуелділік табылды."
+
+msgid "ERROR_DIST_DEP_TOO_MANY"
+msgstr "Бір дистрибутивке ең көбі 20 тәуелділік көрсетуге болады."
+
+msgid "ERROR_DIST_DEP_APP_NO_DISTS"
+msgstr "Бұл қолданбада тәуелділік ретінде қосуға болатын дистрибутивтер әзірге жоқ."
+
+msgid "PAGE_ADMIN_PANEL_PACKAGE_FAMILY_NAME"
+msgstr "PackageFamilyName"
+
+msgid "PAGE_ADMIN_PANEL_DEPENDENCIES"
+msgstr "Тәуелділіктер"
+
+msgid "PAGE_DIST_FORM_WP_SECTION_TITLE"
+msgstr "Windows Phone параметрлері"
+
+msgid "PAGE_DIST_FORM_WP_EXTRACT_BTN"
+msgstr ".appx / .appxbundle ішінен анықтау"
+
+msgid "PAGE_DIST_FORM_WP_PFN_DESC"
+msgstr "Windows Phone клиенті қолданбаның орнатылған күйін тексеру үшін пайдаланады. .appx/.appxbundle/.msix таңдағанда өріс браузерде жергілікті түрде автоматты түрде толтырылады (мұрағат серверге жіберілмейді) немесе PFN мәнін Windows Device Portal не PowerShell (Get-AppxPackage) арқылы көшіре аласыз."
+
+msgid "PAGE_DIST_FORM_WP_PFN_VALID"
+msgstr "PackageFamilyName пішімі дұрыс."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_READING"
+msgstr "Браузерде манифест оқылуда..."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_EXTRACTED"
+msgstr "Манифесттен анықталды:"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"
+msgstr "Манифестте тәуелділіктер көрсетілген (қажет болса төменде қосыңыз):"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"
+msgstr "Классикалық .xap (WMAppManifest.xml) ішінде PackageFamilyName үшін Publisher деректері жоқ — қажет болса қолмен енгізіңіз."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_TOO_LARGE"
+msgstr "Мұрағаттағы манифест файлы қауіпсіз өлшем шегінен асып кетті және ашылмады."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_ERROR"
+msgstr "Манифестті автоматты түрде оқу мүмкін болмады — PackageFamilyName мәнін қолмен енгізіңіз."
+
+msgid "PAGE_DIST_FORM_DEP_PLACEHOLDER"
+msgstr "Дистрибутивке, қолданба бетіне сілтеме немесе #ID (мысалы, /download.php?id=10#dist-42)"
+
+msgid "PAGE_DIST_FORM_DEP_CHECK_ADD"
+msgstr "Тексеру және қосу"
+
+msgid "PAGE_DIST_FORM_DEP_DESC"
+msgstr "LunaStore дистрибутивіне сілтеме, қолданба сілтемесі немесе сандық ID арқылы қажетті бумаларды (мысалы, Microsoft.VCLibs немесе .NET Native) қосыңыз."
+
+msgid "PAGE_DIST_FORM_DEP_EMPTY"
+msgstr "Дистрибутив сілтемесін немесе ID енгізіңіз."
+
+msgid "PAGE_DIST_FORM_DEP_CHECKING"
+msgstr "Сілтеме тексерілуде..."
+
+msgid "PAGE_DIST_FORM_DEP_ADDED"
+msgstr "Тәуелділік тексеріліп қосылды."
+
+msgid "PAGE_DIST_FORM_DEP_DUPLICATE"
+msgstr "Бұл дистрибуция тәуелділіктер тізіміне әлдеқашан қосылған."
+
+msgid "PAGE_DIST_FORM_DEP_PICK_VERSION"
+msgstr "Қажетті дистрибутивті таңдаңыз:"
+
+msgid "PAGE_DIST_FORM_DEP_NETWORK_ERR"
+msgstr "Желі қатесіне байланысты сілтемені тексеру мүмкін болмады."

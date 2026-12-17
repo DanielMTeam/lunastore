@@ -7,6 +7,7 @@ from apps.core.search import SearchService
 from apps.marketplace.models import Application, CollectionItem, Distribution
 from apps.marketplace.serializers import annotate_app_last_version
 from apps.marketplace.services.access import accessible_app_ids, is_staff_or_moderator
+from apps.marketplace.services.distribution_metadata import eligible_dependency_distributions_qs
 
 
 class APILimitOffsetPagination(LimitOffsetPagination):
@@ -30,7 +31,14 @@ def application_queryset(user, *, include_private=False):
 
 
 def distribution_queryset(user, *, include_private=True):
-    queryset = Distribution.objects.select_related("app", "platform").prefetch_related("platforms").filter(
+    queryset = Distribution.objects.select_related("app", "platform").prefetch_related(
+        "platforms",
+        Prefetch(
+            "dependencies",
+            queryset=eligible_dependency_distributions_qs().order_by("id"),
+            to_attr="visible_dependencies",
+        ),
+    ).filter(
         app__deleted__isnull=True, app__is_under_dmca=False,
     )
     if include_private:

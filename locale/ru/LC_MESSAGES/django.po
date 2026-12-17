@@ -2240,7 +2240,7 @@ msgid "PAGE_DIST_FORM_FILE_BUTTON"
 msgstr "Обзор..."
 
 msgid "PAGE_DIST_FORM_FILE_DESC"
-msgstr "Допустимые форматы: .exe, .zip, .rar, .7z и другие архивы."
+msgstr "Допустимые форматы: .exe, .zip, .rar, .7z, .xap, .appx, .appxbundle, .msix, .msixbundle и другие архивы."
 
 msgid "PAGE_DIST_FORM_FILE_NO_FILE"
 msgstr "Файл не выбран."
@@ -4241,3 +4241,100 @@ msgstr "Флуд с IP"
 
 msgid "TG_LOG_SHIELD_TRIGGER_USER_AGENT"
 msgstr "Повторяющийся User-Agent"
+
+
+msgid "FORM_DIST_PACKAGE_FAMILY_NAME"
+msgstr "PackageFamilyName (Windows Phone)"
+
+msgid "FORM_DIST_DEPENDENCIES"
+msgstr "Зависимости (дистрибуции LunaStore)"
+
+msgid "ERROR_DIST_PFN_REQUIRED"
+msgstr "Для платформ Windows Phone необходимо указать PackageFamilyName."
+
+msgid "ERROR_DIST_PFN_INVALID"
+msgstr "Некорректный формат PackageFamilyName. Ожидается формат ИмяПакета_13СимволовPublisherId (например, Microsoft.WindowsCalculator_8wekyb3d8bbwe)."
+
+msgid "ERROR_DIST_DEP_INVALID_LINK"
+msgstr "Укажите корректную ссылку на дистрибуцию или приложение LunaStore (либо ID дистрибуции)."
+
+msgid "ERROR_DIST_DEP_EXTERNAL_HOST"
+msgstr "Ссылки на сторонние сайты не допускаются — укажите ссылку на дистрибуцию внутри LunaStore."
+
+msgid "ERROR_DIST_DEP_NOT_FOUND"
+msgstr "Указанная зависимость не найдена или недоступна (удалена, приватная или скрыта по DMCA)."
+
+msgid "ERROR_DIST_DEP_SELF"
+msgstr "Дистрибуция не может зависеть от самой себя."
+
+msgid "ERROR_DIST_DEP_CYCLE"
+msgstr "Обнаружена циклическая зависимость между дистрибуциями."
+
+msgid "ERROR_DIST_DEP_TOO_MANY"
+msgstr "Можно указать не более 20 зависимостей для одной дистрибуции."
+
+msgid "ERROR_DIST_DEP_APP_NO_DISTS"
+msgstr "У этого приложения пока нет доступных дистрибуций для добавления в зависимости."
+
+msgid "PAGE_ADMIN_PANEL_PACKAGE_FAMILY_NAME"
+msgstr "PackageFamilyName"
+
+msgid "PAGE_ADMIN_PANEL_DEPENDENCIES"
+msgstr "Зависимости"
+
+msgid "PAGE_DIST_FORM_WP_SECTION_TITLE"
+msgstr "Параметры Windows Phone"
+
+msgid "PAGE_DIST_FORM_WP_EXTRACT_BTN"
+msgstr "Определить из .appx / .appxbundle"
+
+msgid "PAGE_DIST_FORM_WP_PFN_DESC"
+msgstr "Используется клиентом Windows Phone для проверки статуса установки приложения. При выборе .appx/.appxbundle/.msix поле заполняется автоматически локально в браузере (архив не отправляется на сервер), либо вы можете скопировать PFN из Windows Device Portal или PowerShell (Get-AppxPackage)."
+
+msgid "PAGE_DIST_FORM_WP_PFN_VALID"
+msgstr "Формат PackageFamilyName корректен."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_READING"
+msgstr "Чтение манифеста в браузере..."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_EXTRACTED"
+msgstr "Определено из манифеста:"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"
+msgstr "В манифесте указаны зависимости (при необходимости прикрепите их ниже):"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"
+msgstr "В классическом .xap (WMAppManifest.xml) нет данных Publisher для PackageFamilyName — при необходимости укажите его вручную."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_TOO_LARGE"
+msgstr "Файл манифеста в архиве превышает безопасный лимит размера и не был распакован."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_ERROR"
+msgstr "Не удалось автоматически прочитать манифест — укажите PackageFamilyName вручную."
+
+msgid "PAGE_DIST_FORM_DEP_PLACEHOLDER"
+msgstr "Ссылка на дистрибуцию, страницу приложения или #ID (например, /download.php?id=10#dist-42)"
+
+msgid "PAGE_DIST_FORM_DEP_CHECK_ADD"
+msgstr "Проверить и добавить"
+
+msgid "PAGE_DIST_FORM_DEP_DESC"
+msgstr "Добавьте обязательные пакеты (например, Microsoft.VCLibs или .NET Native), указав ссылку на дистрибуцию LunaStore, ссылку на приложение или числовой ID."
+
+msgid "PAGE_DIST_FORM_DEP_EMPTY"
+msgstr "Вставьте ссылку на дистрибуцию или ID."
+
+msgid "PAGE_DIST_FORM_DEP_CHECKING"
+msgstr "Проверка ссылки..."
+
+msgid "PAGE_DIST_FORM_DEP_ADDED"
+msgstr "Зависимость проверена и добавлена."
+
+msgid "PAGE_DIST_FORM_DEP_DUPLICATE"
+msgstr "Эта дистрибуция уже добавлена в список зависимостей."
+
+msgid "PAGE_DIST_FORM_DEP_PICK_VERSION"
+msgstr "Выберите нужную дистрибуцию для приложения:"
+
+msgid "PAGE_DIST_FORM_DEP_NETWORK_ERR"
+msgstr "Не удалось проверить ссылку из-за ошибки сети."
