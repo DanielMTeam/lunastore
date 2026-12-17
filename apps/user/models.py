@@ -107,6 +107,19 @@ class User(AbstractUser, SafeDeleteModel):
     totp_enabled = models.BooleanField(default=False)
     last_username_change = models.DateTimeField(null=True, blank=True)
     theme = models.CharField(max_length=16, choices=THEME_CHOICES, null=True, blank=True)
+    custom_theme = models.ForeignKey(
+        "core.CustomTheme",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="users",
+        verbose_name="Кастомная тема",
+    )
+    show_app_themes = models.BooleanField(
+        default=True,
+        db_default=True,
+        verbose_name="Показывать уникальные темы приложений",
+    )
 
     HOME_LAYOUT_RICH = "rich"
     HOME_LAYOUT_COMPACT = "compact"

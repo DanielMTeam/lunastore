@@ -1038,3 +1038,40 @@ textarea:focus {
 .app-rights .pref_warn_label {
     color: #ccc !important;
 }
+
+/* Custom themes picker dark theme overrides */
+.custom_themes_section,
+.custom_theme_options {
+    border-top-color: #555 !important;
+}
+
+.custom_themes_heading {
+    color: #fff !important;
+}
+
+.custom_themes_grid .design_switch_pic {
+    background: #222 !important;
+}
+
+.custom_theme_meta,
+.custom_theme_desc {
+    color: #bbb !important;
+}
+
+.custom_theme_meta a,
+.custom_theme_safe_link a {
+    color: #9ec1ff !important;
+}
+
+.custom_theme_meta a:hover,
+.custom_theme_safe_link a:hover {
+    color: #fff !important;
+}
+
+.custom_theme_warn {
+    color: #ff8080 !important;
+}
+
+.custom_theme_options label {
+    color: #eee !important;
+}

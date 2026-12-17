@@ -911,7 +911,22 @@ class ApplicationAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                 ),
             },
         ),
+        (
+            "Оформление (эксклюзив)",
+            {
+                "fields": ("custom_theme",),
+            },
+        ),
     )
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "custom_theme":
+            from apps.core.models import CustomTheme
+
+            kwargs["queryset"] = CustomTheme.objects.filter(
+                scope__in=(CustomTheme.SCOPE_APP_ONLY, CustomTheme.SCOPE_BOTH),
+            )
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     class Media:
         # markdown toolbar from shared textarea widget + cdn uploader

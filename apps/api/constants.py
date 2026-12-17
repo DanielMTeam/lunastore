@@ -46,6 +46,18 @@ PUB_UPLOAD_POLICIES = {
         "mimes": "image/jpeg;image/png;image/webp",
         "obj": "screenshot",
     },
+    "theme_preview": {
+        "mw": 720,
+        "mh": 540,
+        "mimes": "image/jpeg;image/png",
+        "obj": "theme_preview",
+    },
+    "theme_asset": {
+        "mw": None,
+        "mh": None,
+        "mimes": "image/jpeg;image/png;image/webp;image/gif",
+        "obj": "theme_asset",
+    },
 }
 
 ALLOWED_MIMES_LIST = [

@@ -1,0 +1,11 @@
+{% extends "admin/change_form.html" %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <script>
+        window.cdn_config = {{ cdn_config|safe }};
+        {% if luna_i18n %}
+        window.luna_i18n = {{ luna_i18n|safe }};
+        {% endif %}
+    </script>
+{% endblock %}

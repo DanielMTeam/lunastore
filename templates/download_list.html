@@ -5,11 +5,14 @@
 
 {% block title %}{% trans "PAGE_DOWNLOAD_TITLE" %} - {{ app.title|default:"App" }} - LunaStore{% endblock %}
 
+{% block page_styles %}
+<link rel="stylesheet" href="{% static './css/stpage.css' %}">
+<link rel="stylesheet" href="{% static './css/reviews.css' %}">
+<link rel="stylesheet" href="{% static './css/profile.css' %}">
+{% endblock %}
+
 {% block content %}
 <div class="content">
-    <link rel="stylesheet" href="{% static './css/stpage.css' %}">
-    <link rel="stylesheet" href="{% static './css/reviews.css' %}">
-    <link rel="stylesheet" href="{% static './css/profile.css' %}">
 
     <div class="separator_store"></div>
 

@@ -4,11 +4,14 @@
 
 {% block title %}{% trans "PAGE_NOTIFICATIONS_TITLE" %} - LunaStore{% endblock %}
 
+{% block page_styles %}
+<link rel="stylesheet" href="{% static './css/tabs.css' %}">
+<link rel="stylesheet" href="{% static './css/notify.css' %}">
+<link rel="stylesheet" href="{% static './css/ntf.css' %}">
+{% endblock %}
+
 {% block content %}
 <div class="content">
-    <link rel="stylesheet" href="{% static './css/tabs.css' %}">
-    <link rel="stylesheet" href="{% static './css/notify.css' %}">
-    <link rel="stylesheet" href="{% static './css/ntf.css' %}">
 
     <div class="tabs">
         <div class="tab-bar">

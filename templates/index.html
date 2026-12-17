@@ -4,9 +4,12 @@
 
 {% block title %}{% trans "PAGE_HOME_BROWSER_TITLE" %} - LunaStore{% endblock %}
 
+{% block page_styles %}
+<link rel="stylesheet" href="{% static './css/settings.css'%}">
+{% endblock %}
+
 {% block content %}
 <div class="content">
-<link rel="stylesheet" href="{% static './css/settings.css'%}">
   <div class="banner_image">
     <div id="welcome">
       <div class="banner_text">{% trans "INDEX_WELCOME_TITLE" %}</div>

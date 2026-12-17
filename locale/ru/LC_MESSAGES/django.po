@@ -4241,3 +4241,19 @@ msgstr "Флуд с IP"
 
 msgid "TG_LOG_SHIELD_TRIGGER_USER_AGENT"
 msgstr "Повторяющийся User-Agent"
+
+
+msgid "PAGE_SETTINGS_CUSTOM_THEMES_TITLE"
+msgstr "Пользовательские темы"
+
+msgid "PAGE_SETTINGS_CUSTOM_THEME_AUTHOR"
+msgstr "Автор"
+
+msgid "PAGE_SETTINGS_SHOW_APP_THEMES"
+msgstr "Показывать уникальные темы страниц приложений"
+
+msgid "PAGE_SETTINGS_SAFE_THEME_LINK"
+msgstr "Открыть настройки в безопасном режиме (без кастомных тем)"
+
+msgid "PAGE_ADMIN_PANEL_THEMES"
+msgstr "Темы оформления"

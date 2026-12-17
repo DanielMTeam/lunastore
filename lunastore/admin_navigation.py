@@ -97,6 +97,7 @@ SIDEBAR = {
             model_link(_("PAGE_ADMIN_PANEL_SITE_SETTINGS"), "settings", "constance_config", "constance.change_config"),
             model_link(_("PAGE_ADMIN_PANEL_LEGAL_DOCUMENTS"), "office", "terms_legaldocument"),
             model_link(_("PAGE_ADMIN_PANEL_BANNERS"), "paint", "core_banner"),
+            model_link(_("PAGE_ADMIN_PANEL_THEMES"), "paint", "core_customtheme"),
             {"title": _("PAGE_ADMIN_PANEL_NOTIFICATION_BROADCAST"), "icon": "notify", "link": reverse_lazy("broadcast"),
              "active": partial(view_active, name="broadcast"),
              "permission": lambda request: request.user.is_superuser},

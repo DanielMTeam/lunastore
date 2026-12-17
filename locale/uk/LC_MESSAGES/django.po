@@ -3674,3 +3674,19 @@ msgstr "натискання кнопки донату відкриє нову �
 
 msgid "PAGE_FAQ_DONATE_USAGE"
 msgstr "Уся фінансова підтримка LunaStore піде безпосередньо на розвиток проєкту (оплату хостингу, каву для розробників та багато іншого); прихильники отримають відповідний значок у профілі."
+
+
+msgid "PAGE_SETTINGS_CUSTOM_THEMES_TITLE"
+msgstr "Користувацькі теми"
+
+msgid "PAGE_SETTINGS_CUSTOM_THEME_AUTHOR"
+msgstr "Автор"
+
+msgid "PAGE_SETTINGS_SHOW_APP_THEMES"
+msgstr "Показувати унікальні теми сторінок додатків"
+
+msgid "PAGE_SETTINGS_SAFE_THEME_LINK"
+msgstr "Відкрити налаштування в безпечному режимі (без кастомних тем)"
+
+msgid "PAGE_ADMIN_PANEL_THEMES"
+msgstr "Теми оформлення"

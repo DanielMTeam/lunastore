@@ -31,7 +31,8 @@
 
     var supported = supportsWindows7();
     var config = document.getElementById('site-theme-config');
-    if (config && config.getAttribute('data-theme') === 'windows7' && supported) {
+    var customActive = config && config.getAttribute('data-custom-active') === '1';
+    if (config && !customActive && config.getAttribute('data-theme') === 'windows7' && supported) {
         var root = document.documentElement;
         var previousClassName = root.className;
         var url = config.getAttribute('data-theme-css');
@@ -57,7 +58,7 @@
     }
 
     function setupIE8Banners() {
-        if (document.documentMode !== 8 || !supported || !config ||
+        if (document.documentMode !== 8 || !supported || !config || customActive ||
                 config.getAttribute('data-theme') !== 'windows7') {
             return;
         }

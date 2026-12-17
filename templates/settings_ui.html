@@ -4,10 +4,13 @@
 
 {% block title %}{% trans "PAGE_SETTINGS_HTML_TITLE" %} - LunaStore{% endblock %}
 
-{% block content %}
+{% block page_styles %}
 <link rel="stylesheet" href="{% static './css/settings.css'%}">
 <link rel="stylesheet" href="{% static './css/profile.css'%}">
 <link rel="stylesheet" href="{% static './css/tabs.css'%}">
+{% endblock %}
+
+{% block content %}
 
 <div class="content">
     <div class="preferences">
@@ -25,7 +28,8 @@
                 {% csrf_token %}
                 <input type="hidden" name="action" value="theme">
                 <input type="hidden" id="windows7-supported" name="windows7_supported" value="">
-                {% if selected_theme == 'windows7' %}
+                <input type="hidden" name="show_app_themes_present" value="1">
+                {% if selected_theme_value == 'windows7' %}
                 <input type="hidden" name="theme" value="windows7">
                 {% endif %}
                 <div class="profile_block">{% trans "PAGE_SETTINGS_THEME_TITLE" %}</div>
@@ -46,7 +50,7 @@
                                     </label>
                                 </div>
                                 <label class="design_switch_select" for="theme-{{ theme.id }}">
-                                    <input type="radio" name="theme" value="{{ theme.id }}"{% if selected_theme == theme.id %} checked{% endif %} id="theme-{{ theme.id }}"{% if theme.requires_capabilities %} disabled{% endif %}>
+                                    <input type="radio" name="theme" value="{{ theme.id }}"{% if selected_theme_value == theme.id %} checked{% endif %} id="theme-{{ theme.id }}"{% if theme.requires_capabilities %} disabled{% endif %}>
                                     {{ theme.label }}
                                 </label>
                             </td>
@@ -54,10 +58,65 @@
                         </tr>
                     </table>
                     <p id="theme-unsupported" role="status">{% trans "ERROR_THEME_UNSUPPORTED" %}</p>
-                    {% if selected_theme == 'windows7' %}
+                    {% if selected_theme_value == 'windows7' %}
                     <p id="theme-fallback" role="status">{% trans "INFO_THEME_FALLBACK" %}</p>
                     {% endif %}
-                    <br><br>
+
+                    {% if custom_theme_rows %}
+                    <div class="custom_themes_section">
+                        <div class="custom_themes_heading"><b>{% trans "PAGE_SETTINGS_CUSTOM_THEMES_TITLE" %}</b></div>
+                        <table class="design_main_switch theme_switch custom_themes_grid" border="0" width="100%" cellpadding="0" cellspacing="0">
+                            {% for row in custom_theme_rows %}
+                            <tr>
+                                {% for ct in row %}
+                                <td align="center" valign="top">
+                                    {% if ct %}
+                                    <div class="design_switch_pic">
+                                        <label for="theme-custom-{{ ct.slug }}">
+                                            <img src="{{ ct.preview_url }}" alt="{{ ct.name }}" width="180" height="135">
+                                        </label>
+                                    </div>
+                                    <label class="design_switch_select" for="theme-custom-{{ ct.slug }}">
+                                        <input type="radio" name="theme" value="custom:{{ ct.slug }}" id="theme-custom-{{ ct.slug }}"{% if selected_theme_value == 'custom:'|add:ct.slug %} checked{% endif %}{% if ct.requires_modern_browser and not supports_modern_custom_theme and selected_theme_value != 'custom:'|add:ct.slug %} disabled{% endif %}>
+                                        {{ ct.name }}
+                                    </label>
+                                    {% if ct.author_display_name %}
+                                    <div class="custom_theme_meta">
+                                        {% trans "PAGE_SETTINGS_CUSTOM_THEME_AUTHOR" %}:
+                                        {% if ct.author_user_id %}
+                                        <a href="/profile.php?id={{ ct.author_user_id }}">{{ ct.author_display_name }}</a>
+                                        {% else %}
+                                        {{ ct.author_display_name }}
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+                                    {% if ct.description %}
+                                    <div class="custom_theme_desc">{{ ct.description }}</div>
+                                    {% endif %}
+                                    {% if ct.requires_modern_browser and not supports_modern_custom_theme %}
+                                    <div class="custom_theme_warn">{% trans "ERROR_THEME_UNSUPPORTED" %}</div>
+                                    {% endif %}
+                                    {% else %}
+                                    &nbsp;
+                                    {% endif %}
+                                </td>
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                    {% endif %}
+
+                    <div class="custom_theme_options">
+                        <label for="id_show_app_themes">
+                            <input type="checkbox" class="checkbox-element" name="show_app_themes" id="id_show_app_themes" value="1"{% if show_app_themes %} checked{% endif %}>
+                            <span class="checkbox-element__label">{% trans "PAGE_SETTINGS_SHOW_APP_THEMES" %}</span>
+                        </label>
+                        <div class="custom_theme_safe_link">
+                            <a href="{% url 'settings_ui' %}?safe_theme=1">{% trans "PAGE_SETTINGS_SAFE_THEME_LINK" %}</a>
+                        </div>
+                    </div>
+                    <br>
                     <input type="submit" class="action_button" value="{% trans 'PAGE_SETTINGS_BTN_SAVE' %}">
                 </div>
             </form>

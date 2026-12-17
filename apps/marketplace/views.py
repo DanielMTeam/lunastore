@@ -196,7 +196,8 @@ def category(request):
 @guard_private_app
 def app(request):
     id = request.GET.get("id")
-    obj = get_integer_object_or_404(Application.objects.select_related("user"), id=id)
+    obj = get_integer_object_or_404(Application.objects.select_related("user", "custom_theme"), id=id)
+    request.app_custom_theme = obj.custom_theme if obj.custom_theme_id else None
     first_cat_id = obj.categories.values_list("id", flat=True).first()
     track_app_view(request, app_id=obj.pk, category_id=first_cat_id)
     obj_dist = Distribution.objects.filter(
@@ -300,7 +301,8 @@ def download_list(request):
     if not app_id:
         return redirect("home")
 
-    app_obj = get_integer_object_or_404(Application, id=app_id)
+    app_obj = get_integer_object_or_404(Application.objects.select_related("custom_theme"), id=app_id)
+    request.app_custom_theme = app_obj.custom_theme if app_obj.custom_theme_id else None
     sort_field = request.GET.get("sort", "version")
     order = request.GET.get("order", "asc")
 

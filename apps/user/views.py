@@ -525,14 +525,36 @@ def settings_ui(request):
         VALID_HOME_LAYOUTS,
     )
 
+    from apps.core.themes import get_available_user_custom_themes, supports_modern_custom_theme
     from apps.user.forms import ThemePreferenceForm
 
     user = request.user
+    modern_custom_ok = supports_modern_custom_theme(request)
     if request.method == "POST" and request.POST.get("action") == "theme":
-        form = ThemePreferenceForm(request.POST, current_theme=user.theme)
+        form = ThemePreferenceForm(
+            request.POST,
+            current_theme=user.theme,
+            current_custom_theme_slug=user.custom_theme.slug if user.custom_theme_id else None,
+            is_modern_browser=modern_custom_ok,
+            custom_themes=get_available_user_custom_themes(),
+        )
         if form.is_valid():
-            user.theme = form.cleaned_data["theme"]
-            user.save(update_fields=["theme"])
+            selected_custom = form.cleaned_data.get("selected_custom_theme")
+            update_fields = []
+            if selected_custom is not None:
+                user.custom_theme = selected_custom
+                if not user.theme:
+                    user.theme = "classic_light"
+                    update_fields.append("theme")
+                update_fields.append("custom_theme")
+            else:
+                user.theme = form.cleaned_data["theme"]
+                user.custom_theme = None
+                update_fields.extend(["theme", "custom_theme"])
+            if form.cleaned_data.get("show_app_themes_present") == "1":
+                user.show_app_themes = bool(form.cleaned_data.get("show_app_themes"))
+                update_fields.append("show_app_themes")
+            user.save(update_fields=update_fields)
             messages.success(request, _("INFO_THEME_UPDATED"))
         else:
             for errors in form.errors.values():
@@ -562,6 +584,14 @@ def settings_ui(request):
     current = getattr(user, "home_layout", None) or HOME_LAYOUT_RICH
     if current not in VALID_HOME_LAYOUTS:
         current = HOME_LAYOUT_RICH
+    custom_themes = get_available_user_custom_themes()
+    custom_theme_rows = []
+    for i in range(0, len(custom_themes), 3):
+        row = list(custom_themes[i:i + 3])
+        while len(row) < 3:
+            row.append(None)
+        custom_theme_rows.append(row)
+
     return render(
         request,
         "settings_ui.html",
@@ -569,6 +599,10 @@ def settings_ui(request):
             "home_layout": current,
             "HOME_LAYOUT_RICH": HOME_LAYOUT_RICH,
             "HOME_LAYOUT_COMPACT": HOME_LAYOUT_COMPACT,
+            "custom_themes": custom_themes,
+            "custom_theme_rows": custom_theme_rows,
+            "show_app_themes": getattr(user, "show_app_themes", True),
+            "supports_modern_custom_theme": modern_custom_ok,
         },
     )
 

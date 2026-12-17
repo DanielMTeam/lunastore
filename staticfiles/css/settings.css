@@ -220,3 +220,60 @@
     width: 100%;
     height: auto;
 }
+
+.custom_themes_section {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid #cfe1ff;
+}
+
+.custom_themes_heading {
+    margin-bottom: 8px;
+    font-size: 12px;
+}
+
+.custom_themes_grid .design_switch_pic {
+    width: 90%;
+    max-width: 180px;
+    height: 93px;
+    background: #1e2a3a;
+}
+
+.custom_themes_grid .design_switch_pic img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.custom_themes_grid td {
+    vertical-align: top;
+    padding-bottom: 10px;
+}
+
+.custom_theme_meta,
+.custom_theme_desc {
+    font-size: 10px;
+    color: #555;
+    margin: 3px auto 0;
+    max-width: 130px;
+    word-wrap: break-word;
+    line-height: 1.35;
+}
+
+.custom_theme_warn {
+    font-size: 10px;
+    color: #b62822;
+    margin-top: 3px;
+}
+
+.custom_theme_options {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #cfe1ff;
+}
+
+.custom_theme_safe_link {
+    margin-top: 6px;
+    font-size: 11px;
+}

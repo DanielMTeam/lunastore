@@ -155,6 +155,8 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
 
         if not target or target not in PUB_UPLOAD_POLICIES:
             return Response({"error": "Invalid target"}, status=400)
+        if target in ("theme_preview", "theme_asset") and not request.user.is_staff:
+            return Response({"error": "Forbidden"}, status=403)
 
         return Response(issue_public_upload_token(request.user, target))
 

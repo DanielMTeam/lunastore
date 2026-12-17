@@ -990,6 +990,7 @@ body.luna-admin #result_list thead th {
     font-size: 11px;
     text-transform: none;
     text-align: left;
+    white-space: nowrap;
 }
 
 body.luna-admin #result_list thead th.action-checkbox-column,
@@ -1013,18 +1014,27 @@ body.luna-admin #result_list thead th a:hover {
 
 body.luna-admin #result_list thead th .text {
     display: inline-block;
+    vertical-align: middle;
+}
+
+body.luna-admin #result_list thead th .text a,
+body.luna-admin #result_list thead th .text span {
+    display: inline;
+    padding: 0;
 }
 
 body.luna-admin #result_list thead th .clear {
-    clear: both;
+    display: none;
 }
 
 body.luna-admin #result_list thead th.sorted .sortoptions {
     display: inline-flex;
     align-items: center;
+    vertical-align: middle;
     gap: 3px;
-    float: right;
-    margin-left: 6px;
+    float: none;
+    margin-left: 0;
+    margin-right: 6px;
     font-weight: normal;
 }
 

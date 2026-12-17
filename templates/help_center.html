@@ -4,6 +4,10 @@
 
 {% block title %}{% trans "PAGE_FAQ_TITLE" %} - LunaStore{% endblock %}
 
+{% block page_styles %}
+<link rel="stylesheet" href="{% static './css/tabs.css' %}" />
+{% endblock %}
+
 {% block content %}
 <div class="content">
     <div class="banner_image">
@@ -12,8 +16,6 @@
             <div class="banner_text_mini">{% trans "PAGE_FAQ_DESC" %}</div>
         </div>
     </div>
-
-    <link rel="stylesheet" href="{% static './css/tabs.css' %}" />
 
     <div class="tabs">
         <div class="tab-bar">
