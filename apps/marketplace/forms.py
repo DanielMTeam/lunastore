@@ -1151,12 +1151,13 @@ class CollectionForm(forms.ModelForm):
 
     def save(self, commit: bool = True):
         instance = super().save(commit=False)
-        # keep base title/description in sync with default language
+        # Keep raw base columns aligned with the default language without going
+        # through modeltranslation descriptors (which overwrite the active language).
         default_lang = settings.LANGUAGE_CODE
         title_val = self.cleaned_data.get(f"title_{default_lang}") or ""
         desc_val = self.cleaned_data.get(f"description_{default_lang}") or ""
-        instance.title = title_val
-        instance.description = desc_val
+        instance.__dict__["title"] = title_val
+        instance.__dict__["description"] = desc_val
         if commit:
             instance.save()
         return instance
