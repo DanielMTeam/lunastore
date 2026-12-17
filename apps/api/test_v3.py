@@ -9,7 +9,9 @@ from rest_framework.test import APITestCase
 from apps.api.authentication import CustomJWTAuthentication
 from apps.api.token_sessions import issue_tokens
 from apps.api.v3.batch import MAX_BATCH_BYTES
-from apps.marketplace.models import Application, Category, Collection, CollectionItem, Distribution, Platform, Review
+from apps.marketplace.models import (
+    Application, Badge, Category, Collection, CollectionItem, Distribution, Platform, Review,
+)
 from apps.user.models import User
 
 
@@ -20,11 +22,26 @@ class CatalogContractTests(APITestCase):
         cls.owner = User.objects.create_user(username="publisher")
         cls.platform = Platform.objects.create(code="mobile", name="Windows Mobile")
         cls.category = Category.objects.create(name="Utilities", icon="util")
+        cls.badge = Badge.objects.create(
+            name_ru="Выбор редакции",
+            name_en="Editor's Choice",
+            predefined_style="editor_choice",
+            icon_class="award",
+            bg_color="#123456",
+            text_color="#ffffff",
+            border_color="#000000",
+        )
         cls.app = Application.objects.create(user=cls.owner, title="Mobile Cleaner", price=0)
         cls.app.platforms.add(cls.platform)
         cls.app.categories.add(cls.category)
+        cls.app.badges.add(cls.badge)
         cls.distribution = Distribution.objects.create(
-            app=cls.app, version="1.0", url="https://example.test/cleaner.zip", platform=cls.platform,
+            app=cls.app,
+            version="1.0",
+            changelog_ru="Первый выпуск",
+            changelog_en="Initial release",
+            url="https://example.test/cleaner.zip",
+            platform=cls.platform,
         )
         cls.private = Application.objects.create(user=cls.owner, title="Hidden Cleaner", is_private=True)
         cls.collection = Collection.objects.create(owner=cls.owner, title="My apps", is_public=True)
@@ -456,3 +473,47 @@ class CatalogContractTests(APITestCase):
         self.assertEqual(many.status_code, 200)
         self.assertEqual(many.data["count"], 7)
         self.assertEqual(len(after_extra), len(before_extra))
+
+    def test_app_badges_and_distribution_release_description_in_v3(self):
+        app_en = self.client.get(f"/v3/apps/{self.app.pk}/", HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(app_en.status_code, 200, app_en.data)
+        self.assertEqual(len(app_en.data["badges"]), 1)
+        badge_data = app_en.data["badges"][0]
+        self.assertEqual(badge_data["id"], self.badge.pk)
+        self.assertEqual(badge_data["name"], "Editor's Choice")
+        self.assertEqual(badge_data["predefined_style"], "editor_choice")
+        self.assertEqual(badge_data["icon_class"], "award")
+        self.assertEqual(badge_data["bg_color"], "#123456")
+        self.assertEqual(badge_data["text_color"], "#ffffff")
+        self.assertEqual(badge_data["border_color"], "#000000")
+
+        app_ru = self.client.get(f"/v3/apps/{self.app.pk}/", HTTP_ACCEPT_LANGUAGE="ru")
+        self.assertEqual(app_ru.status_code, 200)
+        self.assertEqual(app_ru.data["badges"][0]["name"], "Выбор редакции")
+
+        apps_list = self.client.get("/v3/apps/", HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(apps_list.status_code, 200)
+        self.assertEqual(apps_list.data["results"][0]["badges"][0]["id"], self.badge.pk)
+
+        dist_list_en = self.client.get(
+            f"/v3/apps/{self.app.pk}/distributions/", HTTP_ACCEPT_LANGUAGE="en",
+        )
+        self.assertEqual(dist_list_en.status_code, 200, dist_list_en.data)
+        self.assertEqual(dist_list_en.data["results"][0]["release_description"], "Initial release")
+
+        dist_detail_ru = self.client.get(
+            f"/v3/distributions/{self.distribution.pk}/", HTTP_ACCEPT_LANGUAGE="ru",
+        )
+        self.assertEqual(dist_detail_ru.status_code, 200, dist_detail_ru.data)
+        self.assertEqual(dist_detail_ru.data["release_description"], "Первый выпуск")
+
+        batch = self.client.post("/v3/batch/", {"requests": [
+            {"id": "app", "operation": "v3_apps_retrieve", "params": {"pk": self.app.pk}},
+            {"id": "dists", "operation": "v3_apps_distributions_list", "params": {"pk": self.app.pk}},
+        ]}, format="json", HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(batch.status_code, 200, batch.data)
+        self.assertEqual(batch.data["results"][0]["body"]["badges"][0]["name"], "Editor's Choice")
+        self.assertEqual(
+            batch.data["results"][1]["body"]["results"][0]["release_description"],
+            "Initial release",
+        )

@@ -52,7 +52,9 @@ def paginated_search(view, request, queryset, search):
 
 
 def with_application_cards(queryset, user=None):
-    qs = annotate_app_last_version(queryset.select_related("user").prefetch_related("platforms", "categories"))
+    qs = annotate_app_last_version(
+        queryset.select_related("user").prefetch_related("platforms", "categories", "badges")
+    )
     if user is not None and user.is_authenticated:
         user_items = (
             CollectionItem.objects.filter(

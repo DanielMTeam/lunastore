@@ -32,6 +32,12 @@ class V3SchemaContractTests(SimpleTestCase):
             components["V3Application"]["properties"]["categories"]["items"]["$ref"],
             "#/components/schemas/V3Category",
         )
+        self.assertIn("V3Badge", components)
+        self.assertEqual(
+            components["V3Application"]["properties"]["badges"]["items"]["$ref"],
+            "#/components/schemas/V3Badge",
+        )
+        self.assertIn("release_description", components["V3Distribution"]["properties"])
         self.assertTrue(
             {"in_collection", "is_liked", "collection_ids", "rating", "reviews_count", "allow_reviews"}
             <= components["V3Application"]["properties"].keys()

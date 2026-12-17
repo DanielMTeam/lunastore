@@ -138,13 +138,25 @@ V2 and V3 both return `{count, next, previous, results}` for catalog lists. Use 
           "icon_url": "https://lunastore.app/staticfiles/img/category-icons/util.png",
           "banner_url": null
         }
+      ],
+      "badges": [
+        {
+          "id": 1,
+          "name": "Editor's Choice",
+          "predefined_style": "editor_choice",
+          "icon_class": null,
+          "icon_text": null,
+          "bg_color": "#5fa359",
+          "text_color": "#ffffff",
+          "border_color": "#006000"
+        }
       ]
     }
   ]
 }
 ```
 
-V3 app cards add `categories` and include `id` in each platform alongside its existing `code` and `name`. Follow `next` as returned so filters and the correct route carry over.
+V3 app cards add `categories` and `badges`, and include `id` in each platform alongside its existing `code` and `name`. Follow `next` as returned so filters and the correct route carry over.
 
 ### Category icons and distribution links
 
@@ -153,9 +165,9 @@ V3 app cards add `categories` and include `id` in each platform alongside its ex
 | `GET /method/v2/category/9/` | `{"icon":"util","icon_url":"https://lunastore.app/staticfiles/img/category-icons/util.png"}` |
 | `GET /v3/categories/9/` | `{"icon_url":"https://lunastore.app/staticfiles/img/category-icons/util.png"}` |
 | `GET /method/v2/distribution/17/` | `{"id":17,"app":42,"link":"/get_dist_file/17/","url":"","has_download":true}` |
-| `GET /v3/distributions/17/` | `{"id":17,"app":42,"download_url":"https://api.lunastore.app/v3/distributions/17/download/","has_download":true}` |
+| `GET /v3/distributions/17/` | `{"id":17,"app":42,"release_description":"Initial release","download_url":"https://api.lunastore.app/v3/distributions/17/download/","has_download":true}` |
 
-The V2 category row shows the response after this release. Older V2 responses have only `icon` for the icon. In V3, `icon_url` is `null` for a category without a mapped icon. A distribution with no file has `download_url: null`. When a URL is present, follow its HTTP `302` to download the file. To list builds for an app, move from `GET /method/v2/distribution/by_app/?app_id=42` to `GET /v3/apps/42/distributions/`.
+The V2 category row shows the response after this release. Older V2 responses have only `icon` for the icon. In V3, `icon_url` is `null` for a category without a mapped icon. V3 distributions expose `"release_description"` (localized from `Distribution.changelog`). A distribution with no file has `download_url: null`. When a URL is present, follow its HTTP `302` to download the file. To list builds for an app, move from `GET /method/v2/distribution/by_app/?app_id=42` to `GET /v3/apps/42/distributions/`.
 
 ### Errors
 

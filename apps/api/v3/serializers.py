@@ -5,7 +5,7 @@ from rest_framework import serializers
 from rest_framework.reverse import reverse
 
 from apps.api.media import absolute_media_url, public_api_url
-from apps.marketplace.models import Application, CollectionItem, Platform, Review
+from apps.marketplace.models import Application, Badge, CollectionItem, Platform, Review
 from apps.marketplace.serializers import (
     ApplicationSerializer as BaseApplicationSerializer,
     CategorySerializer as BaseCategorySerializer,
@@ -20,6 +20,22 @@ class PlatformSerializer(serializers.ModelSerializer):
     class Meta:
         model = Platform
         fields = ("id", "code", "name")
+
+
+@extend_schema_serializer(component_name="V3Badge")
+class BadgeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Badge
+        fields = (
+            "id",
+            "name",
+            "predefined_style",
+            "icon_class",
+            "icon_text",
+            "bg_color",
+            "text_color",
+            "border_color",
+        )
 
 
 @extend_schema_serializer(component_name="V3User")
@@ -48,6 +64,7 @@ class ApplicationSerializer(BaseApplicationSerializer):
     user = UserSerializer(read_only=True)
     platforms = PlatformSerializer(many=True, read_only=True)
     categories = CategorySerializer(many=True, read_only=True)
+    badges = BadgeSerializer(many=True, read_only=True)
     icon_url = serializers.SerializerMethodField()
     screenshot_urls = serializers.SerializerMethodField()
     in_collection = serializers.SerializerMethodField()
@@ -61,6 +78,7 @@ class ApplicationSerializer(BaseApplicationSerializer):
             *BaseApplicationSerializer.Meta.fields,
             "platforms",
             "categories",
+            "badges",
             "rating",
             "reviews_count",
             "allow_reviews",
@@ -112,12 +130,15 @@ class ApplicationSerializer(BaseApplicationSerializer):
 class DistributionSerializer(BaseDistributionSerializer):
     platform = PlatformSerializer(read_only=True)
     platforms = PlatformSerializer(source="display_platforms", many=True, read_only=True)
+    release_description = serializers.CharField(
+        source="changelog", read_only=True, allow_blank=True, allow_null=True,
+    )
     download_url = serializers.SerializerMethodField()
     published = serializers.DateTimeField(read_only=True, default_timezone=UTC)
 
     class Meta(BaseDistributionSerializer.Meta):
         fields = (
-            "id", "app", "version", "download_url", "has_download", "published",
+            "id", "app", "version", "release_description", "download_url", "has_download", "published",
             "lunabox_manifest", "platform", "platforms",
         )
 
