@@ -104,7 +104,8 @@ class CustomTheme(models.Model):
     def stylesheet_url(self) -> str:
         if not self.css_hash:
             return ""
-        return reverse("custom_theme_css", kwargs={"slug": self.slug, "css_hash": self.css_hash})
+        # plain path: the admin service (urls_private) has no core urlconf, so reverse() would fail there
+        return f"/themes/css/{self.slug}/{self.css_hash}.css"
 
     @property
     def author_display_name(self) -> str:

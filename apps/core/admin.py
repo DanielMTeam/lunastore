@@ -165,7 +165,10 @@ class CustomThemeAdminForm(CDNTokenValidationMixin, forms.ModelForm):
         model = CustomTheme
         fields = "__all__"
         widgets = {
-            "raw_css": forms.Textarea(attrs={"rows": 18, "style": "font-family: monospace; width: 100%;"}),
+            "raw_css": forms.Textarea(attrs={
+                "rows": 18,
+                "style": "font-family: monospace; width: 100%; max-width: 100%; box-sizing: border-box;",
+            }),
             "description": forms.Textarea(attrs={"rows": 3}),
         }
 
@@ -348,10 +351,17 @@ class CustomThemeAdmin(LunaModelAdmin):
 
     @admin.display(description="URL таблицы стилей")
     def stylesheet_link(self, obj):
-        url = obj.stylesheet_url if obj and obj.pk else ""
-        if url:
-            return format_html('<a href="{0}" target="_blank">{0}</a>', url)
-        return "—"
+        path = obj.stylesheet_url if obj and obj.pk else ""
+        if not path:
+            return "—"
+        from apps.core.local import get_current_request
+        from lunastore.admin_site import LunaAdminSite
+
+        request = get_current_request()
+        url = path
+        if request is not None and isinstance(admin.site, LunaAdminSite):
+            url = admin.site._build_main_site_url(request, path)
+        return format_html('<a href="{0}" target="_blank">{0}</a>', url)
 
     @admin.display(description="Отчёт санитайзера")
     def sanitizer_warnings_display(self, obj):
@@ -368,7 +378,8 @@ class CustomThemeAdmin(LunaModelAdmin):
         if len(obj.sanitized_css) > 4000:
             snippet += "\n/* ... сокращено ... */"
         return format_html(
-            '<pre style="max-height: 260px; overflow: auto; background: #111; color: #ddd; padding: 8px;">{}</pre>',
+            '<pre style="max-height: 260px; max-width: 100%; box-sizing: border-box; overflow: auto; '
+            'white-space: pre; background: #111; color: #ddd; padding: 8px; margin: 0;">{}</pre>',
             snippet,
         )
 

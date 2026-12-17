@@ -1187,6 +1187,21 @@ body.luna-admin fieldset.module {
     background: var(--body-bg);
     margin: 0 0 12px;
     padding: 0;
+    /* fieldset defaults to min-width: min-content, which lets wide textareas/pre push it out of the layout */
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+body.luna-admin .form-row textarea {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+body.luna-admin .form-row pre {
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: auto;
 }
 
 body.luna-admin fieldset.module h2,
