@@ -29,6 +29,7 @@ from apps.core.logger import (
 )
 from apps.core.tasks import send_notification
 from .distribution_metadata import (
+    MAX_DISTRIBUTION_DEPENDENCIES,
     eligible_dependency_distributions_qs,
     has_dependency_cycle,
     is_windows_phone_platforms,
@@ -287,10 +288,12 @@ def approve_dist_create_request(req, actor=None, auto=False):
     dist.save()
     dist.platforms.set(platforms)
     if is_wp:
-        valid_deps = eligible_dependency_distributions_qs().filter(
-            pk__in=req.dependencies.values("pk")
+        valid_dep_ids = list(
+            eligible_dependency_distributions_qs()
+            .filter(pk__in=req.dependencies.values("pk"))
+            .values_list("pk", flat=True)[:MAX_DISTRIBUTION_DEPENDENCIES]
         )
-        dist.dependencies.set(valid_deps)
+        dist.dependencies.set(valid_dep_ids)
 
     _mark_approved(req)
     _push_user_notification(
@@ -354,12 +357,13 @@ def approve_dist_edit_request(req, actor=None, auto=False):
             eligible_dependency_distributions_qs()
             .filter(pk__in=req.dependencies.values("pk"))
             .exclude(pk=dist.pk)
-            .values_list("pk", flat=True)
+            .values_list("pk", flat=True)[:MAX_DISTRIBUTION_DEPENDENCIES]
         )
-        safe_ids = [
-            dep_id for dep_id in candidate_ids
-            if not has_dependency_cycle(dist.pk, [dep_id])
-        ]
+        # single bfs check first; filter per item only when a cycle is detected
+        if candidate_ids and has_dependency_cycle(dist.pk, candidate_ids):
+            safe_ids = [dep_id for dep_id in candidate_ids if not has_dependency_cycle(dist.pk, [dep_id])]
+        else:
+            safe_ids = candidate_ids
         dist.dependencies.set(safe_ids)
     else:
         dist.dependencies.clear()

@@ -151,7 +151,7 @@ def _is_host_allowed(hostname: str, allowed_hosts: set[str]) -> bool:
     return False
 
 
-def _parse_positive_int(raw_id: str | None) -> int | None:
+def parse_positive_int(raw_id: str | None) -> int | None:
     if not raw_id or not str(raw_id).isdigit():
         return None
     value = int(raw_id)
@@ -172,7 +172,7 @@ def parse_distribution_reference(
 
     plain_match = _PLAIN_ID_RE.match(text)
     if plain_match:
-        dist_id = _parse_positive_int(plain_match.group(1))
+        dist_id = parse_positive_int(plain_match.group(1))
         if dist_id is not None:
             return "distribution", dist_id
         raise ValidationError(_("ERROR_DIST_DEP_INVALID_LINK"))
@@ -198,7 +198,7 @@ def parse_distribution_reference(
     for pattern in _DIST_PATH_PATTERNS:
         match = pattern.match(path)
         if match:
-            dist_id = _parse_positive_int(match.group(1))
+            dist_id = parse_positive_int(match.group(1))
             if dist_id is not None:
                 return "distribution", dist_id
             raise ValidationError(_("ERROR_DIST_DEP_INVALID_LINK"))
@@ -207,24 +207,24 @@ def parse_distribution_reference(
     if path in ("/download.php", "/download.php/"):
         frag_match = _DIST_FRAGMENT_RE.match((parsed.fragment or "").strip())
         if frag_match:
-            dist_id = _parse_positive_int(frag_match.group(1))
+            dist_id = parse_positive_int(frag_match.group(1))
             if dist_id is not None:
                 return "distribution", dist_id
         dist_values = query.get("dist")
         if dist_values:
-            dist_id = _parse_positive_int(dist_values[0])
+            dist_id = parse_positive_int(dist_values[0])
             if dist_id is not None:
                 return "distribution", dist_id
         app_values = query.get("id")
         if app_values:
-            app_id = _parse_positive_int(app_values[0])
+            app_id = parse_positive_int(app_values[0])
             if app_id is not None:
                 return "app", app_id
 
     if path in ("/app.php", "/app.php/"):
         app_values = query.get("id")
         if app_values:
-            app_id = _parse_positive_int(app_values[0])
+            app_id = parse_positive_int(app_values[0])
             if app_id is not None:
                 return "app", app_id
 
@@ -281,7 +281,7 @@ def validate_distribution_dependencies(dep_ids: Iterable[int], *, target_dist=No
     unique_ids: list[int] = []
     seen: set[int] = set()
     for raw_id in dep_ids:
-        parsed_id = _parse_positive_int(str(raw_id)) if not isinstance(raw_id, bool) else None
+        parsed_id = parse_positive_int(str(raw_id)) if not isinstance(raw_id, bool) else None
         if parsed_id is None:
             raise ValidationError(_("ERROR_DIST_DEP_NOT_FOUND"))
         if parsed_id not in seen:

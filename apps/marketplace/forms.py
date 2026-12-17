@@ -28,10 +28,12 @@ from .models import (
 )
 from apps.core.mixins import CDNTokenValidationMixin
 from apps.marketplace.services.distribution_metadata import (
+    MAX_DISTRIBUTION_DEPENDENCIES,
     eligible_dependency_distributions_qs,
     get_windows_phone_platform_ids,
     is_windows_phone_platforms,
     normalize_package_family_name,
+    parse_positive_int,
     serialize_dependency_preview,
     validate_distribution_dependencies,
     validate_package_family_name,
@@ -774,6 +776,16 @@ class ApplicationAdminForm(forms.ModelForm, CDNTokenValidationMixin):
 ALLOWED_EXTENSIONS = ["exe", "zip", "rar", "7z", "xap", "appx", "appxbundle", "msix", "msixbundle"]
 
 
+# extract field list uniformly from QueryDict or plain dict
+def _get_data_list(data, field_name):
+    if hasattr(data, "getlist"):
+        return data.getlist(field_name)
+    val = data.get(field_name)
+    if isinstance(val, (list, tuple)):
+        return list(val)
+    return [val] if val else []
+
+
 # require valid pfn and deps on wp builds, clear both on non-wp builds
 def clean_wp_distribution_fields(form, cleaned_data, *, target_dist=None, validate_deps=True):
     platforms = cleaned_data.get("platforms")
@@ -993,7 +1005,8 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
         if app:
             platform_field.queryset = app.platforms.all()
         platform_field.widget.attrs["class"] = "input-text"
-        platform_field.widget.attrs["data-wp-platform-ids"] = json.dumps(get_windows_phone_platform_ids())
+        self._wp_platform_ids = get_windows_phone_platform_ids()
+        platform_field.widget.attrs["data-wp-platform-ids"] = json.dumps(self._wp_platform_ids)
         platform_field.required = True
         self.fields["dependencies"].queryset = eligible_dependency_distributions_qs()
         if self.target_dist and not self.is_bound:
@@ -1006,26 +1019,15 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
 
     @property
     def is_wp_initially_selected(self) -> bool:
-        wp_ids = set(get_windows_phone_platform_ids())
+        wp_ids = set(self._wp_platform_ids)
         if not wp_ids:
             return False
-        if self.is_bound:
-            raw_ids = self.data.getlist("platforms") if hasattr(self.data, "getlist") else (
-                self.data.get("platforms") or []
-            )
-            if not isinstance(raw_ids, (list, tuple)):
-                raw_ids = [raw_ids]
-        else:
-            raw_ids = self.initial.get("platforms") or []
-        return any(str(pk).isdigit() and int(pk) in wp_ids for pk in raw_ids)
+        raw_ids = _get_data_list(self.data, "platforms") if self.is_bound else (self.initial.get("platforms") or [])
+        return any(parse_positive_int(str(pk)) in wp_ids for pk in raw_ids)
 
     def get_selected_dependencies_json(self) -> str:
         if self.is_bound:
-            if hasattr(self.data, "getlist"):
-                raw_ids = self.data.getlist("dependencies")
-            else:
-                val = self.data.get("dependencies")
-                raw_ids = val if isinstance(val, (list, tuple)) else ([val] if val else [])
+            raw_ids = _get_data_list(self.data, "dependencies")
         else:
             initial_deps = self.initial.get("dependencies") or []
             raw_ids = [getattr(item, "pk", item) for item in initial_deps]
@@ -1033,12 +1035,12 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
         ordered_ids = []
         seen = set()
         for raw in raw_ids:
-            text = str(raw).strip()
-            if text.isdigit():
-                pk = int(text)
-                if pk > 0 and pk not in seen:
-                    seen.add(pk)
-                    ordered_ids.append(pk)
+            pk = parse_positive_int(str(raw).strip())
+            if pk is not None and pk not in seen:
+                seen.add(pk)
+                ordered_ids.append(pk)
+                if len(ordered_ids) >= MAX_DISTRIBUTION_DEPENDENCIES:
+                    break
 
         if not ordered_ids:
             return "[]"
@@ -1049,7 +1051,14 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
         }
         payload = [serialize_dependency_preview(by_id[pk]) for pk in ordered_ids if pk in by_id]
         raw_json = json.dumps(payload, ensure_ascii=False)
-        return raw_json.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+        return (
+            raw_json
+            .replace("<", "\\u003c")
+            .replace(">", "\\u003e")
+            .replace("&", "\\u0026")
+            .replace("\u2028", "\\u2028")
+            .replace("\u2029", "\\u2029")
+        )
 
     def clean(self):
         cleaned_data = super().clean()

@@ -34,6 +34,11 @@
             .replace(/'/g, "&#39;");
     }
 
+    function isSafeUrl(url) {
+        var cleaned = trimStr(url);
+        return /^(\/|https?:\/\/)/i.test(cleaned);
+    }
+
     function parseJsonSafe(raw, fallback) {
         try {
             if (window.JSON && window.JSON.parse) {
@@ -264,6 +269,88 @@
         pump();
     }
 
+    // resolve zip64 sizes and offset from extra field 0x0001 when marker 0xffffffff is set
+    function resolveZip64ExtraField(cdView, entry, extraStart, extraLen) {
+        if (
+            entry.compressedSize !== 0xffffffff &&
+            entry.uncompressedSize !== 0xffffffff &&
+            entry.localOffset !== 0xffffffff
+        ) {
+            return;
+        }
+        var exPos = extraStart;
+        var exEnd = extraStart + extraLen;
+        while (exPos + 4 <= exEnd) {
+            var headerId = cdView.getUint16(exPos, true);
+            var dataSize = cdView.getUint16(exPos + 2, true);
+            if (exPos + 4 + dataSize > exEnd) {
+                break;
+            }
+            if (headerId === 0x0001) {
+                var fieldPos = exPos + 4;
+                var fieldEnd = fieldPos + dataSize;
+                if (entry.uncompressedSize === 0xffffffff && fieldPos + 8 <= fieldEnd) {
+                    entry.uncompressedSize = readUint64LE(cdView, fieldPos);
+                    fieldPos += 8;
+                }
+                if (entry.compressedSize === 0xffffffff && fieldPos + 8 <= fieldEnd) {
+                    entry.compressedSize = readUint64LE(cdView, fieldPos);
+                    fieldPos += 8;
+                }
+                if (entry.localOffset === 0xffffffff && fieldPos + 8 <= fieldEnd) {
+                    entry.localOffset = readUint64LE(cdView, fieldPos);
+                    fieldPos += 8;
+                }
+                break;
+            }
+            exPos += 4 + dataSize;
+        }
+    }
+
+    function parseManifestXml(xmlText) {
+        if (/<!DOCTYPE|<!ENTITY/i.test(xmlText)) {
+            return { error: "UNSAFE_XML" };
+        }
+        var doc = new window.DOMParser().parseFromString(xmlText, "application/xml");
+        if (!doc || doc.getElementsByTagName("parsererror").length > 0) {
+            return { error: "INVALID_XML" };
+        }
+        var identities = doc.getElementsByTagName("Identity");
+        if (!identities.length && doc.getElementsByTagNameNS) {
+            identities = doc.getElementsByTagNameNS("*", "Identity");
+        }
+        if (!identities.length) {
+            return { error: "NO_IDENTITY" };
+        }
+        var identity = identities[0];
+        var pkgName = trimStr(identity.getAttribute("Name"));
+        var publisher = identity.getAttribute("Publisher") || "";
+        if (!pkgName || !publisher) {
+            return { error: "NO_IDENTITY" };
+        }
+        var pfn = pkgName + "_" + computePublisherId(publisher);
+
+        var depNodes = doc.getElementsByTagName("PackageDependency");
+        if (!depNodes.length && doc.getElementsByTagNameNS) {
+            depNodes = doc.getElementsByTagNameNS("*", "PackageDependency");
+        }
+        var depNames = [];
+        var seenDeps = {};
+        for (var k = 0; k < depNodes.length; k++) {
+            var depName = trimStr(depNodes[k].getAttribute("Name"));
+            if (depName && !seenDeps[depName]) {
+                seenDeps[depName] = true;
+                depNames.push(depName);
+            }
+        }
+        return {
+            result: {
+                pfn: pfn,
+                packageDependencies: depNames
+            }
+        };
+    }
+
     function extractManifestFromPackageFile(file, onSuccess, onError) {
         if (!file || !file.slice || typeof window.DataView === "undefined" || typeof window.DOMParser === "undefined") {
             onError("UNSUPPORTED_BROWSER");
@@ -322,41 +409,6 @@
                         var normName = rawName.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
 
                         if (normName === "appxmetadata/appxbundlemanifest.xml" || normName === "appxmanifest.xml") {
-                            // resolve zip64 sizes and offset from extra field 0x0001 when marker 0xffffffff is set
-                            if (
-                                compressedSize === 0xffffffff ||
-                                uncompressedSize === 0xffffffff ||
-                                localOffset === 0xffffffff
-                            ) {
-                                var exPos = offset + 46 + nameLen;
-                                var exEnd = exPos + extraLen;
-                                while (exPos + 4 <= exEnd) {
-                                    var headerId = cdView.getUint16(exPos, true);
-                                    var dataSize = cdView.getUint16(exPos + 2, true);
-                                    if (exPos + 4 + dataSize > exEnd) {
-                                        break;
-                                    }
-                                    if (headerId === 0x0001) {
-                                        var fieldPos = exPos + 4;
-                                        var fieldEnd = fieldPos + dataSize;
-                                        if (uncompressedSize === 0xffffffff && fieldPos + 8 <= fieldEnd) {
-                                            uncompressedSize = readUint64LE(cdView, fieldPos);
-                                            fieldPos += 8;
-                                        }
-                                        if (compressedSize === 0xffffffff && fieldPos + 8 <= fieldEnd) {
-                                            compressedSize = readUint64LE(cdView, fieldPos);
-                                            fieldPos += 8;
-                                        }
-                                        if (localOffset === 0xffffffff && fieldPos + 8 <= fieldEnd) {
-                                            localOffset = readUint64LE(cdView, fieldPos);
-                                            fieldPos += 8;
-                                        }
-                                        break;
-                                    }
-                                    exPos += 4 + dataSize;
-                                }
-                            }
-
                             var candidate = {
                                 name: normName,
                                 method: method,
@@ -364,6 +416,7 @@
                                 uncompressedSize: uncompressedSize,
                                 localOffset: localOffset
                             };
+                            resolveZip64ExtraField(cdView, candidate, offset + 46 + nameLen, extraLen);
                             if (!targetEntry || normName === "appxmetadata/appxbundlemanifest.xml") {
                                 targetEntry = candidate;
                             }
@@ -426,50 +479,12 @@
 
                         function handleManifestBytes(bytes) {
                             var xmlText = decodeUtf8(bytes).replace(/^\uFEFF/, "");
-                            if (/<!DOCTYPE|<!ENTITY/i.test(xmlText)) {
-                                onError("UNSAFE_XML");
+                            var parsed = parseManifestXml(xmlText);
+                            if (parsed.error) {
+                                onError(parsed.error);
                                 return;
                             }
-                            var doc = new window.DOMParser().parseFromString(xmlText, "application/xml");
-                            if (!doc || doc.getElementsByTagName("parsererror").length > 0) {
-                                onError("INVALID_XML");
-                                return;
-                            }
-                            var identities = doc.getElementsByTagName("Identity");
-                            if (!identities.length && doc.getElementsByTagNameNS) {
-                                identities = doc.getElementsByTagNameNS("*", "Identity");
-                            }
-                            if (!identities.length) {
-                                onError("NO_IDENTITY");
-                                return;
-                            }
-                            var identity = identities[0];
-                            var pkgName = trimStr(identity.getAttribute("Name"));
-                            var publisher = identity.getAttribute("Publisher") || "";
-                            if (!pkgName || !publisher) {
-                                onError("NO_IDENTITY");
-                                return;
-                            }
-                            var pfn = pkgName + "_" + computePublisherId(publisher);
-
-                            var depNodes = doc.getElementsByTagName("PackageDependency");
-                            if (!depNodes.length && doc.getElementsByTagNameNS) {
-                                depNodes = doc.getElementsByTagNameNS("*", "PackageDependency");
-                            }
-                            var depNames = [];
-                            var seenDeps = {};
-                            for (var k = 0; k < depNodes.length; k++) {
-                                var depName = trimStr(depNodes[k].getAttribute("Name"));
-                                if (depName && !seenDeps[depName]) {
-                                    seenDeps[depName] = true;
-                                    depNames.push(depName);
-                                }
-                            }
-
-                            onSuccess({
-                                pfn: pfn,
-                                packageDependencies: depNames
-                            });
+                            onSuccess(parsed.result);
                         }
 
                         if (targetEntry.method === 0) {
@@ -674,13 +689,15 @@
                 var pfnHtml = dep.package_family_name
                     ? '<div style="font-size: 11px; color: #555;">PFN: <code>' + escapeHtml(dep.package_family_name) + "</code></div>"
                     : "";
+                var safeIconUrl = isSafeUrl(dep.app_icon_url) ? dep.app_icon_url : "/staticfiles/img/noavatar_64.jpg";
+                var safeDepUrl = isSafeUrl(dep.url) ? dep.url : "#";
                 listHtml += '<div class="dep-card" style="border: 1px solid #b5c7e3; background: #fff; padding: 6px 8px; margin-bottom: 6px;">' +
                     '<table cellpadding="0" cellspacing="0" border="0" style="width: 100%;"><tr>' +
                     '<td style="width: 36px; vertical-align: middle; padding-right: 8px;">' +
-                    '<img src="' + escapeHtml(dep.app_icon_url || "/staticfiles/img/noavatar_64.jpg") + '" width="32" height="32" style="border-radius: 3px; display: block;">' +
+                    '<img src="' + escapeHtml(safeIconUrl) + '" width="32" height="32" style="border-radius: 3px; display: block;">' +
                     "</td>" +
                     '<td style="vertical-align: middle;">' +
-                    '<div><a href="' + escapeHtml(dep.url || "#") + '" target="_blank" rel="noopener noreferrer"><strong>' +
+                    '<div><a href="' + escapeHtml(safeDepUrl) + '" target="_blank" rel="noopener noreferrer"><strong>' +
                     escapeHtml(dep.app_title) + "</strong></a> — " + escapeHtml(dep.version) +
                     ' <span style="color: #666;">(#' + escapeHtml(dep.id) + ")</span></div>" +
                     '<div style="font-size: 11px; color: #666;">' + escapeHtml(platformsText) + "</div>" +
@@ -769,8 +786,10 @@
             }
         }
 
+        var isResolving = false;
+
         function resolveDependencyInput() {
-            if (!depInput || !config.resolveUrl) {
+            if (isResolving || !depInput || !config.resolveUrl) {
                 return;
             }
             var rawVal = trimStr(depInput.value);
@@ -787,6 +806,7 @@
             if (!xhr) {
                 return;
             }
+            isResolving = true;
             hideAppPicker();
             setDepStatus(i18n.depChecking || "Checking...", false);
             if (depAddBtn) {
@@ -804,6 +824,7 @@
                 if (xhr.readyState !== 4) {
                     return;
                 }
+                isResolving = false;
                 if (depAddBtn) {
                     depAddBtn.disabled = false;
                 }

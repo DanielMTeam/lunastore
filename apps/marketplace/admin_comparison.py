@@ -18,6 +18,14 @@ def display_value(value):
     return str(value)
 
 
+# format distribution dependencies deterministically for diff comparison
+def _format_dependencies(dist_obj):
+    return sorted(
+        f"{d.app.title} {d.version} (#{d.pk})"
+        for d in dist_obj.dependencies.select_related("app").all()
+    )
+
+
 def comparison_rows(obj):
     is_app = hasattr(obj, "target_application")
     target = obj.target_application if is_app else obj.target_distribution
@@ -57,13 +65,7 @@ def comparison_rows(obj):
     else:
         if obj.cdn_file_id:
             add(_("PAGE_ADMIN_PANEL_CDN_FILE"), target.cdn_file_id, obj.cdn_file_id)
-        current_deps = sorted(
-            f"{d.app.title} {d.version} (#{d.pk})" for d in target.dependencies.select_related("app").all()
-        )
-        proposed_deps = sorted(
-            f"{d.app.title} {d.version} (#{d.pk})" for d in obj.dependencies.select_related("app").all()
-        )
-        add(_("PAGE_ADMIN_PANEL_DEPENDENCIES"), current_deps, proposed_deps)
+        add(_("PAGE_ADMIN_PANEL_DEPENDENCIES"), _format_dependencies(target), _format_dependencies(obj))
     return rows
 
 

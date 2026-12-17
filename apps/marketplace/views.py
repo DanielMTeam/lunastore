@@ -17,7 +17,7 @@ from apps.core.objects import get_integer_object_or_404
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from django_smart_ratelimit import ratelimit
 from apps.analytics.services import (
     get_app_analytics,
@@ -823,6 +823,7 @@ def report_problem(request):
     return render(request, "report_problem.html", context)
 
 
+@require_GET
 @login_required
 @ratelimit(key=get_ip_limit_key, rate="60/1m", block=True)
 def distribution_resolve(request):
@@ -834,11 +835,11 @@ def distribution_resolve(request):
         get_allowed_reference_hosts,
         has_dependency_cycle,
         parse_distribution_reference,
+        parse_positive_int,
     )
 
     query = request.GET.get("q", "")
-    raw_exclude = (request.GET.get("exclude_dist_id") or "").strip()
-    exclude_dist_id = int(raw_exclude) if raw_exclude.isdigit() and int(raw_exclude) > 0 else None
+    exclude_dist_id = parse_positive_int((request.GET.get("exclude_dist_id") or "").strip())
 
     try:
         kind, ref_id = parse_distribution_reference(
@@ -871,11 +872,12 @@ def distribution_resolve(request):
         .filter(app=app_obj)
         .order_by("-published", "-pk")[:30]
     )
-    items = [
-        serialize_dependency_preview(dist)
-        for dist in distributions
-        if not (exclude_dist_id and dist.pk == exclude_dist_id)
-    ]
+    if exclude_dist_id:
+        distributions = [d for d in distributions if d.pk != exclude_dist_id]
+        # single bfs check first; fall back to per-item filtering only when a cycle exists
+        if distributions and has_dependency_cycle(exclude_dist_id, [d.pk for d in distributions]):
+            distributions = [d for d in distributions if not has_dependency_cycle(exclude_dist_id, [d.pk])]
+    items = [serialize_dependency_preview(dist) for dist in distributions]
     if not items:
         return JsonResponse({"valid": False, "error": str(_("ERROR_DIST_DEP_APP_NO_DISTS"))})
     return JsonResponse({

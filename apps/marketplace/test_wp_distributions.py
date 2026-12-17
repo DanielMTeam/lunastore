@@ -344,3 +344,66 @@ class WindowsPhoneDistributionTests(TestCase):
         serialized = form.get_selected_dependencies_json()
         self.assertNotIn("</script>", serialized)
         self.assertIn("\\u003c/script\\u003e", serialized)
+
+    def test_selected_dependencies_json_guards_bigint_and_limit(self):
+        # oversized integers must not raise postgresql bigint DataError during form re-render
+        form = DistributionCreateForm(
+            app=self.app,
+            data={
+                "version": "1.0",
+                "platforms": [self.wp10.pk],
+                "url": "https://example.test/wp.appx",
+                "lunabox_type": "file",
+                "package_family_name": "",
+                "dependencies": ["9" * 40, str(self.dep_dist.pk)],
+            },
+        )
+        self.assertFalse(form.is_valid())
+        serialized = form.get_selected_dependencies_json()
+        self.assertIn(f'"id": {self.dep_dist.pk}', serialized)
+
+        only_huge = DistributionCreateForm(
+            app=self.app,
+            data={"dependencies": ["9" * 40]},
+        )
+        self.assertEqual(only_huge.get_selected_dependencies_json(), "[]")
+
+        # valid ids above MAX_DISTRIBUTION_DEPENDENCIES are truncated cleanly
+        extra_ids = [str(i) for i in range(100000, 100025)] + [str(self.dep_dist.pk)]
+        capped_form = DistributionCreateForm(
+            app=self.app,
+            data={
+                "version": "1.0",
+                "platforms": [self.wp10.pk],
+                "url": "https://example.test/wp.appx",
+                "lunabox_type": "file",
+                "package_family_name": "",
+                "dependencies": extra_ids,
+            },
+        )
+        self.assertEqual(capped_form.get_selected_dependencies_json(), "[]")
+
+    def test_resolve_rejects_post_and_filters_cycles_in_app_picker(self):
+        self.assertEqual(self.client.post(self.resolve_url, {"q": str(self.dep_dist.pk)}).status_code, 405)
+
+        # huge exclude_dist_id is ignored instead of raising bigint error
+        res = self.client.get(self.resolve_url, {"q": str(self.dep_dist.pk), "exclude_dist_id": "9" * 40})
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()["valid"])
+
+        # app picker omits builds that would create a cycle with exclude_dist_id
+        dist_b = Distribution.objects.create(
+            app=self.app,
+            platform=self.wp10,
+            version="2.0",
+            url="https://example.test/b.appx",
+            package_family_name="WP.ClientB_8wekyb3d8bbwe",
+        )
+        self.dep_dist.dependencies.add(dist_b)
+        self.addCleanup(lambda: self.dep_dist.dependencies.remove(dist_b))
+        picker_res = self.client.get(
+            self.resolve_url,
+            {"q": f"/app.php?id={self.dep_app.pk}", "exclude_dist_id": str(dist_b.pk)},
+        )
+        self.assertEqual(picker_res.status_code, 200)
+        self.assertFalse(picker_res.json()["valid"])
