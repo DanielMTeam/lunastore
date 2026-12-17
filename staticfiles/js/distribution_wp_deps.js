@@ -7,8 +7,8 @@
     };
     var CROCKFORD_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
     var MAX_CD_READ_BYTES = 4 * 1024 * 1024;
-    var MAX_MANIFEST_COMPRESSED_BYTES = 65536;
-    var MAX_MANIFEST_UNCOMPRESSED_BYTES = 262144;
+    var MAX_MANIFEST_COMPRESSED_BYTES = 262144;
+    var MAX_MANIFEST_UNCOMPRESSED_BYTES = 1048576;
 
     function addEvent(el, eventName, handler) {
         if (!el) {
@@ -200,6 +200,15 @@
         }
     }
 
+    function readUint64LE(view, offset) {
+        var low = view.getUint32(offset, true);
+        var high = view.getUint32(offset + 4, true);
+        if (high > 0x1fffff) {
+            return -1;
+        }
+        return high * 4294967296 + low;
+    }
+
     function findEocdOffset(view, len) {
         var minOffset = len - 22;
         for (var pos = minOffset; pos >= 0; pos--) {
@@ -272,155 +281,240 @@
             }
             var cdSize = tailView.getUint32(eocdPos + 12, true);
             var cdOffset = tailView.getUint32(eocdPos + 16, true);
-            if (cdSize === 0xffffffff || cdOffset === 0xffffffff || cdSize > MAX_CD_READ_BYTES || cdOffset + cdSize > file.size) {
-                onError("INVALID_ZIP");
-                return;
-            }
+            var hasZip64Locator = eocdPos >= 20 && tailView.getUint32(eocdPos - 20, true) === 0x07064b50;
 
-            file.slice(cdOffset, cdOffset + cdSize).arrayBuffer().then(function (cdBuffer) {
-                var cdBytes = new Uint8Array(cdBuffer);
-                var cdView = new window.DataView(cdBuffer);
-                var offset = 0;
-                var targetEntry = null;
-                var hasWmAppManifest = false;
-
-                while (offset + 46 <= cdBytes.length) {
-                    if (cdView.getUint32(offset, true) !== 0x02014b50) {
-                        break;
-                    }
-                    var method = cdView.getUint16(offset + 10, true);
-                    var compressedSize = cdView.getUint32(offset + 20, true);
-                    var uncompressedSize = cdView.getUint32(offset + 24, true);
-                    var nameLen = cdView.getUint16(offset + 28, true);
-                    var extraLen = cdView.getUint16(offset + 30, true);
-                    var commentLen = cdView.getUint16(offset + 32, true);
-                    var localOffset = cdView.getUint32(offset + 42, true);
-
-                    if (offset + 46 + nameLen > cdBytes.length) {
-                        break;
-                    }
-                    var rawName = decodeUtf8(cdBytes.subarray(offset + 46, offset + 46 + nameLen));
-                    var normName = rawName.replace(/\\/g, "/").toLowerCase();
-
-                    if (normName === "appxmetadata/appxbundlemanifest.xml" || normName === "appxmanifest.xml") {
-                        var candidate = {
-                            name: normName,
-                            method: method,
-                            compressedSize: compressedSize,
-                            uncompressedSize: uncompressedSize,
-                            localOffset: localOffset
-                        };
-                        if (!targetEntry || normName === "appxmetadata/appxbundlemanifest.xml") {
-                            targetEntry = candidate;
-                        }
-                    } else if (normName === "wmappmanifest.xml") {
-                        hasWmAppManifest = true;
-                    }
-
-                    offset += 46 + nameLen + extraLen + commentLen;
-                }
-
-                if (!targetEntry) {
-                    onError(hasWmAppManifest ? "XAP_NO_PFN" : "MANIFEST_NOT_FOUND");
-                    return;
-                }
-
-                // reject oversized manifest entries before slicing or inflating (64 kb compressed, 256 kb raw)
+            function readCentralDirectory(resolvedCdOffset, resolvedCdSize) {
                 if (
-                    (targetEntry.method !== 0 && targetEntry.method !== 8) ||
-                    targetEntry.compressedSize > MAX_MANIFEST_COMPRESSED_BYTES ||
-                    targetEntry.uncompressedSize > MAX_MANIFEST_UNCOMPRESSED_BYTES
+                    resolvedCdSize < 0 ||
+                    resolvedCdOffset < 0 ||
+                    resolvedCdSize === 0xffffffff ||
+                    resolvedCdOffset === 0xffffffff ||
+                    resolvedCdSize > MAX_CD_READ_BYTES ||
+                    resolvedCdOffset + resolvedCdSize > file.size
                 ) {
-                    onError("BOMB_LIMIT");
-                    return;
-                }
-
-                var lhStart = targetEntry.localOffset;
-                if (lhStart + 30 > file.size) {
                     onError("INVALID_ZIP");
                     return;
                 }
 
-                file.slice(lhStart, lhStart + 30).arrayBuffer().then(function (lhBuffer) {
-                    var lhView = new window.DataView(lhBuffer);
-                    if (lhView.getUint32(0, true) !== 0x04034b50) {
-                        onError("INVALID_ZIP");
-                        return;
-                    }
-                    var lhNameLen = lhView.getUint16(26, true);
-                    var lhExtraLen = lhView.getUint16(28, true);
-                    var dataStart = lhStart + 30 + lhNameLen + lhExtraLen;
-                    var readLen = targetEntry.method === 0 ? targetEntry.uncompressedSize : targetEntry.compressedSize;
-                    if (dataStart + readLen > file.size || readLen <= 0) {
-                        onError("INVALID_ZIP");
-                        return;
-                    }
+                file.slice(resolvedCdOffset, resolvedCdOffset + resolvedCdSize).arrayBuffer().then(function (cdBuffer) {
+                    var cdBytes = new Uint8Array(cdBuffer);
+                    var cdView = new window.DataView(cdBuffer);
+                    var offset = 0;
+                    var targetEntry = null;
+                    var hasWmAppManifest = false;
 
-                    var payloadBlob = file.slice(dataStart, dataStart + readLen);
+                    while (offset + 46 <= cdBytes.length) {
+                        if (cdView.getUint32(offset, true) !== 0x02014b50) {
+                            break;
+                        }
+                        var method = cdView.getUint16(offset + 10, true);
+                        var compressedSize = cdView.getUint32(offset + 20, true);
+                        var uncompressedSize = cdView.getUint32(offset + 24, true);
+                        var nameLen = cdView.getUint16(offset + 28, true);
+                        var extraLen = cdView.getUint16(offset + 30, true);
+                        var commentLen = cdView.getUint16(offset + 32, true);
+                        var localOffset = cdView.getUint32(offset + 42, true);
 
-                    function handleManifestBytes(bytes) {
-                        var xmlText = decodeUtf8(bytes);
-                        if (/<!DOCTYPE|<!ENTITY/i.test(xmlText)) {
-                            onError("UNSAFE_XML");
-                            return;
+                        if (offset + 46 + nameLen + extraLen > cdBytes.length) {
+                            break;
                         }
-                        var doc = new window.DOMParser().parseFromString(xmlText, "application/xml");
-                        if (!doc || doc.getElementsByTagName("parsererror").length > 0) {
-                            onError("INVALID_XML");
-                            return;
-                        }
-                        var identities = doc.getElementsByTagName("Identity");
-                        if (!identities.length && doc.getElementsByTagNameNS) {
-                            identities = doc.getElementsByTagNameNS("*", "Identity");
-                        }
-                        if (!identities.length) {
-                            onError("NO_IDENTITY");
-                            return;
-                        }
-                        var identity = identities[0];
-                        var pkgName = trimStr(identity.getAttribute("Name"));
-                        var publisher = identity.getAttribute("Publisher") || "";
-                        if (!pkgName || !publisher) {
-                            onError("NO_IDENTITY");
-                            return;
-                        }
-                        var pfn = pkgName + "_" + computePublisherId(publisher);
+                        var rawName = decodeUtf8(cdBytes.subarray(offset + 46, offset + 46 + nameLen));
+                        var normName = rawName.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
 
-                        var depNodes = doc.getElementsByTagName("PackageDependency");
-                        if (!depNodes.length && doc.getElementsByTagNameNS) {
-                            depNodes = doc.getElementsByTagNameNS("*", "PackageDependency");
-                        }
-                        var depNames = [];
-                        var seenDeps = {};
-                        for (var k = 0; k < depNodes.length; k++) {
-                            var depName = trimStr(depNodes[k].getAttribute("Name"));
-                            if (depName && !seenDeps[depName]) {
-                                seenDeps[depName] = true;
-                                depNames.push(depName);
+                        if (normName === "appxmetadata/appxbundlemanifest.xml" || normName === "appxmanifest.xml") {
+                            // resolve zip64 sizes and offset from extra field 0x0001 when marker 0xffffffff is set
+                            if (
+                                compressedSize === 0xffffffff ||
+                                uncompressedSize === 0xffffffff ||
+                                localOffset === 0xffffffff
+                            ) {
+                                var exPos = offset + 46 + nameLen;
+                                var exEnd = exPos + extraLen;
+                                while (exPos + 4 <= exEnd) {
+                                    var headerId = cdView.getUint16(exPos, true);
+                                    var dataSize = cdView.getUint16(exPos + 2, true);
+                                    if (exPos + 4 + dataSize > exEnd) {
+                                        break;
+                                    }
+                                    if (headerId === 0x0001) {
+                                        var fieldPos = exPos + 4;
+                                        var fieldEnd = fieldPos + dataSize;
+                                        if (uncompressedSize === 0xffffffff && fieldPos + 8 <= fieldEnd) {
+                                            uncompressedSize = readUint64LE(cdView, fieldPos);
+                                            fieldPos += 8;
+                                        }
+                                        if (compressedSize === 0xffffffff && fieldPos + 8 <= fieldEnd) {
+                                            compressedSize = readUint64LE(cdView, fieldPos);
+                                            fieldPos += 8;
+                                        }
+                                        if (localOffset === 0xffffffff && fieldPos + 8 <= fieldEnd) {
+                                            localOffset = readUint64LE(cdView, fieldPos);
+                                            fieldPos += 8;
+                                        }
+                                        break;
+                                    }
+                                    exPos += 4 + dataSize;
+                                }
                             }
+
+                            var candidate = {
+                                name: normName,
+                                method: method,
+                                compressedSize: compressedSize,
+                                uncompressedSize: uncompressedSize,
+                                localOffset: localOffset
+                            };
+                            if (!targetEntry || normName === "appxmetadata/appxbundlemanifest.xml") {
+                                targetEntry = candidate;
+                            }
+                        } else if (normName === "wmappmanifest.xml") {
+                            hasWmAppManifest = true;
                         }
 
-                        onSuccess({
-                            pfn: pfn,
-                            packageDependencies: depNames
-                        });
+                        offset += 46 + nameLen + extraLen + commentLen;
                     }
 
-                    if (targetEntry.method === 0) {
-                        payloadBlob.arrayBuffer().then(function (rawBuf) {
-                            handleManifestBytes(new Uint8Array(rawBuf));
-                        }, function () {
-                            onError("READ_ERROR");
-                        });
-                    } else {
-                        inflateRawWithCap(payloadBlob, MAX_MANIFEST_UNCOMPRESSED_BYTES, handleManifestBytes, onError);
+                    if (!targetEntry) {
+                        onError(hasWmAppManifest ? "XAP_NO_PFN" : "MANIFEST_NOT_FOUND");
+                        return;
                     }
+
+                    if (
+                        targetEntry.compressedSize < 0 ||
+                        targetEntry.uncompressedSize < 0 ||
+                        targetEntry.localOffset < 0 ||
+                        targetEntry.compressedSize === 0xffffffff ||
+                        targetEntry.uncompressedSize === 0xffffffff ||
+                        targetEntry.localOffset === 0xffffffff
+                    ) {
+                        onError("INVALID_ZIP");
+                        return;
+                    }
+
+                    // reject oversized manifest entries before slicing or inflating (256 kb compressed, 1 mb raw)
+                    if (
+                        (targetEntry.method !== 0 && targetEntry.method !== 8) ||
+                        targetEntry.compressedSize > MAX_MANIFEST_COMPRESSED_BYTES ||
+                        targetEntry.uncompressedSize > MAX_MANIFEST_UNCOMPRESSED_BYTES
+                    ) {
+                        onError("BOMB_LIMIT");
+                        return;
+                    }
+
+                    var lhStart = targetEntry.localOffset;
+                    if (lhStart + 30 > file.size) {
+                        onError("INVALID_ZIP");
+                        return;
+                    }
+
+                    file.slice(lhStart, lhStart + 30).arrayBuffer().then(function (lhBuffer) {
+                        var lhView = new window.DataView(lhBuffer);
+                        if (lhView.getUint32(0, true) !== 0x04034b50) {
+                            onError("INVALID_ZIP");
+                            return;
+                        }
+                        var lhNameLen = lhView.getUint16(26, true);
+                        var lhExtraLen = lhView.getUint16(28, true);
+                        var dataStart = lhStart + 30 + lhNameLen + lhExtraLen;
+                        var readLen = targetEntry.method === 0 ? targetEntry.uncompressedSize : targetEntry.compressedSize;
+                        if (dataStart + readLen > file.size || readLen <= 0) {
+                            onError("INVALID_ZIP");
+                            return;
+                        }
+
+                        var payloadBlob = file.slice(dataStart, dataStart + readLen);
+
+                        function handleManifestBytes(bytes) {
+                            var xmlText = decodeUtf8(bytes).replace(/^\uFEFF/, "");
+                            if (/<!DOCTYPE|<!ENTITY/i.test(xmlText)) {
+                                onError("UNSAFE_XML");
+                                return;
+                            }
+                            var doc = new window.DOMParser().parseFromString(xmlText, "application/xml");
+                            if (!doc || doc.getElementsByTagName("parsererror").length > 0) {
+                                onError("INVALID_XML");
+                                return;
+                            }
+                            var identities = doc.getElementsByTagName("Identity");
+                            if (!identities.length && doc.getElementsByTagNameNS) {
+                                identities = doc.getElementsByTagNameNS("*", "Identity");
+                            }
+                            if (!identities.length) {
+                                onError("NO_IDENTITY");
+                                return;
+                            }
+                            var identity = identities[0];
+                            var pkgName = trimStr(identity.getAttribute("Name"));
+                            var publisher = identity.getAttribute("Publisher") || "";
+                            if (!pkgName || !publisher) {
+                                onError("NO_IDENTITY");
+                                return;
+                            }
+                            var pfn = pkgName + "_" + computePublisherId(publisher);
+
+                            var depNodes = doc.getElementsByTagName("PackageDependency");
+                            if (!depNodes.length && doc.getElementsByTagNameNS) {
+                                depNodes = doc.getElementsByTagNameNS("*", "PackageDependency");
+                            }
+                            var depNames = [];
+                            var seenDeps = {};
+                            for (var k = 0; k < depNodes.length; k++) {
+                                var depName = trimStr(depNodes[k].getAttribute("Name"));
+                                if (depName && !seenDeps[depName]) {
+                                    seenDeps[depName] = true;
+                                    depNames.push(depName);
+                                }
+                            }
+
+                            onSuccess({
+                                pfn: pfn,
+                                packageDependencies: depNames
+                            });
+                        }
+
+                        if (targetEntry.method === 0) {
+                            payloadBlob.arrayBuffer().then(function (rawBuf) {
+                                handleManifestBytes(new Uint8Array(rawBuf));
+                            }, function () {
+                                onError("READ_ERROR");
+                            });
+                        } else {
+                            inflateRawWithCap(payloadBlob, MAX_MANIFEST_UNCOMPRESSED_BYTES, handleManifestBytes, onError);
+                        }
+                    }, function () {
+                        onError("READ_ERROR");
+                    });
                 }, function () {
                     onError("READ_ERROR");
                 });
-            }, function () {
-                onError("READ_ERROR");
-            });
+            }
+
+            if (cdSize === 0xffffffff || cdOffset === 0xffffffff || hasZip64Locator) {
+                if (!hasZip64Locator) {
+                    onError("INVALID_ZIP");
+                    return;
+                }
+                var zip64EocdOffset = readUint64LE(tailView, eocdPos - 12);
+                if (zip64EocdOffset < 0 || zip64EocdOffset + 56 > file.size) {
+                    onError("INVALID_ZIP");
+                    return;
+                }
+                file.slice(zip64EocdOffset, zip64EocdOffset + 56).arrayBuffer().then(function (z64Buf) {
+                    var z64View = new window.DataView(z64Buf);
+                    if (z64View.getUint32(0, true) !== 0x06064b50) {
+                        onError("INVALID_ZIP");
+                        return;
+                    }
+                    var z64CdSize = readUint64LE(z64View, 40);
+                    var z64CdOffset = readUint64LE(z64View, 48);
+                    readCentralDirectory(z64CdOffset, z64CdSize);
+                }, function () {
+                    onError("READ_ERROR");
+                });
+                return;
+            }
+
+            readCentralDirectory(cdOffset, cdSize);
         }, function () {
             onError("READ_ERROR");
         });
