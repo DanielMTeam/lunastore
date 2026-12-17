@@ -774,8 +774,8 @@ class ApplicationAdminForm(forms.ModelForm, CDNTokenValidationMixin):
 ALLOWED_EXTENSIONS = ["exe", "zip", "rar", "7z", "xap", "appx", "appxbundle", "msix", "msixbundle"]
 
 
+# require valid pfn and deps on wp builds, clear both on non-wp builds
 def clean_wp_distribution_fields(form, cleaned_data, *, target_dist=None, validate_deps=True):
-    """Validate and normalize Windows Phone PFN and dependencies on distribution forms."""
     platforms = cleaned_data.get("platforms")
     if platforms:
         form.instance._cleaned_platforms = list(platforms)

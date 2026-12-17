@@ -134,11 +134,11 @@ class WindowsPhoneDistributionTests(TestCase):
             "",
             "no_underscore_invalid",
             "Microsoft.Calculator_short",
-            "Microsoft.Calculator_8wekyb3d8bbwi",  # 'i' forbidden in Crockford Base32
-            "Microsoft.Calculator_8wekyb3d8bbwl",  # 'l' forbidden
-            "Microsoft.Calculator_8wekyb3d8bbwo",  # 'o' forbidden
-            "Microsoft.Calculator_8wekyb3d8bbwu",  # 'u' forbidden
-            "ab_8wekyb3d8bbwe",  # name too short (< 3)
+            "Microsoft.Calculator_8wekyb3d8bbwi",  # 'i' is excluded in crockford base32
+            "Microsoft.Calculator_8wekyb3d8bbwl",  # 'l' is excluded
+            "Microsoft.Calculator_8wekyb3d8bbwo",  # 'o' is excluded
+            "Microsoft.Calculator_8wekyb3d8bbwu",  # 'u' is excluded
+            "ab_8wekyb3d8bbwe",  # package name shorter than 3 chars
             "Bad..Name_8wekyb3d8bbwe",
             "CON.App_8wekyb3d8bbwe",
             "App With Spaces_8wekyb3d8bbwe",
@@ -180,7 +180,7 @@ class WindowsPhoneDistributionTests(TestCase):
                     parse_distribution_reference(raw, allowed_hosts=hosts)
 
     def test_distribution_resolve_endpoint_checks_visibility_and_cycles(self):
-        # Direct distribution link
+        # resolve direct distribution download anchor link
         res = self.client.get(
             self.resolve_url,
             {"q": f"https://lunastore.app/download.php?id={self.dep_app.pk}#dist-{self.dep_dist.pk}"},
@@ -192,7 +192,7 @@ class WindowsPhoneDistributionTests(TestCase):
         self.assertEqual(data["distribution"]["id"], self.dep_dist.pk)
         self.assertEqual(data["distribution"]["package_family_name"], "Microsoft.VCLibs.140.00_8wekyb3d8bbwe")
 
-        # App link returns distributions list for picker
+        # resolve app link into candidate distribution list for picker
         app_res = self.client.get(self.resolve_url, {"q": f"/app.php?id={self.dep_app.pk}"})
         self.assertEqual(app_res.status_code, 200)
         app_data = app_res.json()
@@ -200,20 +200,20 @@ class WindowsPhoneDistributionTests(TestCase):
         self.assertEqual(app_data["kind"], "app")
         self.assertEqual(app_data["distributions"][0]["id"], self.dep_dist.pk)
 
-        # Private and DMCA apps are rejected generically without leaking
+        # private and dmca distributions return generic error without leaking existence
         for hidden_dist in (self.private_dist, self.dmca_dist):
             hidden_res = self.client.get(self.resolve_url, {"q": f"/get_dist_file/{hidden_dist.pk}/"})
             self.assertEqual(hidden_res.status_code, 200)
             self.assertFalse(hidden_res.json()["valid"])
 
-        # Self-reference blocked
+        # reject linking distribution to itself
         self_res = self.client.get(
             self.resolve_url,
             {"q": str(self.dep_dist.pk), "exclude_dist_id": str(self.dep_dist.pk)},
         )
         self.assertFalse(self_res.json()["valid"])
 
-        # Circular dependency blocked: dep_dist -> dist_b, so dist_b cannot depend on dep_dist
+        # reject circular dependency dep_dist -> dist_b -> dep_dist
         dist_b = Distribution.objects.create(
             app=self.app,
             platform=self.wp10,
@@ -230,7 +230,7 @@ class WindowsPhoneDistributionTests(TestCase):
         self.assertFalse(cycle_res.json()["valid"])
 
     def test_wp_requires_pfn_while_non_wp_clears_wp_fields(self):
-        # Missing PFN for Windows Phone fails validation
+        # submitting wp build without pfn must fail validation
         missing_pfn = self.client.post(
             self.manage_url,
             {
@@ -245,7 +245,7 @@ class WindowsPhoneDistributionTests(TestCase):
         self.assertTrue(missing_pfn.context["form"].errors.get("package_family_name"))
         self.assertFalse(DistributionCreateRequests.objects.filter(app=self.app).exists())
 
-        # Non-WP platform succeeds without PFN and clears stray WP inputs
+        # non-wp build saves without pfn and strips stray wp fields
         non_wp = self.client.post(
             self.manage_url,
             {
@@ -286,7 +286,7 @@ class WindowsPhoneDistributionTests(TestCase):
         self.assertEqual(dist.package_family_name, "WP.Client_8wekyb3d8bbwe")
         self.assertEqual(list(dist.dependencies.values_list("pk", flat=True)), [self.dep_dist.pk])
 
-        # Download page displays anchor, PFN, and dependency link
+        # download page renders dist anchor, pfn, and dependency link
         dl_page = self.client.get(reverse("download") + f"?id={self.app.pk}")
         self.assertEqual(dl_page.status_code, 200)
         self.assertContains(dl_page, f'id="dist-{dist.pk}"')
@@ -294,7 +294,7 @@ class WindowsPhoneDistributionTests(TestCase):
         self.assertContains(dl_page, "Microsoft.VCLibs.140.00")
         self.assertContains(dl_page, f"#dist-{self.dep_dist.pk}")
 
-        # Edit distribution: switch to XP clears PFN & dependencies upon approval, diff shows changes
+        # editing wp build updates pfn, clears deps, and records changes in diff table
         edit_url = reverse("distribution_edit", kwargs={"dist_pk": dist.pk})
         edit_get = self.client.get(edit_url)
         self.assertEqual(edit_get.status_code, 200)

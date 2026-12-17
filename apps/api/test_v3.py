@@ -566,13 +566,13 @@ class CatalogContractTests(APITestCase):
         self.assertIn(f"/v3/distributions/{dep_dist.pk}/download/", dep_payload["download_url"])
         self.assertEqual(self.client.get(dep_payload["download_url"]).status_code, 302)
 
-        # V2 remains untouched
+        # v2 endpoint must not expose package_family_name or dependencies
         v2_detail = self.client.get(f"/v2/distribution/{wp_dist.pk}/")
         self.assertEqual(v2_detail.status_code, 200)
         self.assertNotIn("package_family_name", v2_detail.data)
         self.assertNotIn("dependencies", v2_detail.data)
 
-        # Constant query count when listing multiple distributions with dependencies
+        # query count must stay flat as more distributions with deps are listed
         with CaptureQueriesContext(connection) as before:
             self.client.get(f"/v3/apps/{wp_app.pk}/distributions/")
         for i in range(4):

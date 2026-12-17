@@ -75,7 +75,7 @@
         return true;
     }
 
-    // Pure-JS FIPS 180-4 SHA-256 over a byte array / Uint8Array (works on HTTP & HTTPS)
+    // local sha-256 over byte array so pfn hashing works on http without crypto.subtle
     function sha256Bytes(bytes) {
         var K = [
             0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -325,7 +325,7 @@
                     return;
                 }
 
-                // Zip-bomb Barrier 1: verify header sizes before reading/decompressing
+                // reject oversized manifest entries before slicing or inflating (64 kb compressed, 256 kb raw)
                 if (
                     (targetEntry.method !== 0 && targetEntry.method !== 8) ||
                     targetEntry.compressedSize > MAX_MANIFEST_COMPRESSED_BYTES ||

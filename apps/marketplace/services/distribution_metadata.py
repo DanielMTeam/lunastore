@@ -1,4 +1,4 @@
-"""Helpers for Windows Phone package identity (PackageFamilyName) and distribution dependencies."""
+# windows phone package family name validation and distribution dependency helpers
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ MAX_DISTRIBUTION_DEPENDENCIES = 20
 _MAX_BIGINT = 9223372036854775807
 _MAX_CYCLE_VISITED = 1000
 
-# Windows AppModel PackageFamilyName: <Name 3..50>_<CrockfordBase32 PublisherId 13>
+# format: <name 3..50 chars>_<13-char crockford base32 publisher id>
 PFN_REGEX = re.compile(
     r"^[A-Za-z0-9][A-Za-z0-9.-]{1,48}[A-Za-z0-9]_[0-9a-hj-km-np-tv-zA-HJ-KM-NP-TV-Z]{13}$"
 )
@@ -46,15 +46,15 @@ _DIST_PATH_PATTERNS = (
 _DIST_FRAGMENT_RE = re.compile(r"^dist-([1-9][0-9]{0,18})$")
 
 
+# check if any selected platform is a windows phone target
 def is_windows_phone_platforms(platforms) -> bool:
-    """Return True if any platform in the iterable/QuerySet is a Windows Phone platform."""
     if not platforms:
         return False
     return any(getattr(p, "code", None) in WINDOWS_PHONE_PLATFORM_CODES for p in platforms)
 
 
+# fetch primary keys of windows phone platforms from db
 def get_windows_phone_platform_ids() -> list[int]:
-    """Return primary keys of all Windows Phone platforms present in the database."""
     from apps.marketplace.models import Platform
 
     return list(
@@ -66,8 +66,8 @@ def normalize_package_family_name(value: str | None) -> str:
     return (value or "").strip()
 
 
+# validate pfn length, allowed chars, double dots, and dos device names
 def validate_package_family_name(value: str | None) -> str:
-    """Validate and return a normalized Windows PackageFamilyName."""
     cleaned = normalize_package_family_name(value)
     if not cleaned or not PFN_REGEX.match(cleaned):
         raise ValidationError(_("ERROR_DIST_PFN_INVALID"))
@@ -95,8 +95,8 @@ def _extract_hostname(raw_url_or_host: str) -> str | None:
     return host.lower() if host else None
 
 
+# collect lunastore hostnames from request, settings, and geo overrides
 def get_allowed_reference_hosts(request=None) -> set[str]:
-    """Collect hostnames accepted for LunaStore distribution/application URLs."""
     hosts: set[str] = set()
 
     def _add(val):
@@ -160,12 +160,12 @@ def _parse_positive_int(raw_id: str | None) -> int | None:
     return None
 
 
+# parse distribution url, app url, or numeric id into (kind, id)
 def parse_distribution_reference(
     raw: str | None,
     *,
     allowed_hosts: set[str] | None = None,
 ) -> tuple[str, int]:
-    """Parse a LunaStore distribution link, app link, or ID into (kind, id)."""
     text = (raw or "").strip()
     if not text:
         raise ValidationError(_("ERROR_DIST_DEP_INVALID_LINK"))
@@ -231,8 +231,8 @@ def parse_distribution_reference(
     raise ValidationError(_("ERROR_DIST_DEP_INVALID_LINK"))
 
 
+# base queryset of public, active, non-dmca distributions allowed as dependencies
 def eligible_dependency_distributions_qs():
-    """Return queryset of public, non-deleted, non-DMCA distributions allowed as dependencies."""
     from apps.marketplace.models import Distribution
 
     return (
@@ -247,8 +247,8 @@ def eligible_dependency_distributions_qs():
     )
 
 
+# bfs check to prevent self-links or circular dependency chains
 def has_dependency_cycle(target_dist_id: int | None, candidate_ids: Iterable[int]) -> bool:
-    """Return True if linking candidate_ids as dependencies of target_dist_id forms a cycle."""
     if not target_dist_id:
         return False
 
@@ -276,8 +276,8 @@ def has_dependency_cycle(target_dist_id: int | None, candidate_ids: Iterable[int
     return False
 
 
+# verify dep ids exist, stay within limit, and do not form cycles
 def validate_distribution_dependencies(dep_ids: Iterable[int], *, target_dist=None) -> list:
-    """Validate dependency IDs and return ordered Distribution instances."""
     unique_ids: list[int] = []
     seen: set[int] = set()
     for raw_id in dep_ids:
@@ -311,8 +311,8 @@ def validate_distribution_dependencies(dep_ids: Iterable[int], *, target_dist=No
     return [found[pk] for pk in unique_ids]
 
 
+# build preview dict used by dependency picker ui and download rows
 def serialize_dependency_preview(dist) -> dict:
-    """Serialize a distribution into a safe preview dictionary for templates and JSON API."""
     return {
         "id": dist.pk,
         "app_id": dist.app_id,
