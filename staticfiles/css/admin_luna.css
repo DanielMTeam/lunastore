@@ -367,21 +367,47 @@ html.theme-classic-dark .luna-unread-count {
 }
 
 /* breadcrumbs, page header, buttons */
-.luna-breadcrumbs {
+.luna-breadcrumbs,
+body.luna-admin ol.breadcrumbs,
+body.luna-admin div.breadcrumbs {
     background: var(--breadcrumbs-bg);
     border: 1px solid var(--hairline-color);
     padding: 5px 8px;
-    margin-bottom: 10px;
+    margin: 0 0 10px;
     font-size: 11px;
     color: var(--breadcrumbs-fg);
 }
 
-.luna-breadcrumbs a {
+body.luna-admin ol.breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    list-style: none;
+}
+
+body.luna-admin ol.breadcrumbs li {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    list-style: none;
+}
+
+body.luna-admin ol.breadcrumbs li + li::before {
+    content: "\203A";
+    opacity: 0.75;
+}
+
+.luna-breadcrumbs a,
+body.luna-admin ol.breadcrumbs a,
+body.luna-admin div.breadcrumbs a {
     color: var(--breadcrumbs-link-fg);
     text-decoration: none;
 }
 
-.luna-breadcrumbs a:hover {
+.luna-breadcrumbs a:hover,
+body.luna-admin ol.breadcrumbs a:hover,
+body.luna-admin div.breadcrumbs a:hover {
     text-decoration: underline;
 }
 
@@ -1806,6 +1832,57 @@ html.theme-classic-dark body.luna-admin button.luna-preview-tab.active {
     color: #ffffff;
     border-color: #666666;
     border-top: 2px solid #ffa84c;
+}
+
+/* delete confirmation */
+.luna-delete-confirmation .alert_splash,
+.luna-delete-confirmation .error_splash {
+    margin-bottom: 12px;
+}
+
+.luna-delete-target {
+    margin-top: 3px;
+    overflow-wrap: anywhere;
+}
+
+.luna-delete-section {
+    margin-bottom: 12px;
+    padding: 8px 10px;
+    background: var(--darkened-bg);
+    border: 1px solid var(--hairline-color);
+}
+
+.luna-delete-section h2 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    color: var(--body-loud-color);
+}
+
+.luna-delete-section ul,
+.luna-delete-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 12px;
+    color: var(--body-fg);
+}
+
+.luna-delete-section ul ul,
+.luna-delete-list ul {
+    margin-top: 3px;
+    margin-bottom: 3px;
+    padding-left: 18px;
+}
+
+.luna-delete-section li,
+.luna-delete-list li {
+    margin: 3px 0;
+    overflow-wrap: anywhere;
+}
+
+.luna-delete-actions {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--hairline-color);
 }
 
 @media (max-width: 900px) {

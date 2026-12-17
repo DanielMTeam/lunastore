@@ -4,6 +4,7 @@ from functools import update_wrapper
 
 from django.conf import settings
 from django.contrib import admin
+from django.contrib.admin.options import ActionLocation
 from django.contrib.auth import logout as auth_logout
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseNotAllowed, HttpResponseRedirect
@@ -47,6 +48,20 @@ _ADMIN_TEXTS = {
         "uk": "Перегляд",
         "be": "Прагляд",
         "kk": "Қарау",
+    },
+    "confirm_delete_single": {
+        "ru": "Вы уверены, что хотите удалить этот объект? Указанные ниже связанные объекты также будут удалены.",
+        "en": "Are you sure you want to delete this object? All of the following related items will also be deleted.",
+        "uk": "Ви впевнені, що хочете видалити цей об'єкт? Зазначені нижче пов'язані об'єкти також будуть видалені.",
+        "be": "Вы ўпэўненыя, што хочаце выдаліць гэты аб'ект? Указаныя ніжэй звязаныя аб'екты таксама будуць выдаленыя.",
+        "kk": "Бұл нысанды жойғыңыз келетініне сенімдісіз бе? Төмендегі байланысты нысандар да жойылады.",
+    },
+    "confirm_delete_multiple": {
+        "ru": "Вы уверены, что хотите удалить выбранные объекты? Все указанные ниже объекты и связанные с ними элементы также будут удалены.",
+        "en": "Are you sure you want to delete the selected objects? All of the following objects and their related items will also be deleted.",
+        "uk": "Ви впевнені, що хочете видалити вибрані об'єкти? Усі зазначені нижче об'єкти та пов'язані з ними елементи також будуть видалені.",
+        "be": "Вы ўпэўненыя, што хочаце выдаліць выбраныя аб'єкты? Усе ўказаныя ніжэй аб'екты і звязаныя з імі элементы таксама будуць выдаленыя.",
+        "kk": "Таңдалған нысандарды жойғыңыз келетініне сенімдісіз бе? Төмендегі барлық нысандар мен оларға байланысты элементтер де жойылады.",
     },
 }
 
@@ -291,10 +306,14 @@ class LunaModelAdmin(admin.ModelAdmin):
             )
         return actions
 
-    def get_action_choices(self, request, default_choices=None, **kwargs):
+    def get_action_choices(self, request, default_choices=None, action_location=ActionLocation.CHANGE_LIST):
         if default_choices is None:
             default_choices = [("", get_admin_text("select_action"))]
-        return super().get_action_choices(request, default_choices=default_choices, **kwargs)
+        return super().get_action_choices(
+            request,
+            default_choices=default_choices,
+            action_location=action_location,
+        )
 
     def get_inline_formsets(self, request, formsets, inline_instances, obj=None):
         inline_formsets = super().get_inline_formsets(request, formsets, inline_instances, obj=obj)
@@ -325,7 +344,11 @@ class LunaModelAdmin(admin.ModelAdmin):
         if self.list_before_template:
             context.setdefault("list_before_template", self.list_before_template)
         response = super().changelist_view(request, extra_context=context)
-        if hasattr(response, "context_data") and isinstance(response.context_data, dict):
+        if (
+            hasattr(response, "context_data")
+            and isinstance(response.context_data, dict)
+            and "cl" in response.context_data
+        ):
             response.context_data["title"] = str(self.opts.verbose_name_plural).capitalize()
         return response
 

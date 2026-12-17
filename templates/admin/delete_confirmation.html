@@ -1,0 +1,90 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_filters %}
+
+{% block extrahead %}
+    {{ block.super }}
+    {% csp_nonce_attr media %}
+    <script src="{% static 'admin/js/cancel.js' %}" async {% csp_nonce_attr %}></script>
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} delete-confirmation{% endblock %}
+{% block page_header %}{% endblock %}
+
+{% if not is_popup %}
+{% block breadcrumbs %}
+<div class="luna-breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+    &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+    &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+    &rsaquo; <a href="{% url opts|admin_urlname:'change' object.pk|admin_urlquote %}">{{ object|to_object_display_value|truncatewords:"18" }}</a>
+    &rsaquo; <b>{% translate 'Delete' %}</b>
+</div>
+{% endblock %}
+{% endif %}
+
+{% block content %}
+<div class="home_block" style="margin-top: 0;">{{ title }}</div>
+<div class="home_block_content luna-delete-confirmation">
+{% if perms_lacking %}
+  {% block delete_forbidden %}
+    <div class="error_splash">
+        <div class="error_icon_small"></div>
+        <div class="splash_text">
+            <div>{% blocktranslate %}Deleting the {{ object_name }} “{{ escaped_object }}” would result in deleting related objects, but your account doesn't have permission to delete the following types of objects:{% endblocktranslate %}</div>
+        </div>
+    </div>
+    <div class="luna-delete-section">
+        <ul id="deleted-objects" class="luna-delete-list">{{ perms_lacking|truncated_unordered_list:delete_confirmation_max_display }}</ul>
+    </div>
+    <div class="luna-btn-row luna-delete-actions">
+        <a role="button" href="{% url opts|admin_urlname:'change' object.pk|admin_urlquote %}" class="action_button action_button_secondary">{% translate "No, take me back" %}</a>
+    </div>
+  {% endblock %}
+{% elif protected %}
+  {% block delete_protected %}
+    <div class="error_splash">
+        <div class="error_icon_small"></div>
+        <div class="splash_text">
+            <div>{% blocktranslate %}Deleting the {{ object_name }} “{{ escaped_object }}” would require deleting the following protected related objects:{% endblocktranslate %}</div>
+        </div>
+    </div>
+    {% if delete_confirmation_max_display is None or delete_confirmation_max_display > 0 %}
+    <div class="luna-delete-section">
+        <ul id="deleted-objects" class="luna-delete-list">{{ protected|truncated_unordered_list:delete_confirmation_max_display }}</ul>
+    </div>
+    {% endif %}
+    <div class="luna-btn-row luna-delete-actions">
+        <a role="button" href="{% url opts|admin_urlname:'change' object.pk|admin_urlquote %}" class="action_button action_button_secondary">{% translate "No, take me back" %}</a>
+    </div>
+  {% endblock %}
+{% else %}
+  {% block delete_confirm %}
+    <div class="alert_splash">
+        <div class="warning_icon_small"></div>
+        <div class="splash_text">
+            <strong>{{ luna_admin_texts.confirm_delete_single }}</strong>
+            <div class="luna-delete-target">{{ object_name|capfirst }}: <strong>{{ escaped_object }}</strong></div>
+        </div>
+    </div>
+    <div class="luna-delete-section">
+        {% include "admin/includes/object_delete_summary.html" %}
+    </div>
+    {% if delete_confirmation_max_display is None or delete_confirmation_max_display > 0 %}
+    <div class="luna-delete-section">
+        <h2>{% translate "Objects" %}</h2>
+        <ul id="deleted-objects" class="luna-delete-list">{{ deleted_objects|truncated_unordered_list:delete_confirmation_max_display }}</ul>
+    </div>
+    {% endif %}
+    <form method="post">{% csrf_token %}
+        <input type="hidden" name="post" value="yes">
+        {% if is_popup %}<input type="hidden" name="{{ is_popup_var }}" value="1">{% endif %}
+        {% if to_field %}<input type="hidden" name="{{ to_field_var }}" value="{{ to_field }}">{% endif %}
+        <div class="luna-btn-row luna-delete-actions">
+            <button type="submit" class="action_button luna-btn-danger">{% translate 'Yes, I’m sure' %}</button>
+            <a role="button" href="#" class="action_button action_button_secondary cancel-link">{% translate "No, take me back" %}</a>
+        </div>
+    </form>
+  {% endblock %}
+{% endif %}
+</div>
+{% endblock content %}
