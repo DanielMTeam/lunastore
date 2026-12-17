@@ -20,9 +20,12 @@ def display_value(value):
 
 # format distribution dependencies deterministically for diff comparison
 def _format_dependencies(dist_obj):
+    deps_manager = getattr(dist_obj, "dependencies", None)
+    if deps_manager is None:
+        return []
     return sorted(
         f"{d.app.title} {d.version} (#{d.pk})"
-        for d in dist_obj.dependencies.select_related("app").all()
+        for d in deps_manager.select_related("app").all()
     )
 
 
@@ -44,7 +47,7 @@ def comparison_rows(obj):
                   ("lunabox_manifest", _("PAGE_ADMIN_PANEL_LUNABOX_MANIFEST")),
                   ("package_family_name", _("PAGE_ADMIN_PANEL_PACKAGE_FAMILY_NAME")))
     for field, label in fields:
-        add(label, getattr(target, field), getattr(obj, field))
+        add(label, getattr(target, field, None), getattr(obj, field, None))
     translated = (("title", _("PAGE_ADMIN_PANEL_TITLE")), ("description", _("PAGE_ADMIN_PANEL_DESCRIPTION")),
                   ("requirements", _("PAGE_ADMIN_PANEL_REQUIREMENTS")), ("slogan", _("PAGE_ADMIN_PANEL_SLOGAN"))) if is_app else (
                       ("changelog", _("PAGE_ADMIN_PANEL_CHANGELOG")),)
