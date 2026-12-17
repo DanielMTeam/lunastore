@@ -4,10 +4,12 @@ import logging
 from unittest.mock import MagicMock, patch
 import requests
 
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from apps.core.logger.services import AUTO_APPROVAL_MARKER
 from apps.marketplace.models import (
@@ -549,6 +551,63 @@ class CollectionPageTest(TestCase):
         resp = self.client.get(f"/collections.php?page=stats&id={self.public_col.id}")
         self.assertEqual(resp.status_code, 200)
         self.assertTemplateUsed(resp, "collections_stats.html")
+
+    def test_create_and_edit_collection_preserves_english_fields(self):
+        self.client.login(username="ColPageUser", password="password123")
+        with translation.override("en"):
+            create_resp = self.client.post(
+                "/collections.php?page=create",
+                {
+                    "title_ru": "Русское название",
+                    "description_ru": "Русское описание",
+                    "title_en": "English Title",
+                    "description_en": "English Description",
+                    "is_public": "on",
+                },
+            )
+            self.assertEqual(create_resp.status_code, 302)
+            col = Collection.objects.filter(owner=self.user, title_ru="Русское название").first()
+            self.assertIsNotNone(col)
+            self.assertEqual(col.title_en, "English Title")
+            self.assertEqual(col.description_ru, "Русское описание")
+            self.assertEqual(col.description_en, "English Description")
+
+            edit_resp = self.client.post(
+                f"/collections.php?page=edit&id={col.id}",
+                {
+                    "title_ru": "Русское название 2",
+                    "description_ru": "Русское описание 2",
+                    "title_en": "Updated English Title",
+                    "description_en": "Updated English Description",
+                    "is_public": "on",
+                },
+            )
+            self.assertEqual(edit_resp.status_code, 302)
+            col.refresh_from_db()
+            self.assertEqual(col.title_ru, "Русское название 2")
+            self.assertEqual(col.description_ru, "Русское описание 2")
+            self.assertEqual(col.title_en, "Updated English Title")
+            self.assertEqual(col.description_en, "Updated English Description")
+
+        with translation.override("uk"):
+            edit_uk_resp = self.client.post(
+                f"/collections.php?page=edit&id={col.id}",
+                {
+                    "title_ru": "Русское название 3",
+                    "description_ru": "Русское описание 3",
+                    "title_en": "Still English Title",
+                    "description_en": "Still English Description",
+                    "title_uk": "Українська назва",
+                    "description_uk": "Український опис",
+                    "is_public": "on",
+                },
+            )
+            self.assertEqual(edit_uk_resp.status_code, 302)
+            col.refresh_from_db()
+            self.assertEqual(col.title_uk, "Українська назва")
+            self.assertEqual(col.description_uk, "Український опис")
+            self.assertEqual(col.title_en, "Still English Title")
+            self.assertEqual(col.description_en, "Still English Description")
 
 
 @override_settings(RATELIMIT_BACKEND='memory', RATELIMIT_ENABLE=False)
@@ -1501,3 +1560,288 @@ class RatingAndCollectionOptimizationTests(TestCase):
         serializer = CollectionSerializer(annotated_col)
         # Serializer should use the annotated items_count directly
         self.assertEqual(serializer.data["items_count"], 1)
+
+
+@override_settings(ROOT_URLCONF="lunastore.urls_private", RATELIMIT_ENABLE=False)
+class AdminBulkActionsAndDeleteUITest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = User.objects.create_superuser(
+            username="admin_tester",
+            email="admin_tester@example.com",
+            password="password123",
+        )
+        cls.author = User.objects.create_user(
+            username="req_author",
+            email="req_author@example.com",
+            password="password123",
+        )
+        cls.platform, _ = Platform.objects.get_or_create(code="windows_xp", defaults={"name": "Windows XP"})
+
+    def setUp(self):
+        self.client.force_login(self.staff)
+
+    def _create_app_create_request(self, title="ReqApp"):
+        req = AppCreateRequests.objects.create(
+            user=self.author,
+            title=title,
+            description="App desc",
+            slogan="Slogan",
+            price=0,
+        )
+        req.platforms.add(self.platform)
+        return req
+
+    def _create_app_edit_request(self, title="EditedApp"):
+        app = Application.objects.create(
+            user=self.author,
+            title=f"Target-{title}",
+            description="Orig desc",
+            price=0,
+        )
+        app.platforms.add(self.platform)
+        req = AppEditRequests.objects.create(
+            user=self.author,
+            target_application=app,
+            title=title,
+            description="Updated desc",
+            slogan="Updated slogan",
+            price=0,
+        )
+        req.platforms.add(self.platform)
+        return app, req
+
+    def _create_dist_create_request(self, version="1.0"):
+        app = Application.objects.create(
+            user=self.author,
+            title=f"DistApp-{version}",
+            description="Desc",
+            price=0,
+        )
+        app.platforms.add(self.platform)
+        return app, DistributionCreateRequests.objects.create(
+            user=self.author,
+            app=app,
+            platform=self.platform,
+            version=version,
+            changelog="Initial",
+            url="https://example.test/file.zip",
+            virustotal_url="https://www.virustotal.com/gui/example",
+        )
+
+    def _create_dist_edit_request(self, version="2.0"):
+        app = Application.objects.create(
+            user=self.author,
+            title=f"DistEditApp-{version}",
+            description="Desc",
+            price=0,
+        )
+        app.platforms.add(self.platform)
+        dist = Distribution.objects.create(
+            app=app,
+            platform=self.platform,
+            version="1.0",
+            changelog="Old",
+            url="https://example.test/old.zip",
+        )
+        req = DistributionEditRequests.objects.create(
+            user=self.author,
+            target_distribution=dist,
+            app=app,
+            platform=self.platform,
+            version=version,
+            changelog="New",
+            url="https://example.test/new.zip",
+        )
+        return dist, req
+
+    def test_delete_confirmation_templates_render_luna_ui(self):
+        req1 = self._create_app_create_request("DeleteOne")
+        req2 = self._create_app_create_request("DeleteTwo")
+
+        single_url = reverse("admin:marketplace_appcreaterequests_delete", args=[req1.pk])
+        with translation.override("ru"):
+            single_resp = self.client.get(single_url)
+            self.assertEqual(single_resp.status_code, 200)
+            self.assertTemplateUsed(single_resp, "admin/delete_confirmation.html")
+            self.assertNotContains(single_resp, "luna-page-header")
+            self.assertNotContains(single_resp, "Are you sure?")
+            self.assertContains(single_resp, "Вы уверены, что хотите удалить этот объект?")
+            self.assertContains(single_resp, "luna-breadcrumbs")
+            self.assertContains(single_resp, "luna-delete-confirmation")
+            self.assertContains(single_resp, "luna-btn-danger")
+            self.assertContains(single_resp, "cancel-link")
+
+            changelist_url = reverse("admin:marketplace_appcreaterequests_changelist")
+            bulk_confirm = self.client.post(
+                changelist_url,
+                {
+                    "action": "delete_selected",
+                    "select_across": "0",
+                    "index": "0",
+                    ACTION_CHECKBOX_NAME: [str(req1.pk), str(req2.pk)],
+                },
+            )
+            self.assertEqual(bulk_confirm.status_code, 200)
+            self.assertTemplateUsed(bulk_confirm, "admin/delete_selected_confirmation.html")
+            self.assertNotContains(bulk_confirm, "luna-page-header")
+            self.assertNotContains(bulk_confirm, "Are you sure?")
+            self.assertContains(bulk_confirm, "Вы уверены, что хотите удалить выбранные объекты?")
+            self.assertNotEqual(
+                bulk_confirm.context["title"],
+                str(AppCreateRequests._meta.verbose_name_plural).capitalize(),
+            )
+            self.assertContains(bulk_confirm, "luna-delete-confirmation")
+            self.assertContains(bulk_confirm, 'name="action" value="delete_selected"')
+            self.assertContains(bulk_confirm, 'name="post" value="yes"')
+
+        bulk_exec = self.client.post(
+            changelist_url,
+            {
+                "action": "delete_selected",
+                "post": "yes",
+                ACTION_CHECKBOX_NAME: [str(req1.pk), str(req2.pk)],
+            },
+        )
+        self.assertEqual(bulk_exec.status_code, 302)
+        self.assertFalse(AppCreateRequests.objects.filter(pk__in=[req1.pk, req2.pk]).exists())
+
+    @patch("apps.marketplace.admin.send_notification")
+    @patch("apps.marketplace.services.moderation.send_notification")
+    def test_bulk_approve_and_reject_moderation_requests(self, _mod_notif, _admin_notif):
+        # 1. AppCreateRequests bulk approve & bulk reject
+        ac1 = self._create_app_create_request("BulkApp1")
+        ac2 = self._create_app_create_request("BulkApp2")
+        ac_url = reverse("admin:marketplace_appcreaterequests_changelist")
+        resp = self.client.post(ac_url, {
+            "action": "approve_request",
+            "select_across": "0",
+            "index": "0",
+            ACTION_CHECKBOX_NAME: [str(ac1.pk), str(ac2.pk)],
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(Application.objects.filter(title="BulkApp1").exists())
+        self.assertTrue(Application.objects.filter(title="BulkApp2").exists())
+
+        ac3 = self._create_app_create_request("BulkApp3")
+        ac4 = self._create_app_create_request("BulkApp4")
+        resp = self.client.post(ac_url, {
+            "action": "reject_request",
+            "reject_reason": "Spam submission",
+            "select_across": "0",
+            "index": "0",
+            ACTION_CHECKBOX_NAME: [str(ac3.pk), str(ac4.pk)],
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(AppCreateRequests.objects.filter(pk__in=[ac3.pk, ac4.pk]).exists())
+
+        # 2. AppEditRequests bulk approve & bulk reject
+        app1, ae1 = self._create_app_edit_request("BulkEdit1")
+        app2, ae2 = self._create_app_edit_request("BulkEdit2")
+        ae_url = reverse("admin:marketplace_appeditrequests_changelist")
+        resp = self.client.post(ae_url, {
+            "action": "approve_request",
+            "select_across": "0",
+            "index": "0",
+            ACTION_CHECKBOX_NAME: [str(ae1.pk), str(ae2.pk)],
+        })
+        self.assertEqual(resp.status_code, 302)
+        app1.refresh_from_db()
+        app2.refresh_from_db()
+        self.assertEqual(app1.title, "BulkEdit1")
+        self.assertEqual(app2.title, "BulkEdit2")
+
+        _, ae3 = self._create_app_edit_request("BulkEdit3")
+        _, ae4 = self._create_app_edit_request("BulkEdit4")
+        resp = self.client.post(ae_url, {
+            "action": "reject_request",
+            "reject_reason": "Invalid edit",
+            "select_across": "0",
+            "index": "0",
+            ACTION_CHECKBOX_NAME: [str(ae3.pk), str(ae4.pk)],
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(AppEditRequests.objects.filter(pk__in=[ae3.pk, ae4.pk]).exists())
+
+        # 3. DistributionCreateRequests bulk approve & bulk reject
+        dapp1, dc1 = self._create_dist_create_request("1.1")
+        dapp2, dc2 = self._create_dist_create_request("1.2")
+        dc_url = reverse("admin:marketplace_distributioncreaterequests_changelist")
+        resp = self.client.post(dc_url, {
+            "action": "approve_request",
+            "select_across": "0",
+            "index": "0",
+            ACTION_CHECKBOX_NAME: [str(dc1.pk), str(dc2.pk)],
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(Distribution.objects.filter(app=dapp1, version="1.1").exists())
+        self.assertTrue(Distribution.objects.filter(app=dapp2, version="1.2").exists())
+
+        _, dc3 = self._create_dist_create_request("1.3")
+        _, dc4 = self._create_dist_create_request("1.4")
+        resp = self.client.post(dc_url, {
+            "action": "reject_request",
+            "reject_reason": "Broken link",
+            "select_across": "0",
+            "index": "0",
+            ACTION_CHECKBOX_NAME: [str(dc3.pk), str(dc4.pk)],
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(DistributionCreateRequests.objects.filter(pk__in=[dc3.pk, dc4.pk]).exists())
+
+        # 4. DistributionEditRequests bulk approve & bulk reject
+        dist1, de1 = self._create_dist_edit_request("2.1")
+        dist2, de2 = self._create_dist_edit_request("2.2")
+        de_url = reverse("admin:marketplace_distributioneditrequests_changelist")
+        resp = self.client.post(de_url, {
+            "action": "approve_request",
+            "select_across": "0",
+            "index": "0",
+            ACTION_CHECKBOX_NAME: [str(de1.pk), str(de2.pk)],
+        })
+        self.assertEqual(resp.status_code, 302)
+        dist1.refresh_from_db()
+        dist2.refresh_from_db()
+        self.assertEqual(dist1.version, "2.1")
+        self.assertEqual(dist2.version, "2.2")
+
+        _, de3 = self._create_dist_edit_request("2.3")
+        _, de4 = self._create_dist_edit_request("2.4")
+        resp = self.client.post(de_url, {
+            "action": "reject_request",
+            "reject_reason": "Invalid changelog",
+            "select_across": "0",
+            "index": "0",
+            ACTION_CHECKBOX_NAME: [str(de3.pk), str(de4.pk)],
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(DistributionEditRequests.objects.filter(pk__in=[de3.pk, de4.pk]).exists())
+
+    def test_community_protected_app_bulk_delete_does_not_crash(self):
+        protected_app = Application.objects.create(
+            user=self.author,
+            title="ProtectedCommunityApp",
+            description="Desc",
+            price=0,
+            allow_community_distributions=True,
+        )
+        changelist_url = reverse("admin:marketplace_application_changelist")
+
+        confirm_resp = self.client.post(changelist_url, {
+            "action": "delete_selected",
+            "select_across": "0",
+            "index": "0",
+            ACTION_CHECKBOX_NAME: [str(protected_app.pk)],
+        })
+        self.assertEqual(confirm_resp.status_code, 200)
+        self.assertTrue(confirm_resp.context["protected"])
+        self.assertNotContains(confirm_resp, 'name="post" value="yes"')
+
+        hard_delete_resp = self.client.post(changelist_url, {
+            "action": "hard_delete_objects",
+            "select_across": "0",
+            "index": "0",
+            ACTION_CHECKBOX_NAME: [str(protected_app.pk)],
+        })
+        self.assertEqual(hard_delete_resp.status_code, 302)
+        self.assertTrue(Application.objects.filter(pk=protected_app.pk).exists())
