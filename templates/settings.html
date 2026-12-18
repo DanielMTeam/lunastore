@@ -4,10 +4,13 @@
 
 {% block title %}{% trans "PAGE_SETTINGS_HTML_TITLE" %} - LunaStore{% endblock %}
 
-{% block content %}
+{% block page_styles %}
 <link rel="stylesheet" href="{% static './css/settings.css'%}">
 <link rel="stylesheet" href="{% static './css/profile.css'%}">
 <link rel="stylesheet" href="{% static './css/tabs.css'%}">
+{% endblock %}
+
+{% block content %}
 <script src="{% static './js/profile_avatar_cdn.js' %}"></script>
 
 

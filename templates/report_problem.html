@@ -4,10 +4,13 @@
 
 {% block title %}{% trans "PAGE_REPORTAPP_PAGE_TITLE" %} - LunaStore{% endblock %}
 
-{% block content %}
+{% block page_styles %}
 <link rel="stylesheet" href="{% static 'css/stpage.css' %}">
 <link rel="stylesheet" href="{% static 'css/reviews.css' %}">
 <link rel="stylesheet" href="{% static 'css/profile.css' %}">
+{% endblock %}
+
+{% block content %}
 
 <div class="content">
     <div class="separator_store"></div>

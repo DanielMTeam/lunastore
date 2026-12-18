@@ -3766,3 +3766,18 @@ msgstr "Выберыце патрэбную дыстрыбуцыю для:"
 
 msgid "PAGE_DIST_FORM_DEP_NETWORK_ERR"
 msgstr "Не ўдалося праверыць спасылку з-за памылкі сеткі."
+
+msgid "PAGE_SETTINGS_CUSTOM_THEMES_TITLE"
+msgstr "Карыстальніцкія тэмы"
+
+msgid "PAGE_SETTINGS_CUSTOM_THEME_AUTHOR"
+msgstr "Аўтар"
+
+msgid "PAGE_SETTINGS_SHOW_APP_THEMES"
+msgstr "Паказваць унікальныя тэмы старонак праграм"
+
+msgid "PAGE_SETTINGS_SAFE_THEME_LINK"
+msgstr "Адкрыць налады ў бяспечным рэжыме (без кастомных тэм)"
+
+msgid "PAGE_ADMIN_PANEL_THEMES"
+msgstr "Тэмы афармлення"

@@ -4,6 +4,11 @@
 
 {% block title %}{% trans "PAGE_PROFILE_TITLE" %} {{ obj.username }} - LunaStore{% endblock %}
 
+{% block page_styles %}
+<link rel="stylesheet" href="{% static './css/profile.css'%}">
+<link rel="stylesheet" href="{% static './css/tabs.css'%}">
+{% endblock %}
+
 {% block content %}
 <div class="content">
     {% if obj.profile_splash %}
@@ -55,9 +60,6 @@
             <div style="clear: both;"></div>
         </div>
     </div>
-
-    <link rel="stylesheet" href="{% static './css/profile.css'%}">
-    <link rel="stylesheet" href="{% static './css/tabs.css'%}">
 
     {% if active_ban %}
     <div class="error_splash" style="width: auto;">

@@ -19,9 +19,18 @@ def get_geo_spire_url(default):
     return default
 
 
-def spire_media_url(path):
+def spire_origin_host_path(request=None) -> str:
     from django.conf import settings
 
-    origin = get_geo_spire_url(settings.LUNASPIRE_URL).strip().rstrip("/")
-    host_and_path = origin.removeprefix("https://").removeprefix("http://").lstrip("/")
-    return f"//{host_and_path}/{path.lstrip('/')}"
+    if request is not None:
+        from apps.core.utils import get_geo_domains
+
+        raw = get_geo_domains(request).get("SPIRE_URL", settings.LUNASPIRE_URL)
+    else:
+        raw = get_geo_spire_url(settings.LUNASPIRE_URL)
+    origin = str(raw).strip().rstrip("/")
+    return origin.removeprefix("https://").removeprefix("http://").lstrip("/")
+
+
+def spire_media_url(path):
+    return f"//{spire_origin_host_path()}/{path.lstrip('/')}"

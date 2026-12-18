@@ -5,7 +5,7 @@
 {% get_available_languages as AVAILABLE_LANGUAGES %}
 {% get_current_language as LANGUAGE_CODE %}
 <!DOCTYPE html>
-<html{% if selected_theme == "classic_dark" %} class="theme-classic-dark"{% endif %}>
+<html{% if active_custom_theme %} class="theme-custom theme-custom-{{ active_custom_theme.slug }}{% if active_theme_source == 'app' %} theme-app-exclusive{% endif %}"{% elif selected_theme == "classic_dark" %} class="theme-classic-dark"{% endif %}>
 
 <head>
     <title>{% block title %}LunaStore{% endblock %}</title>
@@ -16,11 +16,13 @@
     <link rel="stylesheet" href="{% static './css/notifications.css'%}">
     <link rel="stylesheet" href="{% static './css/reviews.css'%}">
     {% block page_styles %}{% endblock %}
-    {% if selected_theme == 'classic_dark' %}
+    {% if active_custom_theme_css_url %}
+    <link rel="stylesheet" id="custom-theme-css" href="{{ active_custom_theme_css_url }}">
+    {% elif selected_theme == 'classic_dark' %}
     <link rel="stylesheet" id="darkthm-css" href="{% static selected_theme_css %}">
     {% endif %}
     <link rel="shortcut icon" href="{% static './favicon.ico' %}">
-    <script id="site-theme-config" type="text/javascript" data-theme="{{ selected_theme }}" data-theme-css="{% if selected_theme_css %}{% static selected_theme_css %}{% endif %}" src="{% static 'js/themes.js' %}"></script>
+    <script id="site-theme-config" type="text/javascript" data-theme="{{ selected_theme }}" data-theme-css="{% if selected_theme_css %}{% static selected_theme_css %}{% endif %}" data-custom-active="{% if active_custom_theme_css_url %}1{% else %}0{% endif %}" src="{% static 'js/themes.js' %}"></script>
     <script src="{% static './js/cookie.js' %}"></script>
     {% if is_modern_browser %}
     {# real IE < 9 never executes these even if UA lies to the server :D #}

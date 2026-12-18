@@ -4330,3 +4330,18 @@ msgstr "Select a distribution for:"
 
 msgid "PAGE_DIST_FORM_DEP_NETWORK_ERR"
 msgstr "Failed to validate link due to a network error."
+
+msgid "PAGE_SETTINGS_CUSTOM_THEMES_TITLE"
+msgstr "Custom themes"
+
+msgid "PAGE_SETTINGS_CUSTOM_THEME_AUTHOR"
+msgstr "Author"
+
+msgid "PAGE_SETTINGS_SHOW_APP_THEMES"
+msgstr "Show unique themes on application pages"
+
+msgid "PAGE_SETTINGS_SAFE_THEME_LINK"
+msgstr "Open settings in safe mode (without custom themes)"
+
+msgid "PAGE_ADMIN_PANEL_THEMES"
+msgstr "Themes"

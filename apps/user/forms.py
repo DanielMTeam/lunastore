@@ -811,16 +811,50 @@ class NoSpamMassScanForm(forms.Form):
 class ThemePreferenceForm(forms.Form):
     theme = forms.ChoiceField(choices=THEME_CHOICES)
     windows7_supported = forms.BooleanField(required=False)
+    show_app_themes = forms.BooleanField(required=False)
+    show_app_themes_present = forms.CharField(required=False)
 
-    def __init__(self, *args, current_theme=None, **kwargs):
+    def __init__(
+        self,
+        *args,
+        current_theme=None,
+        current_custom_theme_slug=None,
+        is_modern_browser=True,
+        custom_themes=None,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         self.current_theme = current_theme
+        self.current_custom_theme_slug = current_custom_theme_slug
+        self.is_modern_browser = is_modern_browser
+        raw_theme = ""
+        if self.is_bound:
+            raw_theme = str(self.data.get(self.add_prefix("theme"), "") or "")
+        if custom_themes is None and raw_theme.startswith("custom:"):
+            from apps.core.themes import get_available_user_custom_themes
+
+            custom_themes = get_available_user_custom_themes()
+
+        self._custom_themes_by_value = {
+            f"custom:{t.slug}": t for t in (custom_themes or ())
+        }
+        self.fields["theme"].choices = list(THEME_CHOICES) + [
+            (val, t.name) for val, t in self._custom_themes_by_value.items()
+        ]
 
     def clean(self):
         cleaned = super().clean()
-        if (cleaned.get("theme") == "windows7" and self.current_theme != "windows7"
+        selected = cleaned.get("theme")
+        if (selected == "windows7" and self.current_theme != "windows7"
                 and not cleaned.get("windows7_supported")):
             raise forms.ValidationError(_("ERROR_THEME_UNSUPPORTED"))
+
+        custom_theme = self._custom_themes_by_value.get(selected)
+        if custom_theme is not None:
+            is_already_selected = self.current_custom_theme_slug == custom_theme.slug
+            if custom_theme.requires_modern_browser and not self.is_modern_browser and not is_already_selected:
+                raise forms.ValidationError(_("ERROR_THEME_UNSUPPORTED"))
+        cleaned["selected_custom_theme"] = custom_theme
         return cleaned
 
 

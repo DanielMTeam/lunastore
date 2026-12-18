@@ -4338,3 +4338,18 @@ msgstr "Выберите нужную дистрибуцию для прилож
 
 msgid "PAGE_DIST_FORM_DEP_NETWORK_ERR"
 msgstr "Не удалось проверить ссылку из-за ошибки сети."
+
+msgid "PAGE_SETTINGS_CUSTOM_THEMES_TITLE"
+msgstr "Пользовательские темы"
+
+msgid "PAGE_SETTINGS_CUSTOM_THEME_AUTHOR"
+msgstr "Автор"
+
+msgid "PAGE_SETTINGS_SHOW_APP_THEMES"
+msgstr "Показывать уникальные темы страниц приложений"
+
+msgid "PAGE_SETTINGS_SAFE_THEME_LINK"
+msgstr "Открыть настройки в безопасном режиме (без кастомных тем)"
+
+msgid "PAGE_ADMIN_PANEL_THEMES"
+msgstr "Темы оформления"

@@ -10,6 +10,11 @@ urlpatterns = [
         views.theme_switch,
         name="theme_switch"),
     path(
+        "themes/css/<slug:slug>/<str:css_hash>.css",
+        views.custom_theme_css,
+        name="custom_theme_css",
+    ),
+    path(
         "debug_info.php",
         views.debug_info,
         name="debug_info"),

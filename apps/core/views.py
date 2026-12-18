@@ -7,10 +7,13 @@ import sys
 import django
 from django.conf import settings
 from django.core.cache import cache
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.utils import timezone, translation
 
+from apps.core.local import spire_origin_host_path
+from apps.core.models import CustomTheme
+from apps.core.theme_sanitizer import render_runtime_css
 from apps.core.utils import get_safe_redirect_url
 
 logger = logging.getLogger(__name__)
@@ -20,6 +23,32 @@ logger = logging.getLogger(__name__)
 def theme_switch(request):
     """Retired cookie switch: all theme changes now require the settings POST form."""
     return redirect("settings_ui")
+
+
+def custom_theme_css(request, slug: str, css_hash: str):
+    """Serve sanitized custom theme CSS as an external stylesheet with strict headers."""
+    theme = CustomTheme.objects.filter(
+        slug=slug,
+        css_hash=css_hash,
+        is_active=True,
+    ).first()
+    if theme is None or not theme.sanitized_css:
+        raise Http404("Theme not found")
+
+    host_and_path = spire_origin_host_path(request)
+    spire_origin = f"//{host_and_path}"
+    cache_key = f"custom_theme_css:v1:{slug}:{css_hash}:{host_and_path}"
+    rendered_css = cache.get(cache_key)
+    if rendered_css is None:
+        rendered_css = render_runtime_css(theme.sanitized_css, spire_origin=spire_origin)
+        cache.set(cache_key, rendered_css, timeout=3600)
+
+    response = HttpResponse(rendered_css, content_type="text/css; charset=utf-8")
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'"
+    response["Cache-Control"] = "public, max-age=31536000, immutable"
+    response["Vary"] = "Host"
+    return response
 
 
 def debug_info(request):

@@ -251,6 +251,15 @@ class Application(BaseApplicationInfo):
     )
 
     is_under_dmca = models.BooleanField(default=False)
+    custom_theme = models.ForeignKey(
+        "core.CustomTheme",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="applications",
+        verbose_name="Уникальная тема страницы",
+        help_text="Применяется на страницах приложения и скачивания вместо темы пользователя.",
+    )
     published = models.DateTimeField(auto_now=True)
     rating_cache = models.FloatField(
         default=0.0,

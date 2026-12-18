@@ -3745,3 +3745,18 @@ msgstr "Қажетті дистрибутивті таңдаңыз:"
 
 msgid "PAGE_DIST_FORM_DEP_NETWORK_ERR"
 msgstr "Желі қатесіне байланысты сілтемені тексеру мүмкін болмады."
+
+msgid "PAGE_SETTINGS_CUSTOM_THEMES_TITLE"
+msgstr "Пайдаланушы тақырыптары"
+
+msgid "PAGE_SETTINGS_CUSTOM_THEME_AUTHOR"
+msgstr "Авторы"
+
+msgid "PAGE_SETTINGS_SHOW_APP_THEMES"
+msgstr "Қолданба беттерінің бірегей тақырыптарын көрсету"
+
+msgid "PAGE_SETTINGS_SAFE_THEME_LINK"
+msgstr "Баптауларды қауіпсіз режимде ашу (теңшелетін тақырыптарсыз)"
+
+msgid "PAGE_ADMIN_PANEL_THEMES"
+msgstr "Безендіру тақырыптары"

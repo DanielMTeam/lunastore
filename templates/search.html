@@ -6,6 +6,8 @@
 {% block title %}{% trans "PAGE_SEARCH_TITLE" %} - LunaStore{% endblock %}
 
 {% block page_styles %}
+<link rel="stylesheet" href="{% static './css/tabs.css' %}">
+<link rel="stylesheet" href="{% static './css/profile.css' %}">
 <style type="text/css">
     .search_page_tabs .search_filter_field {
         width: 50%;
@@ -34,8 +36,6 @@
 
 {% block content %}
 <div class="content">
-<link rel="stylesheet" href="{% static './css/tabs.css' %}">
-<link rel="stylesheet" href="{% static './css/profile.css' %}">
 
 <div class="list_settings">
     <div class="selector">

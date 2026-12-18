@@ -990,6 +990,7 @@ body.luna-admin #result_list thead th {
     font-size: 11px;
     text-transform: none;
     text-align: left;
+    white-space: nowrap;
 }
 
 body.luna-admin #result_list thead th.action-checkbox-column,
@@ -1013,18 +1014,27 @@ body.luna-admin #result_list thead th a:hover {
 
 body.luna-admin #result_list thead th .text {
     display: inline-block;
+    vertical-align: middle;
+}
+
+body.luna-admin #result_list thead th .text a,
+body.luna-admin #result_list thead th .text span {
+    display: inline;
+    padding: 0;
 }
 
 body.luna-admin #result_list thead th .clear {
-    clear: both;
+    display: none;
 }
 
 body.luna-admin #result_list thead th.sorted .sortoptions {
     display: inline-flex;
     align-items: center;
+    vertical-align: middle;
     gap: 3px;
-    float: right;
-    margin-left: 6px;
+    float: none;
+    margin-left: 0;
+    margin-right: 6px;
     font-weight: normal;
 }
 
@@ -1177,6 +1187,37 @@ body.luna-admin fieldset.module {
     background: var(--body-bg);
     margin: 0 0 12px;
     padding: 0;
+    /* fieldset defaults to min-width: min-content, which lets wide textareas/pre push it out of the layout */
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+body.luna-admin .form-row textarea {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+body.luna-admin .form-row .flex-container {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+body.luna-admin .form-row .readonly {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+body.luna-admin .form-row pre {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow: auto;
 }
 
 body.luna-admin fieldset.module h2,

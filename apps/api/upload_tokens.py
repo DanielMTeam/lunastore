@@ -32,8 +32,11 @@ def issue_upload_token(user, object_id, mode, mimes, **options):
 
 def issue_public_upload_token(user, target):
     policy = PUB_UPLOAD_POLICIES[target]
+    options = {}
+    if policy.get("mw") and policy.get("mh"):
+        options["img_opts"] = {"mw": policy["mw"], "mh": policy["mh"]}
     return issue_upload_token(
-        user, policy["obj"], "public", policy["mimes"], img_opts={"mw": policy["mw"], "mh": policy["mh"]},
+        user, policy["obj"], "public", policy["mimes"], **options,
     )
 
 
