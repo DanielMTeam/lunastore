@@ -91,22 +91,16 @@ def resolve_theme(request):
 
 
 def resolve_active_theme(request):
-    from apps.core.models import CustomTheme
-
     selected_builtin = resolve_theme(request)
     user = getattr(request, "user", None)
     safe_mode = is_safe_theme_request(request)
 
     user_custom = None
     if user is not None and user.is_authenticated and getattr(user, "custom_theme_id", None):
-        candidate = user.custom_theme
-        if (
-            candidate is not None
-            and candidate.is_active
-            and candidate.scope in (CustomTheme.SCOPE_GLOBAL, CustomTheme.SCOPE_BOTH)
-            and candidate.css_hash
-        ):
-            user_custom = candidate
+        for candidate in get_available_user_custom_themes():
+            if candidate.pk == user.custom_theme_id and candidate.css_hash:
+                user_custom = candidate
+                break
 
     selected_theme_value = f"custom:{user_custom.slug}" if user_custom is not None else selected_builtin
 

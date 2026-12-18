@@ -128,7 +128,9 @@ class CustomTheme(models.Model):
 
     @staticmethod
     def invalidate_theme_caches() -> None:
-        cache.delete("custom_themes:global_list:v1")
+        from apps.core.themes import GLOBAL_THEMES_CACHE_KEY
+
+        cache.delete(GLOBAL_THEMES_CACHE_KEY)
 
     def rebuild_sanitized_css(self, save: bool = True) -> None:
         self.apply_sanitization()

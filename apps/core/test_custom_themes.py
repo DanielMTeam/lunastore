@@ -6,12 +6,13 @@ from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
+from django.utils.safestring import SafeString
 from django.utils.translation import gettext, override
 from PIL import Image
 
 from apps.core.admin import CustomThemeAdmin, CustomThemeAssetInline
 from apps.core.models import CustomTheme, CustomThemeAsset
-from apps.core.themes import get_available_user_custom_themes
+from apps.core.themes import get_available_user_custom_themes, resolve_active_theme
 from apps.marketplace.models import Application
 from apps.user.models import User
 
@@ -136,7 +137,7 @@ class CustomThemesIntegrationTests(TestCase):
         self.assertIn("Host", resp.headers["Vary"])
         self.assertIn('url("//spire.lunastore.app/public/aa/bb/hdr.png")', resp.content.decode("utf-8"))
 
-        with patch("apps.core.views.get_geo_domains", return_value={"SPIRE_URL": "//spire.ru.lunastore.app"}):
+        with patch("apps.core.utils.get_geo_domains", return_value={"SPIRE_URL": "//spire.ru.lunastore.app"}):
             ru_resp = self.client.get(url, HTTP_HOST="ru.lunastore.app")
             self.assertEqual(ru_resp.status_code, 200)
             self.assertIn('url("//spire.ru.lunastore.app/public/aa/bb/hdr.png")', ru_resp.content.decode("utf-8"))
@@ -307,3 +308,37 @@ class CustomThemesIntegrationTests(TestCase):
         html = resp.content.decode("utf-8")
         self.assertIn(f"/themes/css/{self.global_theme.slug}/{self.global_theme.css_hash}.css", html)
         self.assertIn('<pre style="display: block; width: 100%; max-width: 100%;', html)
+        self.assertIn('id="theme-cdn-config"', html)
+        self.assertIn('id="theme-luna-i18n"', html)
+
+    @override_settings(ROOT_URLCONF="lunastore.urls_private")
+    def test_admin_changelist_and_inline_css_snippet(self):
+        inline = CustomThemeAssetInline(CustomTheme, AdminSite())
+        snippet = inline.css_snippet(None)
+        self.assertIsInstance(snippet, SafeString)
+        self.assertEqual(str(snippet), '<code>url("asset:&lt;ключ&gt;")</code>')
+
+        superuser = User.objects.create_user(
+            username="themesuperuserlist",
+            email="themesuperuserlist@example.com",
+            password="Password123!",
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.client.force_login(superuser)
+        resp = self.client.get(reverse("admin:core_customtheme_changelist"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Пользователей: 0 | Приложений: 1", resp.content.decode("utf-8"))
+
+    def test_resolve_active_theme_uses_cached_global_themes_without_extra_db_queries(self):
+        User.objects.filter(pk=self.user.pk).update(custom_theme=self.global_theme)
+        fresh_user = User.objects.get(pk=self.user.pk)
+        get_available_user_custom_themes()
+
+        request = RequestFactory().get("/")
+        request.user = fresh_user
+        with self.assertNumQueries(0):
+            resolved = resolve_active_theme(request)
+
+        self.assertEqual(resolved["active_custom_theme"].pk, self.global_theme.pk)
+        self.assertEqual(resolved["active_theme_source"], "user_custom")

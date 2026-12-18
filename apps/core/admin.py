@@ -1,13 +1,11 @@
-import json
-
 from django import forms
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.admin.models import LogEntry
 from django.core.exceptions import ValidationError
+from django.db.models import Count
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
-from django.utils.safestring import mark_safe
 
 from apps.core.mixins import CDNTokenValidationMixin
 from apps.core.theme_sanitizer import MAX_RAW_CSS_BYTES, sanitize_theme_css
@@ -146,7 +144,7 @@ class CustomThemeAssetInline(admin.TabularInline):
     def css_snippet(self, obj):
         if obj and obj.pk and obj.key:
             return format_html('<code>url("asset:{}")</code>', obj.key)
-        return '<code>url("asset:&lt;ключ&gt;")</code>'
+        return format_html('<code>url("asset:{}")</code>', "<ключ>")
 
 
 class CustomThemeAdminForm(CDNTokenValidationMixin, forms.ModelForm):
@@ -295,6 +293,17 @@ class CustomThemeAdmin(LunaModelAdmin):
     class Media:
         js = ("js/theme_cdn.js",)
 
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("author_user")
+            .annotate(
+                _users_count=Count("users", distinct=True),
+                _apps_count=Count("applications", distinct=True),
+            )
+        )
+
     def get_form(self, request, obj=None, change=False, **kwargs):
         form_class = super().get_form(request, obj, change=change, **kwargs)
 
@@ -308,17 +317,17 @@ class CustomThemeAdmin(LunaModelAdmin):
     def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
         spire_url = getattr(request, "geo_domains", {}).get("SPIRE_URL", settings.LUNASPIRE_URL)
         context.update({
-            "cdn_config": json.dumps({
+            "cdn_config": {
                 "uploadUrl": f"{spire_url}/cdn/upload",
                 "tokenUrl": reverse("web-public-upload-token"),
-            }),
-            "luna_i18n": json.dumps({
+            },
+            "luna_i18n": {
                 "uploading": "Загрузка в LunaSpire...",
                 "error": "Ошибка: ",
                 "retry": "Повторить",
                 "tokenError": "Ошибка токена",
                 "fileError": "Ошибка файла: ",
-            }),
+            },
         })
         return super().render_change_form(
             request, context, add=add, change=change, form_url=form_url, obj=obj,
@@ -388,4 +397,10 @@ class CustomThemeAdmin(LunaModelAdmin):
     def usage_counts(self, obj):
         if not obj or not obj.pk:
             return "—"
-        return f"Пользователей: {obj.users.count()} | Приложений: {obj.applications.count()}"
+        users_count = getattr(obj, "_users_count", None)
+        apps_count = getattr(obj, "_apps_count", None)
+        if users_count is None:
+            users_count = obj.users.count()
+        if apps_count is None:
+            apps_count = obj.applications.count()
+        return f"Пользователей: {users_count} | Приложений: {apps_count}"

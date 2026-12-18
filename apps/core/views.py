@@ -11,9 +11,10 @@ from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.utils import timezone, translation
 
+from apps.core.local import spire_origin_host_path
 from apps.core.models import CustomTheme
 from apps.core.theme_sanitizer import render_runtime_css
-from apps.core.utils import get_geo_domains, get_safe_redirect_url
+from apps.core.utils import get_safe_redirect_url
 
 logger = logging.getLogger(__name__)
 
@@ -34,8 +35,7 @@ def custom_theme_css(request, slug: str, css_hash: str):
     if theme is None or not theme.sanitized_css:
         raise Http404("Theme not found")
 
-    spire_raw = get_geo_domains(request).get("SPIRE_URL", settings.LUNASPIRE_URL)
-    host_and_path = str(spire_raw).strip().rstrip("/").removeprefix("https://").removeprefix("http://").lstrip("/")
+    host_and_path = spire_origin_host_path(request)
     spire_origin = f"//{host_and_path}"
     cache_key = f"custom_theme_css:v1:{slug}:{css_hash}:{host_and_path}"
     rendered_css = cache.get(cache_key)

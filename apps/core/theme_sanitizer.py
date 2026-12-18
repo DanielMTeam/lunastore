@@ -294,14 +294,39 @@ class _ThemeCSSSanitizer:
         significant = [t for t in prelude if t.type not in ("whitespace", "comment")]
         return len(significant) == 1 and significant[0].type == "ident"
 
+    def _is_safe_keyframe_prelude(self, prelude) -> bool:
+        significant = [t for t in prelude if t.type not in ("whitespace", "comment")]
+        if not significant:
+            return False
+        segments: list[list] = [[]]
+        for tok in significant:
+            if tok.type == "literal" and tok.value == ",":
+                segments.append([])
+            else:
+                segments[-1].append(tok)
+        for seg in segments:
+            if len(seg) != 1:
+                return False
+            item = seg[0]
+            if item.type == "percentage":
+                continue
+            if item.type == "ident" and item.lower_value in ("from", "to"):
+                continue
+            return False
+        return True
+
     def _process_keyframe_rules(self, rules) -> list[str]:
         blocks: list[str] = []
         for rule in rules:
+            if self.rules_count >= MAX_RULES:
+                self.warn(f"Достигнут лимит правил CSS ({MAX_RULES}).")
+                break
             if rule.type != "qualified-rule" or rule.content is None:
                 continue
-            sel = tinycss2.serialize(rule.prelude).strip()
-            if not sel or any(t.type == "error" for t in rule.prelude):
+            if not self._is_safe_keyframe_prelude(rule.prelude):
+                self.warn("Удалён некорректный селектор внутри @keyframes.")
                 continue
+            sel = tinycss2.serialize(rule.prelude).strip()
             decls = self._sanitize_declarations(rule.content)
             if decls:
                 self.rules_count += 1
@@ -455,8 +480,18 @@ class _ThemeCSSSanitizer:
                 cleaned.append(cls(tok.source_line, tok.source_column, inner))
                 continue
 
-            if prop in ("filter", "-ms-filter") and tok.type == "ident" and "progid" in tok.lower_value:
-                self.warn("Удалён небезопасный filter progid:.")
+            if prop in ("filter", "-ms-filter", "-webkit-filter"):
+                if tok.type == "string":
+                    self.warn(f"Удалено небезопасное строковое значение в {prop}.")
+                    return None
+                if tok.type == "ident" and "progid" in tok.lower_value:
+                    self.warn("Удалён небезопасный filter progid:.")
+                    return None
+
+            if tok.type in ("string", "ident") and (
+                LUNASPIRE_ORIGIN_PLACEHOLDER in tok.value or STATIC_IMG_PLACEHOLDER in tok.value
+            ):
+                self.warn("Удалён запрещённый служебный маркер в CSS.")
                 return None
 
             cleaned.append(tok)
@@ -640,7 +675,10 @@ def render_runtime_css(sanitized_css: str, *, spire_origin: str) -> str:
 
     def _replace_static(match: re.Match) -> str:
         rel_path = match.group(1)
-        return staticfiles_storage.url(f"img/{rel_path}")
+        try:
+            return staticfiles_storage.url(f"img/{rel_path}")
+        except ValueError:
+            return f"/staticfiles/img/{rel_path}"
 
     return re.sub(
         rf"{re.escape(STATIC_IMG_PLACEHOLDER)}/([A-Za-z0-9/_\.\-]+)",

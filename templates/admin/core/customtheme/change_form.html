@@ -2,10 +2,15 @@
 
 {% block extrahead %}
     {{ block.super }}
+    {{ cdn_config|json_script:"theme-cdn-config" }}
+    {% if luna_i18n %}
+    {{ luna_i18n|json_script:"theme-luna-i18n" }}
+    {% endif %}
     <script>
-        window.cdn_config = {{ cdn_config|safe }};
-        {% if luna_i18n %}
-        window.luna_i18n = {{ luna_i18n|safe }};
-        {% endif %}
+        window.cdn_config = JSON.parse(document.getElementById("theme-cdn-config").textContent);
+        var lunaI18nEl = document.getElementById("theme-luna-i18n");
+        if (lunaI18nEl) {
+            window.luna_i18n = JSON.parse(lunaI18nEl.textContent);
+        }
     </script>
 {% endblock %}

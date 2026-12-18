@@ -9,6 +9,7 @@ from PIL import Image
 from apps.core.theme_sanitizer import (
     LUNASPIRE_ORIGIN_PLACEHOLDER,
     MAX_RAW_CSS_BYTES,
+    MAX_RULES,
     STATIC_IMG_PLACEHOLDER,
     render_runtime_css,
     sanitize_theme_css,
@@ -176,3 +177,63 @@ class ThemeSanitizerSecurityTests(SimpleTestCase):
                 self.assertTrue(any("behavior" in w.lower() for w in result.warnings))
             else:
                 self.assertIn('url("data:image/png;base64,', result.css)
+
+    def test_blocks_quoted_ms_filter_progid_strings(self):
+        css = """
+        .x {
+            -ms-filter: "progid:DXImageTransform.Microsoft.AlphaImageLoader(src='https://evil.com/x.png')";
+            filter: "progid:DXImageTransform.Microsoft.Blur(pixelradius=2)";
+            -webkit-filter: blur(2px);
+        }
+        """
+        result = sanitize_theme_css(css)
+        self.assertNotIn("progid", result.css.lower())
+        self.assertNotIn("evil.com", result.css.lower())
+        self.assertIn("-webkit-filter: blur(2px)", result.css)
+
+    def test_blocks_literal_placeholders_and_runtime_handles_missing_static(self):
+        css = f"""
+        .spoof::after {{
+            content: "{STATIC_IMG_PLACEHOLDER}/missing.png";
+        }}
+        .spoof2::before {{
+            content: "{LUNASPIRE_ORIGIN_PLACEHOLDER}/public/x.png";
+        }}
+        .real {{
+            color: #fff;
+        }}
+        """
+        result = sanitize_theme_css(css)
+        self.assertNotIn(STATIC_IMG_PLACEHOLDER, result.css)
+        self.assertNotIn(LUNASPIRE_ORIGIN_PLACEHOLDER, result.css)
+        self.assertIn(".real", result.css)
+
+        with mock.patch(
+            "apps.core.theme_sanitizer.staticfiles_storage.url",
+            side_effect=ValueError("Missing staticfiles manifest entry"),
+        ):
+            runtime = render_runtime_css(
+                f'body {{ background: url("{STATIC_IMG_PLACEHOLDER}/missing.png"); }}',
+                spire_origin="//spire.lunastore.app",
+            )
+        self.assertEqual(runtime, 'body { background: url("/staticfiles/img/missing.png"); }')
+
+    def test_keyframes_validates_selectors_and_enforces_rule_limit(self):
+        css = """
+        @keyframes pulse {
+            from { opacity: 0.2; }
+            50%, 100% { opacity: 1; }
+            body { color: red; }
+            50%, { opacity: 0.8; }
+        }
+        """
+        result = sanitize_theme_css(css)
+        self.assertIn("from {", result.css)
+        self.assertIn("50%, 100% {", result.css)
+        self.assertNotIn("body {", result.css)
+        self.assertNotIn("0.8", result.css)
+
+        kf_frames = "\n".join(f"{i % 100}% {{ opacity: 0.5; }}" for i in range(MAX_RULES + 50))
+        big_result = sanitize_theme_css(f"@keyframes big {{\n{kf_frames}\n}}")
+        self.assertLessEqual(big_result.rules_count, MAX_RULES)
+        self.assertTrue(any("лимит правил" in w.lower() for w in big_result.warnings))
