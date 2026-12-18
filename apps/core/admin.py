@@ -378,8 +378,9 @@ class CustomThemeAdmin(LunaModelAdmin):
         if len(obj.sanitized_css) > 4000:
             snippet += "\n/* ... сокращено ... */"
         return format_html(
-            '<pre style="max-height: 260px; max-width: 100%; box-sizing: border-box; overflow: auto; '
-            'white-space: pre; background: #111; color: #ddd; padding: 8px; margin: 0;">{}</pre>',
+            '<pre style="display: block; width: 100%; max-width: 100%; min-width: 0; max-height: 260px; '
+            'box-sizing: border-box; overflow: auto; white-space: pre; '
+            'background: #111; color: #ddd; padding: 8px; margin: 0;">{}</pre>',
             snippet,
         )
 

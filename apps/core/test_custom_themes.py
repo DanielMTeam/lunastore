@@ -291,3 +291,19 @@ class CustomThemesIntegrationTests(TestCase):
         self.assertIn("fresh-theme", slugs_after)
         created.delete()
         self.assertNotIn("fresh-theme", {t.slug for t in get_available_user_custom_themes()})
+
+    @override_settings(ROOT_URLCONF="lunastore.urls_private")
+    def test_admin_change_page_renders_under_private_urlconf(self):
+        superuser = User.objects.create_user(
+            username="themesuperuser",
+            email="themesuperuser@example.com",
+            password="Password123!",
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.client.force_login(superuser)
+        resp = self.client.get(reverse("admin:core_customtheme_change", args=[self.global_theme.pk]))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode("utf-8")
+        self.assertIn(f"/themes/css/{self.global_theme.slug}/{self.global_theme.css_hash}.css", html)
+        self.assertIn('<pre style="display: block; width: 100%; max-width: 100%;', html)

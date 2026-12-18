@@ -1198,8 +1198,24 @@ body.luna-admin .form-row textarea {
     max-width: 100%;
 }
 
-body.luna-admin .form-row pre {
+body.luna-admin .form-row .flex-container {
+    min-width: 0;
     max-width: 100%;
+    box-sizing: border-box;
+}
+
+body.luna-admin .form-row .readonly {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+body.luna-admin .form-row pre {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     box-sizing: border-box;
     overflow: auto;
 }
