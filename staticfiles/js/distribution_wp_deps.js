@@ -1,5 +1,6 @@
 (function () {
     var PFN_REGEX = /^[A-Za-z0-9][A-Za-z0-9.-]{1,48}[A-Za-z0-9]_[0-9a-hj-km-np-tv-zA-HJ-KM-NP-TV-Z]{13}$/;
+    var XAP_GUID_REGEX = /^(?:\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/;
     var RESERVED_DOS = {
         CON: true, PRN: true, AUX: true, NUL: true,
         COM1: true, COM2: true, COM3: true, COM4: true, COM5: true, COM6: true, COM7: true, COM8: true, COM9: true,
@@ -63,7 +64,13 @@
 
     function isValidPfn(value) {
         var cleaned = trimStr(value);
-        if (!cleaned || !PFN_REGEX.test(cleaned)) {
+        if (!cleaned) {
+            return false;
+        }
+        if (XAP_GUID_REGEX.test(cleaned)) {
+            return true;
+        }
+        if (!PFN_REGEX.test(cleaned)) {
             return false;
         }
         var parts = cleaned.split("_");
@@ -205,6 +212,37 @@
         }
     }
 
+    function decodeUtf16Bytes(bytes, littleEndian) {
+        var encoding = littleEndian ? "utf-16le" : "utf-16be";
+        if (window.TextDecoder) {
+            try {
+                return new window.TextDecoder(encoding).decode(bytes.subarray(2));
+            } catch (e) {
+                // fallback to manual byte assembly if utf-16 decoder is missing
+            }
+        }
+        var out = "";
+        for (var i = 2; i + 1 < bytes.length; i += 2) {
+            var codeUnit = littleEndian
+                ? (bytes[i] | (bytes[i + 1] << 8))
+                : ((bytes[i] << 8) | bytes[i + 1]);
+            out += String.fromCharCode(codeUnit);
+        }
+        return out;
+    }
+
+    function decodeXmlBytes(uint8Array) {
+        if (uint8Array.length >= 2) {
+            if (uint8Array[0] === 0xff && uint8Array[1] === 0xfe) {
+                return decodeUtf16Bytes(uint8Array, true).replace(/^\s*<\?xml[^?]*\?>\s*/i, "");
+            }
+            if (uint8Array[0] === 0xfe && uint8Array[1] === 0xff) {
+                return decodeUtf16Bytes(uint8Array, false).replace(/^\s*<\?xml[^?]*\?>\s*/i, "");
+            }
+        }
+        return decodeUtf8(uint8Array).replace(/^\uFEFF/, "");
+    }
+
     function readUint64LE(view, offset) {
         var low = view.getUint32(offset, true);
         var high = view.getUint32(offset + 4, true);
@@ -307,7 +345,7 @@
         }
     }
 
-    function parseManifestXml(xmlText) {
+    function parseSafeXmlDoc(xmlText) {
         if (/<!DOCTYPE|<!ENTITY/i.test(xmlText)) {
             return { error: "UNSAFE_XML" };
         }
@@ -315,6 +353,15 @@
         if (!doc || doc.getElementsByTagName("parsererror").length > 0) {
             return { error: "INVALID_XML" };
         }
+        return { doc: doc };
+    }
+
+    function parseManifestXml(xmlText) {
+        var safe = parseSafeXmlDoc(xmlText);
+        if (safe.error) {
+            return safe;
+        }
+        var doc = safe.doc;
         var identities = doc.getElementsByTagName("Identity");
         if (!identities.length && doc.getElementsByTagNameNS) {
             identities = doc.getElementsByTagNameNS("*", "Identity");
@@ -349,6 +396,51 @@
                 packageDependencies: depNames
             }
         };
+    }
+
+    function parseWmAppManifestXml(xmlText) {
+        var safe = parseSafeXmlDoc(xmlText);
+        if (safe.error) {
+            return safe;
+        }
+        var doc = safe.doc;
+        var appNodes = doc.getElementsByTagName("App");
+        if (!appNodes.length && doc.getElementsByTagNameNS) {
+            appNodes = doc.getElementsByTagNameNS("*", "App");
+        }
+        if (!appNodes.length) {
+            return { error: "NO_IDENTITY" };
+        }
+        var rawProductId = "";
+        var attrs = appNodes[0].attributes || [];
+        for (var i = 0; i < attrs.length; i++) {
+            if ((attrs[i].name || "").toLowerCase() === "productid") {
+                rawProductId = trimStr(attrs[i].value);
+                break;
+            }
+        }
+        if (!rawProductId || !XAP_GUID_REGEX.test(rawProductId)) {
+            return { error: "NO_IDENTITY" };
+        }
+        return {
+            result: {
+                pfn: rawProductId.replace(/^\{|\}$/g, "").toLowerCase(),
+                packageDependencies: []
+            }
+        };
+    }
+
+    function getManifestPriority(normName) {
+        if (normName === "appxmetadata/appxbundlemanifest.xml") {
+            return 3;
+        }
+        if (normName === "appxmanifest.xml") {
+            return 2;
+        }
+        if (normName === "wmappmanifest.xml") {
+            return 1;
+        }
+        return 0;
     }
 
     function extractManifestFromPackageFile(file, onSuccess, onError) {
@@ -388,7 +480,6 @@
                     var cdView = new window.DataView(cdBuffer);
                     var offset = 0;
                     var targetEntry = null;
-                    var hasWmAppManifest = false;
 
                     while (offset + 46 <= cdBytes.length) {
                         if (cdView.getUint32(offset, true) !== 0x02014b50) {
@@ -407,28 +498,26 @@
                         }
                         var rawName = decodeUtf8(cdBytes.subarray(offset + 46, offset + 46 + nameLen));
                         var normName = rawName.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+                        var priority = getManifestPriority(normName);
 
-                        if (normName === "appxmetadata/appxbundlemanifest.xml" || normName === "appxmanifest.xml") {
+                        if (priority > 0 && (!targetEntry || priority > targetEntry.priority)) {
                             var candidate = {
                                 name: normName,
+                                priority: priority,
                                 method: method,
                                 compressedSize: compressedSize,
                                 uncompressedSize: uncompressedSize,
                                 localOffset: localOffset
                             };
                             resolveZip64ExtraField(cdView, candidate, offset + 46 + nameLen, extraLen);
-                            if (!targetEntry || normName === "appxmetadata/appxbundlemanifest.xml") {
-                                targetEntry = candidate;
-                            }
-                        } else if (normName === "wmappmanifest.xml") {
-                            hasWmAppManifest = true;
+                            targetEntry = candidate;
                         }
 
                         offset += 46 + nameLen + extraLen + commentLen;
                     }
 
                     if (!targetEntry) {
-                        onError(hasWmAppManifest ? "XAP_NO_PFN" : "MANIFEST_NOT_FOUND");
+                        onError("MANIFEST_NOT_FOUND");
                         return;
                     }
 
@@ -478,8 +567,10 @@
                         var payloadBlob = file.slice(dataStart, dataStart + readLen);
 
                         function handleManifestBytes(bytes) {
-                            var xmlText = decodeUtf8(bytes).replace(/^\uFEFF/, "");
-                            var parsed = parseManifestXml(xmlText);
+                            var xmlText = decodeXmlBytes(bytes);
+                            var parsed = targetEntry.name === "wmappmanifest.xml"
+                                ? parseWmAppManifestXml(xmlText)
+                                : parseManifestXml(xmlText);
                             if (parsed.error) {
                                 onError(parsed.error);
                                 return;
@@ -639,9 +730,7 @@
                     return;
                 }
                 var msg = i18n.manifestError || "Could not extract PackageFamilyName automatically.";
-                if (errCode === "XAP_NO_PFN") {
-                    msg = i18n.manifestXapNoPfn || msg;
-                } else if (errCode === "BOMB_LIMIT") {
+                if (errCode === "BOMB_LIMIT") {
                     msg = i18n.manifestTooLarge || msg;
                 }
                 manifestStatus.innerHTML = '<span style="color: #9a5b00;">' + escapeHtml(msg) + "</span>";

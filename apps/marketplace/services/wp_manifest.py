@@ -22,6 +22,7 @@ MAX_RANGE_READ_BYTES = 8 * 1024 * 1024
 RANGE_TAIL_CACHE_BYTES = 64 * 1024
 
 _UNSAFE_XML_RE = re.compile(rb"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
+_XML_DECL_STR_RE = re.compile(r"^\s*<\?xml[^?]*\?>\s*", re.IGNORECASE)
 _CONTENT_RANGE_TOTAL_RE = re.compile(r"^bytes\s+\d+-\d+/(\d+)$", re.IGNORECASE)
 
 
@@ -44,15 +45,31 @@ def compute_publisher_id(publisher: str) -> str:
     return "".join(CROCKFORD_ALPHABET[(padded >> shift) & 0x1F] for shift in range(60, -1, -5))
 
 
-def parse_manifest_xml(xml_bytes: bytes) -> tuple[str, list[str]]:
+def _normalize_xml_bytes(xml_bytes: bytes) -> bytes:
     if not xml_bytes:
         raise ManifestParseError("empty_manifest", "manifest xml is empty")
 
-    if xml_bytes.startswith(b"\xef\xbb\xbf"):
-        xml_bytes = xml_bytes[3:]
+    if xml_bytes.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            text = xml_bytes.decode("utf-16")
+        except UnicodeDecodeError as exc:
+            raise ManifestParseError("invalid_xml", f"failed to decode utf-16 manifest xml: {exc}") from exc
+        # strip utf-16 xml declaration so elementtree accepts re-encoded utf-8 bytes
+        text = _XML_DECL_STR_RE.sub("", text, count=1)
+        normalized = text.encode("utf-8")
+    elif xml_bytes.startswith(b"\xef\xbb\xbf"):
+        normalized = xml_bytes[3:]
+    else:
+        normalized = xml_bytes
 
-    if _UNSAFE_XML_RE.search(xml_bytes):
+    if _UNSAFE_XML_RE.search(normalized):
         raise ManifestParseError("unsafe_xml", "xml contains disallowed DOCTYPE or ENTITY declaration")
+
+    return normalized
+
+
+def parse_manifest_xml(xml_bytes: bytes) -> tuple[str, list[str]]:
+    xml_bytes = _normalize_xml_bytes(xml_bytes)
 
     try:
         root = ET.fromstring(xml_bytes)
@@ -90,6 +107,35 @@ def parse_manifest_xml(xml_bytes: bytes) -> tuple[str, list[str]]:
     return pfn, dependencies
 
 
+def parse_wmapp_manifest_xml(xml_bytes: bytes) -> tuple[str, list[str]]:
+    xml_bytes = _normalize_xml_bytes(xml_bytes)
+
+    try:
+        root = ET.fromstring(xml_bytes)
+    except ET.ParseError as exc:
+        raise ManifestParseError("invalid_xml", f"failed to parse WMAppManifest xml: {exc}") from exc
+
+    app_elem = next((elem for elem in root.iter() if _local_tag(elem.tag) == "App"), None)
+    if app_elem is None:
+        raise ManifestParseError("missing_product_id", "WMAppManifest does not contain an App element")
+
+    raw_product_id = ""
+    for attr_name, attr_value in app_elem.attrib.items():
+        if attr_name.lower() == "productid":
+            raw_product_id = (attr_value or "").strip()
+            break
+
+    if not raw_product_id:
+        raise ManifestParseError("missing_product_id", "WMAppManifest App element is missing ProductID")
+
+    try:
+        product_id = validate_package_family_name(raw_product_id)
+    except ValidationError as exc:
+        raise ManifestParseError("invalid_pfn", f"invalid XAP ProductID: {raw_product_id}") from exc
+
+    return product_id, []
+
+
 def extract_manifest_from_seekable(file_obj) -> tuple[str, list[str]]:
     try:
         with zipfile.ZipFile(file_obj, "r") as zf:
@@ -98,19 +144,22 @@ def extract_manifest_from_seekable(file_obj) -> tuple[str, list[str]]:
                 norm_name = info.filename.replace("\\", "/").lstrip("./").lower()
                 entries.setdefault(norm_name, info)
 
-            target_info = (
-                entries.get("appxmetadata/appxbundlemanifest.xml")
-                or entries.get("appxmanifest.xml")
-            )
+            target_name = None
+            target_info = None
+            for candidate_name in (
+                "appxmetadata/appxbundlemanifest.xml",
+                "appxmanifest.xml",
+                "wmappmanifest.xml",
+            ):
+                if candidate_name in entries:
+                    target_name = candidate_name
+                    target_info = entries[candidate_name]
+                    break
+
             if target_info is None:
-                if "wmappmanifest.xml" in entries:
-                    raise ManifestParseError(
-                        "xap_no_pfn",
-                        "silverlight xap uses WMAppManifest.xml and has no PackageFamilyName",
-                    )
                 raise ManifestParseError(
                     "manifest_not_found",
-                    "AppxManifest.xml / AppxBundleManifest.xml not found in archive",
+                    "AppxManifest.xml / AppxBundleManifest.xml / WMAppManifest.xml not found in archive",
                 )
 
             if target_info.flag_bits & 0x1:
@@ -131,6 +180,8 @@ def extract_manifest_from_seekable(file_obj) -> tuple[str, list[str]]:
             if len(raw) > MAX_MANIFEST_UNCOMPRESSED_BYTES:
                 raise ManifestParseError("bomb_limit", "manifest uncompressed payload exceeds 1 MiB limit")
 
+            if target_name == "wmappmanifest.xml":
+                return parse_wmapp_manifest_xml(raw)
             return parse_manifest_xml(raw)
     except ManifestParseError:
         raise
@@ -261,7 +312,7 @@ def build_cdn_download_url(dist, *, spire_url: str | None = None) -> str | None:
         payload["app_id"] = int(dist.app_id)
 
     token = jwt.encode(payload, secret, algorithm="HS256")
-    return f"{base_url}/file?token={token}"
+    return f"{base_url}/cdn/download?token={token}"
 
 
 def _parse_content_range_total(header_value: str | None) -> int | None:

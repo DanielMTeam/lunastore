@@ -132,7 +132,7 @@ class Command(BaseCommand):
         if cdn_count == 0:
             self.stdout.write(
                 f"Done: updated=0, skipped_already_filled={already_filled_count}, "
-                f"skipped_xap=0, skipped_external={external_count}, failed=0"
+                f"skipped_external={external_count}, failed=0"
             )
             return
 
@@ -147,7 +147,6 @@ class Command(BaseCommand):
 
         updated = 0
         skipped_filled = already_filled_count
-        skipped_xap = 0
         skipped_external = 0
         failed = 0
 
@@ -166,12 +165,8 @@ class Command(BaseCommand):
                         max_full_download_bytes=max_download_bytes,
                     )
                 except ManifestParseError as exc:
-                    if exc.code == "xap_no_pfn":
-                        skipped_xap += 1
-                        self.stdout.write(f"[SKIP XAP] #{dist.pk}: {exc}")
-                    else:
-                        failed += 1
-                        self.stderr.write(f"[FAIL] #{dist.pk} ({exc.code}): {exc}")
+                    failed += 1
+                    self.stderr.write(f"[FAIL] #{dist.pk} ({exc.code}): {exc}")
                     continue
 
                 if dry_run:
@@ -196,5 +191,5 @@ class Command(BaseCommand):
         label = "would_update" if dry_run else "updated"
         self.stdout.write(
             f"{prefix}: {label}={updated}, skipped_already_filled={skipped_filled}, "
-            f"skipped_xap={skipped_xap}, skipped_external={skipped_external}, failed={failed}"
+            f"skipped_external={skipped_external}, failed={failed}"
         )

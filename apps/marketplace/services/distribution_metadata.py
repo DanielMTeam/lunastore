@@ -25,10 +25,12 @@ MAX_DISTRIBUTION_DEPENDENCIES = 20
 _MAX_BIGINT = 9223372036854775807
 _MAX_CYCLE_VISITED = 1000
 
-# format: <name 3..50 chars>_<13-char crockford base32 publisher id>
+# format: <name 3..50 chars>_<13-char crockford base32 publisher id> or silverlight xap ProductID guid
 PFN_REGEX = re.compile(
     r"^[A-Za-z0-9][A-Za-z0-9.-]{1,48}[A-Za-z0-9]_[0-9a-hj-km-np-tv-zA-HJ-KM-NP-TV-Z]{13}$"
 )
+_UUID_BODY = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+XAP_PRODUCT_ID_REGEX = re.compile(rf"^(?:\{{{_UUID_BODY}\}}|{_UUID_BODY})$")
 
 RESERVED_DOS_NAMES = frozenset({
     "CON", "PRN", "AUX", "NUL",
@@ -66,10 +68,17 @@ def normalize_package_family_name(value: str | None) -> str:
     return (value or "").strip()
 
 
-# validate pfn length, allowed chars, double dots, and dos device names
+# validate pfn or xap product guid, double dots, and dos device names
 def validate_package_family_name(value: str | None) -> str:
     cleaned = normalize_package_family_name(value)
-    if not cleaned or not PFN_REGEX.match(cleaned):
+    if not cleaned:
+        raise ValidationError(_("ERROR_DIST_PFN_INVALID"))
+
+    guid_match = XAP_PRODUCT_ID_REGEX.match(cleaned)
+    if guid_match:
+        return guid_match.group(0).strip("{}").lower()
+
+    if not PFN_REGEX.match(cleaned):
         raise ValidationError(_("ERROR_DIST_PFN_INVALID"))
 
     name_part, _publisher_id = cleaned.split("_", 1)

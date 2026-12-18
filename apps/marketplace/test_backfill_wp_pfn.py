@@ -149,11 +149,52 @@ class WpManifestExtractionTests(TestCase):
         self.assertEqual(pfn, "Microsoft.BundleApp_8wekyb3d8bbwe")
         self.assertEqual(deps, [])
 
-    def test_extract_xap_raises_xap_no_pfn(self):
-        archive = _build_zip_bytes({"WMAppManifest.xml": b"<Deployment/>"})
+    def test_extract_xap_product_id(self):
+        wm_xml = (
+            b'\xef\xbb\xbf<?xml version="1.0" encoding="utf-8"?>'
+            b'<Deployment xmlns="http://schemas.microsoft.com/windowsphone/2012/deployment" AppPlatformVersion="8.0">'
+            b'<App ProductID="{4B30D148-CD43-4F42-B9DD-4450B049FFCB}" Title="GIF" Version="1.1.0.0" '
+            b'Publisher="Pub" PublisherID="{bf3bd6ad-d131-49bc-ad47-045ed885e382}" '
+            b'PublisherId="{d6898cf0-160e-433a-afd6-430ebcd57f04}"/>'
+            b"</Deployment>"
+        )
+        archive = _build_zip_bytes({"WMAppManifest.xml": wm_xml})
+        pfn, deps = extract_manifest_from_seekable(io.BytesIO(archive))
+        self.assertEqual(pfn, "4b30d148-cd43-4f42-b9dd-4450b049ffcb")
+        self.assertEqual(deps, [])
+
+    def test_extract_xap_utf16le_bom_and_doctype_rejection(self):
+        wm_utf16 = (
+            '<?xml version="1.0" encoding="utf-16"?>'
+            '<Deployment xmlns="http://schemas.microsoft.com/windowsphone/2012/deployment">'
+            '<App ProductID="{12345678-1234-1234-1234-1234567890AB}" Title="Xap"/>'
+            "</Deployment>"
+        ).encode("utf-16")
+        archive = _build_zip_bytes({"WMAppManifest.xml": wm_utf16})
+        pfn, deps = extract_manifest_from_seekable(io.BytesIO(archive))
+        self.assertEqual(pfn, "12345678-1234-1234-1234-1234567890ab")
+        self.assertEqual(deps, [])
+
+        evil_utf16 = (
+            '<?xml version="1.0" encoding="utf-16"?>'
+            '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>'
+            '<Deployment><App ProductID="{12345678-1234-1234-1234-1234567890AB}"/></Deployment>'
+        ).encode("utf-16")
+        evil_archive = _build_zip_bytes({"WMAppManifest.xml": evil_utf16})
         with self.assertRaises(ManifestParseError) as ctx:
-            extract_manifest_from_seekable(io.BytesIO(archive))
-        self.assertEqual(ctx.exception.code, "xap_no_pfn")
+            extract_manifest_from_seekable(io.BytesIO(evil_archive))
+        self.assertEqual(ctx.exception.code, "unsafe_xml")
+
+    def test_extract_prefers_appx_over_wmapp_manifest(self):
+        archive = _build_zip_bytes(
+            {
+                "WMAppManifest.xml": b'<Deployment><App ProductID="{12345678-1234-1234-1234-1234567890AB}"/></Deployment>',
+                "AppxManifest.xml": _appx_manifest_xml("Preferred.Appx", MS_PUBLISHER),
+            }
+        )
+        pfn, deps = extract_manifest_from_seekable(io.BytesIO(archive))
+        self.assertEqual(pfn, "Preferred.Appx_8wekyb3d8bbwe")
+        self.assertEqual(deps, [])
 
     def test_extract_rejects_zip_bomb(self):
         oversized = b"A" * (1024 * 1024 + 32)
@@ -212,7 +253,7 @@ class WpManifestExtractionTests(TestCase):
 
         pfn, _ = extract_manifest_from_cdn(dist, session=mock_session)
         self.assertEqual(pfn, "Example.FullFallback_8wekyb3d8bbwe")
-        self.assertTrue(mock_session.calls[0]["url"].startswith("https://spire.example.test/file?token="))
+        self.assertTrue(mock_session.calls[0]["url"].startswith("https://spire.example.test/cdn/download?token="))
 
 
 @override_settings(
@@ -326,17 +367,19 @@ class BackfillWpPfnCommandTests(TestCase):
 
         def fake_extract(dist, **kwargs):
             if dist.pk == self.dist_m2m.pk:
-                raise ManifestParseError("xap_no_pfn", "silverlight xap")
+                raise ManifestParseError("manifest_not_found", "manifest missing")
             return "Updated.App_8wekyb3d8bbwe", []
 
         out = io.StringIO()
+        err = io.StringIO()
         with patch("apps.marketplace.management.commands.backfill_wp_pfn.extract_manifest_from_cdn", side_effect=fake_extract):
-            call_command("backfill_wp_pfn", yes=True, stdout=out)
+            call_command("backfill_wp_pfn", yes=True, stdout=out, stderr=err)
 
         text = out.getvalue()
+        err_text = err.getvalue()
         self.assertIn("[UPDATED]", text)
-        self.assertIn("[SKIP XAP]", text)
-        self.assertIn("updated=1, skipped_already_filled=1, skipped_xap=1, skipped_external=1, failed=0", text)
+        self.assertIn("[FAIL]", err_text)
+        self.assertIn("updated=1, skipped_already_filled=1, skipped_external=1, failed=1", text)
 
         self.dist_target.refresh_from_db()
         self.dist_m2m.refresh_from_db()

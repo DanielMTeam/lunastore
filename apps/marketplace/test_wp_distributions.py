@@ -121,14 +121,16 @@ class WindowsPhoneDistributionTests(TestCase):
 
     def test_validate_package_family_name(self):
         valid_cases = (
-            "Microsoft.WindowsCalculator_8wekyb3d8bbwe",
-            "  TelegramMessengerLLP.TelegramMessenger_t4vj0pshhgkwm  ",
-            "5b04b775-356b-4aa0-aaf8-6491ffea5615_cw5n1h2txyewy",
+            ("Microsoft.WindowsCalculator_8wekyb3d8bbwe", "Microsoft.WindowsCalculator_8wekyb3d8bbwe"),
+            ("  TelegramMessengerLLP.TelegramMessenger_t4vj0pshhgkwm  ", "TelegramMessengerLLP.TelegramMessenger_t4vj0pshhgkwm"),
+            ("5b04b775-356b-4aa0-aaf8-6491ffea5615_cw5n1h2txyewy", "5b04b775-356b-4aa0-aaf8-6491ffea5615_cw5n1h2txyewy"),
+            ("4b30d148-cd43-4f42-b9dd-4450b049ffcb", "4b30d148-cd43-4f42-b9dd-4450b049ffcb"),
+            ("  {4B30D148-CD43-4F42-B9DD-4450B049FFCB}  ", "4b30d148-cd43-4f42-b9dd-4450b049ffcb"),
         )
-        for value in valid_cases:
-            with self.subTest(value=value):
-                cleaned = validate_package_family_name(value)
-                self.assertEqual(cleaned, value.strip())
+        for raw, expected in valid_cases:
+            with self.subTest(value=raw):
+                cleaned = validate_package_family_name(raw)
+                self.assertEqual(cleaned, expected)
 
         invalid_cases = (
             "",
@@ -142,6 +144,9 @@ class WindowsPhoneDistributionTests(TestCase):
             "Bad..Name_8wekyb3d8bbwe",
             "CON.App_8wekyb3d8bbwe",
             "App With Spaces_8wekyb3d8bbwe",
+            "4b30d148-cd43-4f42-b9dd-4450b049ffcz",
+            "{4b30d148-cd43-4f42-b9dd-4450b049ffcb",
+            "4b30d148-cd43-4f42-b9dd-4450b049ffcb}",
         )
         for value in invalid_cases:
             with self.subTest(value=value):
