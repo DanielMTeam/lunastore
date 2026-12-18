@@ -24,8 +24,10 @@ def _tiny_png_upload(name="preview.png") -> SimpleUploadedFile:
 
 
 @override_settings(
+    ALLOWED_HOSTS=["testserver", "localhost", "127.0.0.1", "ru.lunastore.app"],
     CONSTANCE_BACKEND="constance.backends.memory.MemoryBackend",
     MEILISEARCH_ENABLED=False,
+    RATELIMIT_BACKEND="memory",
     LUNASPIRE_URL="spire.lunastore.app",
     LUNASPIRE_SECRET_KEY="test-cdn-secret-at-least-32-characters",
 )
