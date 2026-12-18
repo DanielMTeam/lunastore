@@ -28,6 +28,12 @@ from apps.core.logger import (
     suppress_log_entry_telegram,
 )
 from apps.core.tasks import send_notification
+from .distribution_metadata import (
+    MAX_DISTRIBUTION_DEPENDENCIES,
+    eligible_dependency_distributions_qs,
+    has_dependency_cycle,
+    is_windows_phone_platforms,
+)
 from .distributions import community_request_is_current
 
 from ..models import (
@@ -267,18 +273,27 @@ def approve_dist_create_request(req, actor=None, auto=False):
     if not platforms or app.platforms.filter(pk__in=[p.pk for p in platforms]).count() != len(platforms):
         return None
 
+    is_wp = is_windows_phone_platforms(platforms)
     dist = Distribution(
         app=req.app,
         platform=req.platform,
         version=req.version,
         cdn_file_id=req.cdn_file_id,
         url=req.url,
+        package_family_name=req.package_family_name if is_wp else "",
     )
     dist.lunabox_manifest = req.lunabox_manifest
     _copy_changelog_translations(req, dist)
 
     dist.save()
     dist.platforms.set(platforms)
+    if is_wp:
+        valid_dep_ids = list(
+            eligible_dependency_distributions_qs()
+            .filter(pk__in=req.dependencies.values("pk"))
+            .values_list("pk", flat=True)[:MAX_DISTRIBUTION_DEPENDENCIES]
+        )
+        dist.dependencies.set(valid_dep_ids)
 
     _mark_approved(req)
     _push_user_notification(
@@ -324,10 +339,12 @@ def approve_dist_edit_request(req, actor=None, auto=False):
     if not platforms or app.platforms.filter(pk__in=[p.pk for p in platforms]).count() != len(platforms):
         return None
 
+    is_wp = is_windows_phone_platforms(platforms)
     dist.platform = req.platform
     dist.version = req.version
     dist.url = req.url
     dist.lunabox_manifest = req.lunabox_manifest
+    dist.package_family_name = req.package_family_name if is_wp else ""
 
     if req.cdn_file_id:
         dist.cdn_file_id = req.cdn_file_id
@@ -335,6 +352,21 @@ def approve_dist_edit_request(req, actor=None, auto=False):
     _copy_changelog_translations(req, dist, only_if_present=True)
     dist.save()
     dist.platforms.set(platforms)
+    if is_wp:
+        candidate_ids = list(
+            eligible_dependency_distributions_qs()
+            .filter(pk__in=req.dependencies.values("pk"))
+            .exclude(pk=dist.pk)
+            .values_list("pk", flat=True)[:MAX_DISTRIBUTION_DEPENDENCIES]
+        )
+        # single bfs check first; filter per item only when a cycle is detected
+        if candidate_ids and has_dependency_cycle(dist.pk, candidate_ids):
+            safe_ids = [dep_id for dep_id in candidate_ids if not has_dependency_cycle(dist.pk, [dep_id])]
+        else:
+            safe_ids = candidate_ids
+        dist.dependencies.set(safe_ids)
+    else:
+        dist.dependencies.clear()
 
     _mark_approved(req)
     _push_user_notification(

@@ -517,3 +517,84 @@ class CatalogContractTests(APITestCase):
             batch.data["results"][1]["body"]["results"][0]["release_description"],
             "Initial release",
         )
+
+    def test_v3_distribution_exposes_pfn_and_dependencies_without_n_plus_one(self):
+        wp10, _ = Platform.objects.get_or_create(
+            code="windows_10_mobile", defaults={"name": "Windows 10 Mobile"},
+        )
+        dep_app = Application.objects.create(user=self.owner, title="VCLibs", price=0)
+        dep_app.platforms.add(wp10)
+        dep_dist = Distribution.objects.create(
+            app=dep_app,
+            version="14.0",
+            url="https://example.test/vclibs.appx",
+            platform=wp10,
+            package_family_name="Microsoft.VCLibs.140.00_8wekyb3d8bbwe",
+        )
+        dep_dist.platforms.add(wp10)
+
+        hidden_dist = Distribution.objects.create(
+            app=self.private,
+            version="1.0",
+            url="https://example.test/hidden.appx",
+            platform=wp10,
+            package_family_name="Hidden.Dep_8wekyb3d8bbwe",
+        )
+
+        wp_app = Application.objects.create(user=self.owner, title="WP App", price=0)
+        wp_app.platforms.add(wp10)
+        wp_dist = Distribution.objects.create(
+            app=wp_app,
+            version="1.0",
+            url="https://example.test/wpapp.appxbundle",
+            platform=wp10,
+            package_family_name="WP.App_8wekyb3d8bbwe",
+        )
+        wp_dist.platforms.add(wp10)
+        wp_dist.dependencies.add(dep_dist, hidden_dist)
+
+        detail = self.client.get(f"/v3/distributions/{wp_dist.pk}/")
+        self.assertEqual(detail.status_code, 200, detail.data)
+        self.assertEqual(detail.data["package_family_name"], "WP.App_8wekyb3d8bbwe")
+        self.assertEqual(len(detail.data["dependencies"]), 1)
+        dep_payload = detail.data["dependencies"][0]
+        self.assertEqual(dep_payload["id"], dep_dist.pk)
+        self.assertEqual(dep_payload["app"], dep_app.pk)
+        self.assertEqual(dep_payload["app_title"], "VCLibs")
+        self.assertEqual(dep_payload["package_family_name"], "Microsoft.VCLibs.140.00_8wekyb3d8bbwe")
+        self.assertTrue(dep_payload["has_download"])
+        self.assertIn(f"/v3/distributions/{dep_dist.pk}/download/", dep_payload["download_url"])
+        self.assertEqual(self.client.get(dep_payload["download_url"]).status_code, 302)
+
+        # v2 endpoint must not expose package_family_name or dependencies
+        v2_detail = self.client.get(f"/v2/distribution/{wp_dist.pk}/")
+        self.assertEqual(v2_detail.status_code, 200)
+        self.assertNotIn("package_family_name", v2_detail.data)
+        self.assertNotIn("dependencies", v2_detail.data)
+
+        # query count must stay flat as more distributions with deps are listed
+        with CaptureQueriesContext(connection) as before:
+            self.client.get(f"/v3/apps/{wp_app.pk}/distributions/")
+        for i in range(4):
+            extra_dep = Distribution.objects.create(
+                app=dep_app,
+                version=f"14.{i + 1}",
+                url=f"https://example.test/vclibs-{i}.appx",
+                platform=wp10,
+                package_family_name="Microsoft.VCLibs.140.00_8wekyb3d8bbwe",
+            )
+            extra_dep.platforms.add(wp10)
+            extra_dist = Distribution.objects.create(
+                app=wp_app,
+                version=f"1.{i + 1}",
+                url=f"https://example.test/wpapp-{i}.appxbundle",
+                platform=wp10,
+                package_family_name="WP.App_8wekyb3d8bbwe",
+            )
+            extra_dist.platforms.add(wp10)
+            extra_dist.dependencies.add(extra_dep)
+        with CaptureQueriesContext(connection) as after:
+            listed = self.client.get(f"/v3/apps/{wp_app.pk}/distributions/")
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(listed.data["count"], 5)
+        self.assertEqual(len(after), len(before))

@@ -18,6 +18,17 @@ def display_value(value):
     return str(value)
 
 
+# format distribution dependencies deterministically for diff comparison
+def _format_dependencies(dist_obj):
+    deps_manager = getattr(dist_obj, "dependencies", None)
+    if deps_manager is None:
+        return []
+    return sorted(
+        f"{d.app.title} {d.version} (#{d.pk})"
+        for d in deps_manager.select_related("app").all()
+    )
+
+
 def comparison_rows(obj):
     is_app = hasattr(obj, "target_application")
     target = obj.target_application if is_app else obj.target_distribution
@@ -33,9 +44,10 @@ def comparison_rows(obj):
               ("is_demo", _("PAGE_ADMIN_PANEL_DEMO_VERSION")), ("is_private", _("PAGE_ADMIN_PANEL_PRIVATE_APPLICATION")),
               ("developer_site", _("PAGE_ADMIN_PANEL_DEVELOPER_WEBSITE"))) if is_app else (
                   ("version", _("PAGE_ADMIN_PANEL_VERSION")), ("url", _("PAGE_ADMIN_PANEL_DOWNLOAD_LINK")),
-                  ("lunabox_manifest", _("PAGE_ADMIN_PANEL_LUNABOX_MANIFEST")))
+                  ("lunabox_manifest", _("PAGE_ADMIN_PANEL_LUNABOX_MANIFEST")),
+                  ("package_family_name", _("PAGE_ADMIN_PANEL_PACKAGE_FAMILY_NAME")))
     for field, label in fields:
-        add(label, getattr(target, field), getattr(obj, field))
+        add(label, getattr(target, field, None), getattr(obj, field, None))
     translated = (("title", _("PAGE_ADMIN_PANEL_TITLE")), ("description", _("PAGE_ADMIN_PANEL_DESCRIPTION")),
                   ("requirements", _("PAGE_ADMIN_PANEL_REQUIREMENTS")), ("slogan", _("PAGE_ADMIN_PANEL_SLOGAN"))) if is_app else (
                       ("changelog", _("PAGE_ADMIN_PANEL_CHANGELOG")),)
@@ -53,8 +65,10 @@ def comparison_rows(obj):
             add(_("PAGE_ADMIN_PANEL_ICON_ID"), target.icon_id, obj.icon_id)
         if obj.screenshots is not None:
             add(_("PAGE_ADMIN_PANEL_SCREENSHOTS"), target.screenshots, obj.screenshots)
-    elif obj.cdn_file_id:
-        add(_("PAGE_ADMIN_PANEL_CDN_FILE"), target.cdn_file_id, obj.cdn_file_id)
+    else:
+        if obj.cdn_file_id:
+            add(_("PAGE_ADMIN_PANEL_CDN_FILE"), target.cdn_file_id, obj.cdn_file_id)
+        add(_("PAGE_ADMIN_PANEL_DEPENDENCIES"), _format_dependencies(target), _format_dependencies(obj))
     return rows
 
 

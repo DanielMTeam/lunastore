@@ -2243,7 +2243,7 @@ msgid "PAGE_DIST_FORM_FILE_BUTTON"
 msgstr "Агляд..."
 
 msgid "PAGE_DIST_FORM_FILE_DESC"
-msgstr "Дапусцімыя фарматы: .exe, .zip, .rar, .7z і іншыя архівы."
+msgstr "Дапусцімыя фарматы: .exe, .zip, .rar, .7z, .xap, .appx, .appxbundle, .msix, .msixbundle і іншыя архівы."
 
 msgid "PAGE_DIST_FORM_FILE_NO_FILE"
 msgstr "Файл не абраны."
@@ -3670,6 +3670,102 @@ msgstr "націсканне кнопкі данату адкрые новую �
 msgid "PAGE_FAQ_DONATE_USAGE"
 msgstr "Уся фінансавая падтрымка LunaStore пойдзе непасрэдна на развіццё праекта (аплату хостынгу, каву для распрацоўшчыкаў і многае іншае); прыхільнікі атрымаюць адпаведны значок у профілі."
 
+
+msgid "FORM_DIST_PACKAGE_FAMILY_NAME"
+msgstr "PackageFamilyName (Windows Phone)"
+
+msgid "FORM_DIST_DEPENDENCIES"
+msgstr "Залежнасці (дыстрыбуцыі LunaStore)"
+
+msgid "ERROR_DIST_PFN_REQUIRED"
+msgstr "Для платформаў Windows Phone неабходна пазначыць PackageFamilyName."
+
+msgid "ERROR_DIST_PFN_INVALID"
+msgstr "Некарэктны фармат PackageFamilyName. Чакаецца фармат ІмяПакета_13СімвалаўPublisherId (напрыклад, Microsoft.WindowsCalculator_8wekyb3d8bbwe)."
+
+msgid "ERROR_DIST_DEP_INVALID_LINK"
+msgstr "Увядзіце карэктную спасылку на дыстрыбуцыю або праграму LunaStore (альбо ID дыстрыбуцыі)."
+
+msgid "ERROR_DIST_DEP_EXTERNAL_HOST"
+msgstr "Спасылкі на іншыя сайты не дапускаюцца — пазначце дыстрыбуцыю ўнутры LunaStore."
+
+msgid "ERROR_DIST_DEP_NOT_FOUND"
+msgstr "Указаная залежнасць не знойдзена або недаступная (выдалена, прыватная або схавана па DMCA)."
+
+msgid "ERROR_DIST_DEP_SELF"
+msgstr "Дыстрыбуцыя не можа залежаць ад самой сябе."
+
+msgid "ERROR_DIST_DEP_CYCLE"
+msgstr "Выяўлена цыклічная залежнасць паміж дыстрыбуцыямі."
+
+msgid "ERROR_DIST_DEP_TOO_MANY"
+msgstr "Можна пазначыць не больш за 20 залежнасцей для адной дыстрыбуцыі."
+
+msgid "ERROR_DIST_DEP_APP_NO_DISTS"
+msgstr "У гэтай праграмы пакуль няма даступных дыстрыбуцый для дадання ў залежнасці."
+
+msgid "PAGE_ADMIN_PANEL_PACKAGE_FAMILY_NAME"
+msgstr "PackageFamilyName"
+
+msgid "PAGE_ADMIN_PANEL_DEPENDENCIES"
+msgstr "Залежнасці"
+
+msgid "PAGE_DIST_FORM_WP_SECTION_TITLE"
+msgstr "Параметры Windows Phone"
+
+msgid "PAGE_DIST_FORM_WP_EXTRACT_BTN"
+msgstr "Вызначыць з .appx / .appxbundle"
+
+msgid "PAGE_DIST_FORM_WP_PFN_DESC"
+msgstr "Выкарыстоўваецца кліентам Windows Phone для праверкі статусу ўсталявання праграмы. Пры выбары .appx/.appxbundle/.msix поле запаўняецца аўтаматычна лакальна ў браўзеры (архіў не адпраўляецца на сервер), альбо вы можаце скапіяваць PFN з Windows Device Portal ці PowerShell (Get-AppxPackage)."
+
+msgid "PAGE_DIST_FORM_WP_PFN_VALID"
+msgstr "Фармат PackageFamilyName карэктны."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_READING"
+msgstr "Чытанне маніфеста ў браўзеры..."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_EXTRACTED"
+msgstr "Вызначана з маніфеста:"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"
+msgstr "У маніфесце пазначаны залежнасці (пры неабходнасці прымацуйце іх ніжэй):"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"
+msgstr "У класічным .xap (WMAppManifest.xml) няма даных Publisher для PackageFamilyName — пры неабходнасці ўвядзіце яго ўручную."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_TOO_LARGE"
+msgstr "Файл маніфеста ў архіве перавышае бяспечны ліміт памеру і не быў распакаваны."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_ERROR"
+msgstr "Не ўдалося аўтаматычна прачытаць маніфест — увядзіце PackageFamilyName ўручную."
+
+msgid "PAGE_DIST_FORM_DEP_PLACEHOLDER"
+msgstr "Спасылка на дыстрыбуцыю, старонку праграмы або #ID (напрыклад, /download.php?id=10#dist-42)"
+
+msgid "PAGE_DIST_FORM_DEP_CHECK_ADD"
+msgstr "Праверыць і дадаць"
+
+msgid "PAGE_DIST_FORM_DEP_DESC"
+msgstr "Дадайце абавязковыя пакеты (напрыклад, Microsoft.VCLibs або .NET Native), указаўшы спасылку на дыстрыбуцыю LunaStore, старонку праграмы або лічбавы ID."
+
+msgid "PAGE_DIST_FORM_DEP_EMPTY"
+msgstr "Устаўце спасылку на дыстрыбуцыю або ID."
+
+msgid "PAGE_DIST_FORM_DEP_CHECKING"
+msgstr "Праверка спасылкі..."
+
+msgid "PAGE_DIST_FORM_DEP_ADDED"
+msgstr "Залежнасць праверана і дададзена."
+
+msgid "PAGE_DIST_FORM_DEP_DUPLICATE"
+msgstr "Гэта дыстрыбуцыя ўжо дададзена ў спіс залежнасцей."
+
+msgid "PAGE_DIST_FORM_DEP_PICK_VERSION"
+msgstr "Выберыце патрэбную дыстрыбуцыю для:"
+
+msgid "PAGE_DIST_FORM_DEP_NETWORK_ERR"
+msgstr "Не ўдалося праверыць спасылку з-за памылкі сеткі."
 
 msgid "PAGE_SETTINGS_CUSTOM_THEMES_TITLE"
 msgstr "Карыстальніцкія тэмы"

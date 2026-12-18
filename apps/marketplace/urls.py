@@ -40,6 +40,7 @@ urlpatterns = [
         views.distribution_create,
         name="distribution_create",
     ),
+    path("distribution_resolve.php", views.distribution_resolve, name="distribution_resolve"),
     path("get_dist_file/<int:dist_pk>/", views.get_file_action, name="download_action"),
     path("rate_app.php", views.rate_app, name="rate_app"),
     path("delete_review.php", views.delete_review, name="delete_review"),

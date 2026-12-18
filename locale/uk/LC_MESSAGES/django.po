@@ -2243,7 +2243,7 @@ msgid "PAGE_DIST_FORM_FILE_BUTTON"
 msgstr "Огляд..."
 
 msgid "PAGE_DIST_FORM_FILE_DESC"
-msgstr "Допустимі формати: .exe, .zip, .rar, .7z та інші архіви."
+msgstr "Допустимі формати: .exe, .zip, .rar, .7z, .xap, .appx, .appxbundle, .msix, .msixbundle та інші архіви."
 
 msgid "PAGE_DIST_FORM_FILE_NO_FILE"
 msgstr "Файл не обрано."
@@ -3675,6 +3675,102 @@ msgstr "натискання кнопки донату відкриє нову �
 msgid "PAGE_FAQ_DONATE_USAGE"
 msgstr "Уся фінансова підтримка LunaStore піде безпосередньо на розвиток проєкту (оплату хостингу, каву для розробників та багато іншого); прихильники отримають відповідний значок у профілі."
 
+
+msgid "FORM_DIST_PACKAGE_FAMILY_NAME"
+msgstr "PackageFamilyName (Windows Phone)"
+
+msgid "FORM_DIST_DEPENDENCIES"
+msgstr "Залежності (дистрибуції LunaStore)"
+
+msgid "ERROR_DIST_PFN_REQUIRED"
+msgstr "Для платформ Windows Phone необхідно вказати PackageFamilyName."
+
+msgid "ERROR_DIST_PFN_INVALID"
+msgstr "Некоректний формат PackageFamilyName. Очікується формат Ім'яПакета_13СимволівPublisherId (наприклад, Microsoft.WindowsCalculator_8wekyb3d8bbwe)."
+
+msgid "ERROR_DIST_DEP_INVALID_LINK"
+msgstr "Вкажіть коректне посилання на дистрибуцію або застосунок LunaStore (або ID дистрибуції)."
+
+msgid "ERROR_DIST_DEP_EXTERNAL_HOST"
+msgstr "Посилання на сторонні сайти не допускаються — вкажіть дистрибуцію всередині LunaStore."
+
+msgid "ERROR_DIST_DEP_NOT_FOUND"
+msgstr "Вказану залежність не знайдено або вона недоступна (видалена, приватна або прихована за DMCA)."
+
+msgid "ERROR_DIST_DEP_SELF"
+msgstr "Дистрибуція не може залежати від самої себе."
+
+msgid "ERROR_DIST_DEP_CYCLE"
+msgstr "Виявлено циклічну залежність між дистрибуціями."
+
+msgid "ERROR_DIST_DEP_TOO_MANY"
+msgstr "Можна вказати не більше 20 залежностей для однієї дистрибуції."
+
+msgid "ERROR_DIST_DEP_APP_NO_DISTS"
+msgstr "У цього застосунку поки немає доступних дистрибуцій для додавання в залежності."
+
+msgid "PAGE_ADMIN_PANEL_PACKAGE_FAMILY_NAME"
+msgstr "PackageFamilyName"
+
+msgid "PAGE_ADMIN_PANEL_DEPENDENCIES"
+msgstr "Залежності"
+
+msgid "PAGE_DIST_FORM_WP_SECTION_TITLE"
+msgstr "Параметри Windows Phone"
+
+msgid "PAGE_DIST_FORM_WP_EXTRACT_BTN"
+msgstr "Визначити з .appx / .appxbundle"
+
+msgid "PAGE_DIST_FORM_WP_PFN_DESC"
+msgstr "Використовується клієнтом Windows Phone для перевірки статусу встановлення застосунку. При виборі .appx/.appxbundle/.msix поле заповнюється автоматично локально в браузері (архів не надсилається на сервер), або ви можете скопіювати PFN з Windows Device Portal чи PowerShell (Get-AppxPackage)."
+
+msgid "PAGE_DIST_FORM_WP_PFN_VALID"
+msgstr "Формат PackageFamilyName коректний."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_READING"
+msgstr "Читання маніфесту в браузері..."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_EXTRACTED"
+msgstr "Визначено з маніфесту:"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"
+msgstr "У маніфесті вказані залежності (за потреби прикріпіть їх нижче):"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"
+msgstr "У класичному .xap (WMAppManifest.xml) немає даних Publisher для PackageFamilyName — за потреби вкажіть його вручну."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_TOO_LARGE"
+msgstr "Файл маніфесту в архіві перевищує безпечний ліміт розміру та не був розпакований."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_ERROR"
+msgstr "Не вдалося автоматично прочитати маніфест — вкажіть PackageFamilyName вручну."
+
+msgid "PAGE_DIST_FORM_DEP_PLACEHOLDER"
+msgstr "Посилання на дистрибуцію, сторінку застосунку або #ID (наприклад, /download.php?id=10#dist-42)"
+
+msgid "PAGE_DIST_FORM_DEP_CHECK_ADD"
+msgstr "Перевірити та додати"
+
+msgid "PAGE_DIST_FORM_DEP_DESC"
+msgstr "Додайте обов'язкові пакети (наприклад, Microsoft.VCLibs або .NET Native), вказавши посилання на дистрибуцію LunaStore, сторінку застосунку або числовий ID."
+
+msgid "PAGE_DIST_FORM_DEP_EMPTY"
+msgstr "Вставте посилання на дистрибуцію або ID."
+
+msgid "PAGE_DIST_FORM_DEP_CHECKING"
+msgstr "Перевірка посилання..."
+
+msgid "PAGE_DIST_FORM_DEP_ADDED"
+msgstr "Залежність перевірено та додано."
+
+msgid "PAGE_DIST_FORM_DEP_DUPLICATE"
+msgstr "Ця дистрибуція вже додана до списку залежностей."
+
+msgid "PAGE_DIST_FORM_DEP_PICK_VERSION"
+msgstr "Виберіть потрібну дистрибуцію для:"
+
+msgid "PAGE_DIST_FORM_DEP_NETWORK_ERR"
+msgstr "Не вдалося перевірити посилання через помилку мережі."
 
 msgid "PAGE_SETTINGS_CUSTOM_THEMES_TITLE"
 msgstr "Користувацькі теми"
