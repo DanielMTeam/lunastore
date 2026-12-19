@@ -51,6 +51,23 @@ class Command(BaseCommand):
                                 self.style.ERROR(f"Failed to delete {model.__name__} (id={getattr(obj, 'pk', None)}): {e}")
                             )
 
+        from apps.user.models import NetworkGateEntry, ScraperGateEvent
+
+        if delete_all:
+            gate_deleted, _ = NetworkGateEntry.objects.exclude(
+                source=NetworkGateEntry.Source.MANUAL,
+            ).filter(expires_at__isnull=False, expires_at__lt=timezone.now()).delete()
+            events_deleted, _ = ScraperGateEvent.objects.all().delete()
+        else:
+            gate_cutoff = timezone.now() - timedelta(days=7)
+            gate_deleted, _ = NetworkGateEntry.objects.exclude(
+                source=NetworkGateEntry.Source.MANUAL,
+            ).filter(expires_at__isnull=False, expires_at__lt=gate_cutoff).delete()
+            events_deleted, _ = ScraperGateEvent.objects.filter(
+                created_at__lt=threshold_date,
+            ).delete()
+        total_deleted += gate_deleted + events_deleted
+
         if total_deleted > 0:
             self.stdout.write(
                 self.style.SUCCESS(

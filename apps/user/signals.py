@@ -24,10 +24,13 @@ from apps.marketplace.models import (
 from .models import (
     BlacklistedUsername,
     DevRequestsModel,
+    NetworkGateEntry,
     NoSpamRule,
     UserBan,
 )
+from constance.signals import config_updated
 from .services.antispam import AntiSpamService
+from .services.scraper_gate import ScraperGateService
 from .tasks import refresh_banned_ips_cache
 
 User = settings.AUTH_USER_MODEL
@@ -63,6 +66,23 @@ def update_blacklist_cache(sender: type, **kwargs: Any) -> None:
 def update_nospam_cache(sender: type, **kwargs: Any) -> None:
     log.info("[signal apps.user] 'NoSpamRule' model changed, clearing noSpam cache...")
     AntiSpamService.clear_rules_cache()
+
+
+@receiver([post_save, post_delete], sender=NetworkGateEntry)
+def update_network_gate_cache(sender: type, **kwargs: Any) -> None:
+    ScraperGateService.invalidate_rules_cache()
+
+
+@receiver(config_updated)
+def clear_scraper_gate_config_cache(
+    sender: Any,
+    key: str,
+    old_value: Any,
+    new_value: Any,
+    **kwargs: Any,
+) -> None:
+    if key.startswith("SCRAPER_GATE_") or key == "ABUSEIPDB_API_KEY":
+        ScraperGateService.invalidate_config_cache()
 
 
 @receiver(post_save, sender=User)

@@ -92,6 +92,8 @@ SIDEBAR = {
              "active": partial(view_active, name="admin_nospam_mass_scan"),
              "permission": partial(has_permission, permission="user.view_nospamrule")},
             model_link(_("PAGE_ADMIN_PANEL_NOSPAM_EVENTS"), "notify", "user_nospamevent"),
+            model_link("Сетевой гейт (Auth-Wall)", "admin", "user_networkgateentry"),
+            model_link("События анти-скрапинга", "notify", "user_scrapergateevent"),
         ]},
         {"title": _("PAGE_ADMIN_PANEL_SETTINGS"), "collapsible": True, "items": [
             model_link(_("PAGE_ADMIN_PANEL_SITE_SETTINGS"), "settings", "constance_config", "constance.change_config"),

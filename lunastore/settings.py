@@ -94,6 +94,8 @@ LOCALE_PATHS = [
 GEOIP_PATH = BASE_DIR / 'apps' / 'core' / 'geolocation'
 GEOIP_CITY = 'geo.mmdb'
 GEOIP_COUNTRY = 'geo.mmdb'
+GEOIP_ASN = os.getenv("GEOIP_ASN", "asn.mmdb")
+ABUSEIPDB_API_KEY = os.getenv("ABUSEIPDB_API_KEY", "")
 
 ADMIN_URL = os.getenv("ADMIN_URL", "http://127.0.0.1:8000")
 
@@ -259,6 +261,7 @@ REST_FRAMEWORK = {
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_THROTTLE_CLASSES": [
+        "apps.api.throttling.ScraperGateAPIThrottle",
         "apps.api.throttling.RealIPAnonRateThrottle",
         "apps.api.throttling.RealIPUserRateThrottle",
     ],
@@ -355,6 +358,17 @@ CONSTANCE_ADDITIONAL_FIELDS = {
             "choices": (
                 ("ru", "Русский (ru)"),
                 ("en", "English (en)"),
+            ),
+        },
+    ],
+    "scraper_gate_mode": [
+        "django.forms.ChoiceField",
+        {
+            "widget": "django.forms.Select",
+            "choices": (
+                ("off", "Выключено (off)"),
+                ("shadow", "Только наблюдение (shadow)"),
+                ("enforce", "Активная защита (enforce)"),
             ),
         },
     ],
@@ -908,6 +922,167 @@ CONSTANCE_CONFIG = {
         "Дополнительные инструкции для ИИ (политика, экстремистские кричалки, контекст модерации)",
         "textarea",
     ),
+    # -- anti-scraper scoring & auth-wall --
+    "SCRAPER_GATE_MODE": (
+        os.getenv("SCRAPER_GATE_MODE", "off"),
+        "Режим защиты от скрапинга: off / shadow (наблюдение) / enforce (блокировка)",
+        "scraper_gate_mode",
+    ),
+    "SCRAPER_GATE_CAPTCHA_THRESHOLD": (
+        int(os.getenv("SCRAPER_GATE_CAPTCHA_THRESHOLD", "50")),
+        "Порог подозрительности (%) для показа капчи анонимам",
+        int,
+    ),
+    "SCRAPER_GATE_AUTH_THRESHOLD": (
+        int(os.getenv("SCRAPER_GATE_AUTH_THRESHOLD", "70")),
+        "Порог подозрительности (%) для обязательной авторизации без капчи",
+        int,
+    ),
+    "SCRAPER_GATE_CAPTCHA_PASS_MINUTES": (
+        int(os.getenv("SCRAPER_GATE_CAPTCHA_PASS_MINUTES", "10")),
+        "Срок действия пройденной капчи в минутах (0 = требовать на каждый запрос)",
+        int,
+    ),
+    "SCRAPER_GATE_ASN_HOSTING_ENABLED": (
+        os.getenv("SCRAPER_GATE_ASN_HOSTING_ENABLED", "True") == "True",
+        "Начислять баллы подозрительности за Hosting/Datacenter ASN",
+        bool,
+    ),
+    "SCRAPER_GATE_ASN_HOSTING_SCORE": (
+        int(os.getenv("SCRAPER_GATE_ASN_HOSTING_SCORE", "30")),
+        "Баллы подозрительности за Hosting/Datacenter ASN",
+        int,
+    ),
+    "SCRAPER_GATE_ASN_KEYWORD_HEURISTIC": (
+        os.getenv("SCRAPER_GATE_ASN_KEYWORD_HEURISTIC", "True") == "True",
+        "Определять хостинг-ASN также по ключевым словам в названии организации",
+        bool,
+    ),
+    "SCRAPER_GATE_BEHAVIORAL_ENABLED": (
+        os.getenv("SCRAPER_GATE_BEHAVIORAL_ENABLED", "True") == "True",
+        "Включить поведенческий скоринг по IP и подсетям (/24, /48)",
+        bool,
+    ),
+    "SCRAPER_GATE_VERIFY_SEARCH_BOTS": (
+        os.getenv("SCRAPER_GATE_VERIFY_SEARCH_BOTS", "True") == "True",
+        "Пропускать верифицированных поисковых ботов (Google/Yandex/Bing по rDNS+fDNS)",
+        bool,
+    ),
+    "SCRAPER_GATE_API_ENABLED": (
+        os.getenv("SCRAPER_GATE_API_ENABLED", "False") == "True",
+        "Применять скоринг-гейт к анонимным API-запросам (/v2/, /v3/)",
+        bool,
+    ),
+    "SCRAPER_GATE_ABUSEIPDB_ENABLED": (
+        os.getenv("SCRAPER_GATE_ABUSEIPDB_ENABLED", "False") == "True",
+        "Включить асинхронную проверку подозрительных IP через AbuseIPDB",
+        bool,
+    ),
+    "ABUSEIPDB_API_KEY": (
+        os.getenv("ABUSEIPDB_API_KEY", ""),
+        "API-ключ AbuseIPDB v2",
+        str,
+    ),
+    "SCRAPER_GATE_ABUSEIPDB_DAILY_LIMIT": (
+        int(os.getenv("SCRAPER_GATE_ABUSEIPDB_DAILY_LIMIT", "800")),
+        "Дневной лимит запросов к AbuseIPDB API",
+        int,
+    ),
+    "SCRAPER_GATE_IP_WINDOW_SEC": (
+        int(os.getenv("SCRAPER_GATE_IP_WINDOW_SEC", "300")),
+        "Окно подсчёта уникальных URL с одного IP (сек)",
+        int,
+    ),
+    "SCRAPER_GATE_IP_BURST_WINDOW_SEC": (
+        int(os.getenv("SCRAPER_GATE_IP_BURST_WINDOW_SEC", "30")),
+        "Короткое окно всплеска запросов с одного IP (сек)",
+        int,
+    ),
+    "SCRAPER_GATE_IP_BURST_WARN": (
+        int(os.getenv("SCRAPER_GATE_IP_BURST_WARN", "20")),
+        "Порог всплеска запросов (+25 к подозрительности)",
+        int,
+    ),
+    "SCRAPER_GATE_IP_BURST_HIGH": (
+        int(os.getenv("SCRAPER_GATE_IP_BURST_HIGH", "40")),
+        "Высокий порог всплеска запросов (+45 к подозрительности)",
+        int,
+    ),
+    "SCRAPER_GATE_SEARCH_WINDOW_SEC": (
+        int(os.getenv("SCRAPER_GATE_SEARCH_WINDOW_SEC", "120")),
+        "Окно подсчёта поисковых запросов (сек)",
+        int,
+    ),
+    "SCRAPER_GATE_SEARCH_WARN": (
+        int(os.getenv("SCRAPER_GATE_SEARCH_WARN", "12")),
+        "Порог частых поисковых запросов (+25 к подозрительности)",
+        int,
+    ),
+    "SCRAPER_GATE_SEARCH_HIGH": (
+        int(os.getenv("SCRAPER_GATE_SEARCH_HIGH", "25")),
+        "Высокий порог поисковых запросов (+45 к подозрительности)",
+        int,
+    ),
+    "SCRAPER_GATE_IP_UNIQUE_URLS_WARN": (
+        int(os.getenv("SCRAPER_GATE_IP_UNIQUE_URLS_WARN", "25")),
+        "Порог уникальных URL каталога с одного IP (+25 к подозрительности)",
+        int,
+    ),
+    "SCRAPER_GATE_IP_UNIQUE_URLS_HIGH": (
+        int(os.getenv("SCRAPER_GATE_IP_UNIQUE_URLS_HIGH", "45")),
+        "Высокий порог уникальных URL каталога с одного IP (+45 к подозрительности)",
+        int,
+    ),
+    "SCRAPER_GATE_IP_TTL_MINUTES": (
+        int(os.getenv("SCRAPER_GATE_IP_TTL_MINUTES", "360")),
+        "TTL авто-гейта для отдельного IP (мин)",
+        int,
+    ),
+    "SCRAPER_GATE_SUBNET_WINDOW_SEC": (
+        int(os.getenv("SCRAPER_GATE_SUBNET_WINDOW_SEC", "600")),
+        "Окно агрегации подсети /24 (/48) (сек)",
+        int,
+    ),
+    "SCRAPER_GATE_SUBNET_MIN_IPS": (
+        int(os.getenv("SCRAPER_GATE_SUBNET_MIN_IPS", "4")),
+        "Мин. число разных анонимных IP в подсети для эскалации",
+        int,
+    ),
+    "SCRAPER_GATE_SUBNET_MAX_UNIQUE_URLS": (
+        int(os.getenv("SCRAPER_GATE_SUBNET_MAX_UNIQUE_URLS", "40")),
+        "Порог уникальных URL по подсети",
+        int,
+    ),
+    "SCRAPER_GATE_SUBNET_MAX_REQS": (
+        int(os.getenv("SCRAPER_GATE_SUBNET_MAX_REQS", "80")),
+        "Порог общего числа запросов по подсети",
+        int,
+    ),
+    "SCRAPER_GATE_SUBNET_CGNAT_AUTH_USERS": (
+        int(os.getenv("SCRAPER_GATE_SUBNET_CGNAT_AUTH_USERS", "3")),
+        "CGNAT-демпфер: не автоблокировать подсеть, если в ней за час было >= N авторизованных юзеров",
+        int,
+    ),
+    "SCRAPER_GATE_SUBNET_SCORE": (
+        int(os.getenv("SCRAPER_GATE_SUBNET_SCORE", "40")),
+        "Баллы подозрительности за аномальную подсеть",
+        int,
+    ),
+    "SCRAPER_GATE_SUBNET_TTL_MINUTES": (
+        int(os.getenv("SCRAPER_GATE_SUBNET_TTL_MINUTES", "720")),
+        "TTL авто-гейта для подсети /24 (/48) (мин)",
+        int,
+    ),
+    "SCRAPER_GATE_CUSTOM_HOSTING_ASNS": (
+        os.getenv("SCRAPER_GATE_CUSTOM_HOSTING_ASNS", ""),
+        "Дополнительные Hosting ASN (через запятую или с новой строки, например AS45102)",
+        "textarea",
+    ),
+    "SCRAPER_GATE_ALLOWED_ASNS": (
+        os.getenv("SCRAPER_GATE_ALLOWED_ASNS", ""),
+        "Белый список ASN (не считать хостингом, через запятую или с новой строки)",
+        "textarea",
+    ),
 }
 
 CONSTANCE_CONFIG_FIELDSETS = {
@@ -1100,6 +1275,43 @@ CONSTANCE_CONFIG_FIELDSETS = {
         ],
         "collapse": True,
     },
+    "Защита от скрапинга (Scoring & Auth-Wall)": {
+        "fields": [
+            "SCRAPER_GATE_MODE",
+            "SCRAPER_GATE_CAPTCHA_THRESHOLD",
+            "SCRAPER_GATE_AUTH_THRESHOLD",
+            "SCRAPER_GATE_CAPTCHA_PASS_MINUTES",
+            "SCRAPER_GATE_ASN_HOSTING_ENABLED",
+            "SCRAPER_GATE_ASN_HOSTING_SCORE",
+            "SCRAPER_GATE_ASN_KEYWORD_HEURISTIC",
+            "SCRAPER_GATE_BEHAVIORAL_ENABLED",
+            "SCRAPER_GATE_VERIFY_SEARCH_BOTS",
+            "SCRAPER_GATE_API_ENABLED",
+            "SCRAPER_GATE_ABUSEIPDB_ENABLED",
+            "ABUSEIPDB_API_KEY",
+            "SCRAPER_GATE_ABUSEIPDB_DAILY_LIMIT",
+            "SCRAPER_GATE_IP_WINDOW_SEC",
+            "SCRAPER_GATE_IP_BURST_WINDOW_SEC",
+            "SCRAPER_GATE_IP_BURST_WARN",
+            "SCRAPER_GATE_IP_BURST_HIGH",
+            "SCRAPER_GATE_SEARCH_WINDOW_SEC",
+            "SCRAPER_GATE_SEARCH_WARN",
+            "SCRAPER_GATE_SEARCH_HIGH",
+            "SCRAPER_GATE_IP_UNIQUE_URLS_WARN",
+            "SCRAPER_GATE_IP_UNIQUE_URLS_HIGH",
+            "SCRAPER_GATE_IP_TTL_MINUTES",
+            "SCRAPER_GATE_SUBNET_WINDOW_SEC",
+            "SCRAPER_GATE_SUBNET_MIN_IPS",
+            "SCRAPER_GATE_SUBNET_MAX_UNIQUE_URLS",
+            "SCRAPER_GATE_SUBNET_MAX_REQS",
+            "SCRAPER_GATE_SUBNET_CGNAT_AUTH_USERS",
+            "SCRAPER_GATE_SUBNET_SCORE",
+            "SCRAPER_GATE_SUBNET_TTL_MINUTES",
+            "SCRAPER_GATE_CUSTOM_HOSTING_ASNS",
+            "SCRAPER_GATE_ALLOWED_ASNS",
+        ],
+        "collapse": True,
+    },
 }
 
 # media path
@@ -1158,6 +1370,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.core.middleware.ScraperGateMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     'django_user_agents.middleware.UserAgentMiddleware',

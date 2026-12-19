@@ -1119,3 +1119,84 @@ def terminate_session(request, session_pk):
     user_session.delete()
     messages.success(request, "Сеанс успешно завершен.")
     return redirect("settings_security")
+
+
+def verify_human(request):
+    from captcha.models import CaptchaStore
+    from django.core.cache import cache
+    from django.middleware.csrf import get_token
+    from django.urls import reverse
+    from django.utils import translation
+    from apps.core.middleware import _get_or_create_ip_captcha_key, render_gate_template
+    from apps.core.utils import get_safe_redirect_url
+    from apps.user.services import lunapassport as passport_svc
+    from apps.user.services.scraper_gate import (
+        CAPTCHA_PASS_COOKIE_NAME,
+        ScraperGateService,
+        build_captcha_pass_token,
+    )
+
+    next_raw = request.POST.get("next") or request.GET.get("next") or "/index.php"
+    next_url = get_safe_redirect_url(request, next_raw, fallback="/index.php")
+    ip = get_client_ip(request) or ""
+
+    if request.method != "POST":
+        return redirect(next_url)
+
+    captcha_0 = (request.POST.get("captcha_0") or "").strip()
+    captcha_1 = (request.POST.get("captcha_1") or "").strip().lower()
+
+    valid_captcha = False
+    if captcha_0 and captcha_1:
+        store = CaptchaStore.objects.filter(
+            hashkey=captcha_0,
+            expiration__gt=timezone.now(),
+        ).first()
+        if store is not None:
+            if store.response.lower() == captcha_1:
+                valid_captcha = True
+            store.delete()
+
+    cache_key = f"sg:capkey:{ip}"
+    try:
+        cache.delete(cache_key)
+    except Exception:
+        pass
+
+    if valid_captcha:
+        cfg = ScraperGateService.get_config()
+        response = redirect(next_url)
+        if cfg.captcha_pass_minutes > 0 and ip:
+            token = build_captcha_pass_token(request, ip)
+            response.set_cookie(
+                CAPTCHA_PASS_COOKIE_NAME,
+                token,
+                max_age=cfg.captcha_pass_minutes * 60,
+                httponly=True,
+                samesite="Lax",
+                secure=request.is_secure(),
+            )
+        return response
+
+    new_key = _get_or_create_ip_captcha_key(ip) if ip else CaptchaStore.generate_key()
+    passport_on = False
+    try:
+        passport_on = passport_svc.is_enabled()
+    except Exception:
+        pass
+
+    return render_gate_template(
+        "captcha_gate.html",
+        {
+            "LANGUAGE_CODE": translation.get_language() or "ru",
+            "csrf_token": get_token(request),
+            "next": next_url,
+            "captcha_key": new_key,
+            "captcha_image_url": reverse("captcha-image", kwargs={"key": new_key}),
+            "lunapassport_enabled": passport_on,
+            "admin_email": getattr(settings, "ADMIN_EMAIL", ""),
+            "error_message": _("Неверный код с картинки. Попробуйте ещё раз."),
+        },
+        status=403,
+        gate_tag="captcha",
+    )

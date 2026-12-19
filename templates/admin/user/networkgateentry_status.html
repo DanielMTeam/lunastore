@@ -1,0 +1,42 @@
+{% load i18n %}
+<div class="info_splash luna-sg-status">
+    <div class="info_icon_small"></div>
+    <div class="splash_text luna-sg-status-text">
+        <div>
+            <strong>Состояние анти-скрапинг защиты (Auth-Wall &amp; Scoring):</strong>
+            Режим:
+            {% if scraper_gate_status.mode == "enforce" %}
+                <span class="luna-sg-badge luna-sg-badge-ok">enforce</span>
+            {% elif scraper_gate_status.mode == "shadow" %}
+                <span class="luna-sg-badge luna-sg-badge-warn">shadow</span>
+            {% else %}
+                <span class="luna-sg-badge luna-sg-badge-neutral">{{ scraper_gate_status.mode }}</span>
+            {% endif %}
+            | Пороги: капча <strong>{{ scraper_gate_status.captcha_threshold }}%</strong> / вход <strong>{{ scraper_gate_status.auth_threshold }}%</strong>
+            | ASN MMDB:
+            {% if scraper_gate_status.asn_db.loaded %}
+                <span class="luna-sg-badge luna-sg-badge-ok">загружена</span>
+            {% elif scraper_gate_status.asn_db.exists %}
+                <span class="luna-sg-badge luna-sg-badge-warn">ошибка чтения</span>
+            {% else %}
+                <span class="luna-sg-badge luna-sg-badge-warn">нет файла</span>
+                <code class="luna-sg-code">{{ scraper_gate_status.asn_db.path }}</code>
+            {% endif %}
+            | TRUSTED_PROXIES:
+            {% if scraper_gate_status.trusted_proxies_count %}
+                <span class="luna-sg-badge luna-sg-badge-ok">{{ scraper_gate_status.trusted_proxies_count }}</span>
+            {% else %}
+                <span class="luna-sg-badge luna-sg-badge-err">не задано</span>
+            {% endif %}
+            | AbuseIPDB сегодня: <strong>{{ scraper_gate_status.abuse_quota_used }}/{{ scraper_gate_status.abuse_quota_limit }}</strong>
+        </div>
+        <div class="luna-sg-status-row">
+            Ваш текущий IP: <code class="luna-sg-code">{{ scraper_gate_status.admin_ip|default:"unknown" }}</code>
+            {% if scraper_gate_status.admin_asn %}
+                <span class="luna-sg-badge luna-sg-badge-neutral">AS{{ scraper_gate_status.admin_asn }}</span>
+                <span>{{ scraper_gate_status.admin_asn_org }}</span>
+            {% endif %}
+        </div>
+    </div>
+    <div style="clear: both;"></div>
+</div>

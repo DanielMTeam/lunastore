@@ -26,9 +26,11 @@ from .models import (
     DevRequestsModel,
     InviteToken,
     LunaPassportLink,
+    NetworkGateEntry,
     NoSpamEvent,
     NoSpamRule,
     OIDCIdentity,
+    ScraperGateEvent,
     User,
     UserActivityLog,
     UserBan,
@@ -646,3 +648,126 @@ class OIDCIdentityAdmin(LunaModelAdmin):
         return request.user.is_superuser
 
     has_add_permission = has_change_permission = has_delete_permission = has_view_permission
+
+
+@admin.register(NetworkGateEntry)
+class NetworkGateEntryAdmin(LunaModelAdmin):
+    list_display = (
+        "target_type",
+        "target_value",
+        "action",
+        "source",
+        "is_active",
+        "expires_at",
+        "escalation_level",
+        "hit_count",
+        "created_at",
+    )
+    list_filter = ("action", "target_type", "source", "is_active", "created_at")
+    search_fields = ("target_value", "reason")
+    actions = ("convert_to_allowlist", "activate_entries", "deactivate_entries")
+    list_before_template = "admin/user/networkgateentry_status.html"
+
+    def changelist_view(self, request, extra_context=None):
+        from django.conf import settings as dj_settings
+        from apps.core.utils import get_client_ip
+        from apps.user.services.abuseipdb import get_daily_quota_usage
+        from apps.user.services.asn import get_asn_db_status, lookup_asn
+        from apps.user.services.scraper_gate import ScraperGateService
+
+        cfg = ScraperGateService.get_config()
+        admin_ip = get_client_ip(request)
+        admin_asn_info = lookup_asn(admin_ip) if admin_ip else None
+        trusted_proxies = getattr(dj_settings, "TRUSTED_PROXIES", []) or []
+
+        context = dict(extra_context or {})
+        context["scraper_gate_status"] = {
+            "mode": cfg.mode,
+            "captcha_threshold": cfg.captcha_threshold,
+            "auth_threshold": cfg.auth_threshold,
+            "asn_db": get_asn_db_status(),
+            "trusted_proxies_count": len(trusted_proxies),
+            "abuse_quota_used": get_daily_quota_usage(),
+            "abuse_quota_limit": cfg.abuseipdb_daily_limit,
+            "admin_ip": admin_ip,
+            "admin_asn": admin_asn_info.asn if admin_asn_info else None,
+            "admin_asn_org": admin_asn_info.org if admin_asn_info else "",
+        }
+        return super().changelist_view(request, extra_context=context)
+
+    @admin.action(description="Перевести в белый список (Allowlist)")
+    def convert_to_allowlist(self, request, queryset):
+        from apps.user.services.scraper_gate import ScraperGateService
+
+        converted = 0
+        for entry in queryset:
+            allow_obj, created = NetworkGateEntry.objects.update_or_create(
+                target_type=entry.target_type,
+                target_value=entry.target_value,
+                action=NetworkGateEntry.Action.ALLOW,
+                defaults={
+                    "source": NetworkGateEntry.Source.MANUAL,
+                    "is_active": True,
+                    "expires_at": None,
+                    "reason": f"Allowlisted from {entry.source}: {entry.reason}"[:255],
+                },
+            )
+            if entry.pk != allow_obj.pk:
+                entry.is_active = False
+                entry.save(update_fields=["is_active", "updated_at"])
+            converted += 1
+        ScraperGateService.invalidate_rules_cache()
+        self.message_user(request, f"Переведено в белый список: {converted}", level=messages.SUCCESS)
+
+    @admin.action(description="Активировать выбранные правила")
+    def activate_entries(self, request, queryset):
+        from apps.user.services.scraper_gate import ScraperGateService
+
+        updated = queryset.update(is_active=True)
+        ScraperGateService.invalidate_rules_cache()
+        self.message_user(request, f"Активировано правил: {updated}", level=messages.SUCCESS)
+
+    @admin.action(description="Деактивировать выбранные правила")
+    def deactivate_entries(self, request, queryset):
+        from apps.user.services.scraper_gate import ScraperGateService
+
+        updated = queryset.update(is_active=False)
+        ScraperGateService.invalidate_rules_cache()
+        self.message_user(request, f"Деактивировано правил: {updated}", level=messages.SUCCESS)
+
+
+@admin.register(ScraperGateEvent)
+class ScraperGateEventAdmin(LunaModelAdmin):
+    list_display = (
+        "created_at",
+        "mode",
+        "decision",
+        "score",
+        "ip",
+        "subnet",
+        "asn",
+        "country_code",
+        "trigger_type",
+        "path",
+    )
+    list_filter = ("mode", "decision", "trigger_type", "country_code", "created_at")
+    search_fields = ("ip", "subnet", "asn_org", "path", "user_agent")
+    readonly_fields = (
+        "created_at",
+        "mode",
+        "decision",
+        "score",
+        "ip",
+        "subnet",
+        "asn",
+        "asn_org",
+        "country_code",
+        "trigger_type",
+        "path",
+        "user_agent",
+        "entry",
+        "details",
+    )
+
+    def has_add_permission(self, request):
+        return False

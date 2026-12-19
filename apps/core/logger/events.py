@@ -1468,3 +1468,45 @@ class TelegramLogger:
             links=[Link(t(gettext_noop("TG_LOG_LINK_OPEN_ADMIN"), active_lang), admin_index)],
             hashtags=["system", "test"],
         )
+
+    @classmethod
+    def scraper_gate_triggered(
+        cls,
+        *,
+        target_type: str,
+        target_value: str,
+        source: str,
+        score: int,
+        reason: str = "",
+        ttl_minutes: int = 0,
+        lang: str | None = None,
+    ) -> bool:
+        if not is_category_enabled("security"):
+            return False
+        target_key = _cache_key("tg_sg_target", target_type, target_value)
+        if not cache.add(target_key, True, timeout=900):
+            return False
+        if not _bump_rate_bucket("tg_sg_burst", limit=5, ttl=60):
+            return False
+
+        fields = [
+            Field("Цель", f"{target_type}:{target_value}", monospace=True),
+            Field("Источник", source, monospace=True),
+            Field("Подозрительность", f"{score}%"),
+        ]
+        if ttl_minutes > 0:
+            fields.append(Field("TTL", f"{ttl_minutes} мин"))
+
+        msg = build_message(
+            icon="🛡️",
+            title="Анти-скрапинг: сработала автоматическая защита",
+            fields=fields,
+            quote=reason or None,
+            quote_label="Причина" if reason else None,
+            links=[
+                Link("Правила гейта", build_admin_changelist_url("user", "networkgateentry")),
+                Link("События", build_admin_changelist_url("user", "scrapergateevent")),
+            ],
+            hashtags=["security", "scraper_gate", source],
+        )
+        return _dispatch("security", msg)

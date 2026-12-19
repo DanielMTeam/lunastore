@@ -1,10 +1,12 @@
 import datetime
 import hashlib
+import ipaddress
 import re
 import uuid
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser, UserManager
+from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils import timezone
 from django.utils.crypto import get_random_string
@@ -466,3 +468,147 @@ class OIDCIdentity(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["issuer", "subject"], name="unique_oidc_identity"),
         ]
+
+
+class NetworkGateEntry(models.Model):
+    class TargetType(models.TextChoices):
+        IP = "ip", "IP адрес"
+        CIDR = "cidr", "Подсеть (CIDR)"
+        ASN = "asn", "ASN"
+        COUNTRY = "country", "Код страны"
+
+    class Action(models.TextChoices):
+        ALLOW = "allow", "Белый список (пропускать)"
+        REQUIRE_CAPTCHA = "require_captcha", "Требовать капчу (50%+)"
+        REQUIRE_AUTH = "require_auth", "Требовать авторизацию (70%+)"
+        BLOCK = "block", "Жёсткий блок (403)"
+
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Вручную"
+        AUTO_IP = "auto_ip", "Авто (IP)"
+        AUTO_SUBNET = "auto_subnet", "Авто (подсеть)"
+        AUTO_ASN = "auto_asn", "Авто (ASN)"
+
+    target_type = models.CharField(
+        "Тип цели",
+        max_length=16,
+        choices=TargetType.choices,
+        db_index=True,
+    )
+    target_value = models.CharField("Значение цели", max_length=64, db_index=True)
+    action = models.CharField(
+        "Действие",
+        max_length=24,
+        choices=Action.choices,
+        default=Action.REQUIRE_AUTH,
+    )
+    source = models.CharField(
+        "Источник",
+        max_length=24,
+        choices=Source.choices,
+        default=Source.MANUAL,
+    )
+    is_active = models.BooleanField("Активно", default=True, db_index=True)
+    expires_at = models.DateTimeField("Истекает", null=True, blank=True, db_index=True)
+    hit_count = models.PositiveIntegerField("Срабатываний", default=0)
+    escalation_level = models.PositiveSmallIntegerField("Уровень эскалации", default=1)
+    reason = models.CharField("Причина", max_length=255, blank=True, default="")
+    meta = models.JSONField("Метаданные", default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Правило сетевого гейта"
+        verbose_name_plural = "Правила сетевого гейта"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["target_type", "target_value", "action"],
+                name="unique_network_gate_entry",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["is_active", "expires_at"]),
+            models.Index(fields=["target_type", "target_value"]),
+        ]
+
+    @classmethod
+    def normalize_target(cls, target_type: str, target_value: str) -> str:
+        raw = str(target_value or "").strip()
+        if not raw:
+            raise ValidationError("Значение цели не может быть пустым.")
+        if target_type == cls.TargetType.IP:
+            try:
+                return str(ipaddress.ip_address(raw))
+            except ValueError as exc:
+                raise ValidationError(f"Некорректный IP адрес: {raw}") from exc
+        if target_type == cls.TargetType.CIDR:
+            try:
+                return str(ipaddress.ip_network(raw, strict=False))
+            except ValueError as exc:
+                raise ValidationError(f"Некорректная CIDR подсеть: {raw}") from exc
+        if target_type == cls.TargetType.ASN:
+            cleaned = re.sub(r"^AS", "", raw, flags=re.IGNORECASE).strip()
+            if not cleaned.isdigit() or int(cleaned) <= 0:
+                raise ValidationError(f"Некорректный ASN (ожидается число, например 45102 или AS45102): {raw}")
+            return str(int(cleaned))
+        if target_type == cls.TargetType.COUNTRY:
+            cleaned = raw.upper()
+            if len(cleaned) != 2 or not cleaned.isalpha():
+                raise ValidationError(f"Некорректный 2-буквенный код страны ISO: {raw}")
+            return cleaned
+        return raw
+
+    def clean(self) -> None:
+        super().clean()
+        self.target_value = self.normalize_target(self.target_type, self.target_value)
+
+    def save(self, *args, **kwargs):
+        self.target_value = self.normalize_target(self.target_type, self.target_value)
+        return super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.target_type}:{self.target_value} -> {self.action}"
+
+
+class ScraperGateEvent(models.Model):
+    class Decision(models.TextChoices):
+        ALLOW = "allow", "Пропущен"
+        CAPTCHA = "captcha", "Капча (50%+)"
+        AUTH_WALL = "auth_wall", "Требуется вход (70%+)"
+        BLOCK = "block", "Блокировка (403)"
+
+    ip = models.GenericIPAddressField(db_index=True)
+    subnet = models.CharField("Подсеть", max_length=64, blank=True, default="", db_index=True)
+    asn = models.PositiveIntegerField("ASN", null=True, blank=True, db_index=True)
+    asn_org = models.CharField("Организация ASN", max_length=255, blank=True, default="")
+    country_code = models.CharField("Страна", max_length=8, blank=True, default="")
+    score = models.PositiveSmallIntegerField("Подозрительность", default=0)
+    decision = models.CharField(
+        "Решение",
+        max_length=24,
+        choices=Decision.choices,
+        default=Decision.ALLOW,
+        db_index=True,
+    )
+    trigger_type = models.CharField("Триггер", max_length=64, blank=True, default="", db_index=True)
+    mode = models.CharField("Режим", max_length=16, default="shadow")
+    path = models.CharField("Путь", max_length=255, blank=True, default="")
+    user_agent = models.CharField("User-Agent", max_length=255, blank=True, default="")
+    entry = models.ForeignKey(
+        NetworkGateEntry,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="events",
+    )
+    details = models.JSONField("Детали", default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Событие анти-скрапинга"
+        verbose_name_plural = "События анти-скрапинга"
+
+    def __str__(self) -> str:
+        return f"[{self.mode}] {self.ip} ({self.score}%) -> {self.decision}"

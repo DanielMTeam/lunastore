@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from constance import config
 from django.conf import settings
-from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle, UserRateThrottle
+from rest_framework.throttling import AnonRateThrottle, BaseThrottle, SimpleRateThrottle, UserRateThrottle
 
 from apps.core.utils import get_client_ip
 
@@ -116,6 +116,34 @@ class ReviewWriteUserRateThrottle(RealIPMixin, UserRateThrottle):
         return super().allow_request(request, view)
 
 
+# anti-scraper gate for anonymous API calls (runs after CustomJWTAuthentication)
+class ScraperGateAPIThrottle(RealIPMixin, BaseThrottle):
+    def allow_request(self, request: Any, view: Any) -> bool:
+        user = getattr(request, "user", None)
+        ip = get_client_ip(request)
+        if not ip:
+            return True
+
+        from apps.user.services.scraper_gate import ScraperGateService, is_non_routable_ip
+
+        if is_non_routable_ip(ip):
+            return True
+
+        if user is not None and user.is_authenticated:
+            ScraperGateService.mark_authenticated_subnet(ip, user.pk)
+            return True
+
+        cfg = ScraperGateService.get_config()
+        if cfg.mode != "enforce" or not cfg.api_enabled:
+            return True
+
+        decision = ScraperGateService.evaluate(request, ip=ip, cfg=cfg)
+        return not decision.should_block_or_gate
+
+    def wait(self) -> Optional[float]:
+        return 60.0
+
+
 # per-ip review write throttle
 class ReviewWriteIPRateThrottle(RealIPMixin, SimpleRateThrottle):
     scope = "review_write_ip"
@@ -130,3 +158,31 @@ class ReviewWriteIPRateThrottle(RealIPMixin, SimpleRateThrottle):
         if not is_api_throttle_enabled():
             return True
         return super().allow_request(request, view)
+
+
+# anti-scraper gate for anonymous API calls (runs after CustomJWTAuthentication)
+class ScraperGateAPIThrottle(RealIPMixin, BaseThrottle):
+    def allow_request(self, request: Any, view: Any) -> bool:
+        user = getattr(request, "user", None)
+        ip = get_client_ip(request)
+        if not ip:
+            return True
+
+        from apps.user.services.scraper_gate import ScraperGateService, is_non_routable_ip
+
+        if is_non_routable_ip(ip):
+            return True
+
+        if user is not None and user.is_authenticated:
+            ScraperGateService.mark_authenticated_subnet(ip, user.pk)
+            return True
+
+        cfg = ScraperGateService.get_config()
+        if cfg.mode != "enforce" or not cfg.api_enabled:
+            return True
+
+        decision = ScraperGateService.evaluate(request, ip=ip, cfg=cfg)
+        return not decision.should_block_or_gate
+
+    def wait(self) -> Optional[float]:
+        return 60.0

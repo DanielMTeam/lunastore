@@ -35,6 +35,8 @@ MODEL_KEYS: dict[str, str] = {
     "invitetoken": gettext_noop("TG_LOG_MODEL_INVITETOKEN"),
     "nospamrule": gettext_noop("TG_LOG_MODEL_NOSPAMRULE"),
     "nospamevent": gettext_noop("TG_LOG_MODEL_NOSPAMEVENT"),
+    "networkgateentry": gettext_noop("TG_LOG_MODEL_NETWORKGATEENTRY"),
+    "scrapergateevent": gettext_noop("TG_LOG_MODEL_SCRAPERGATEEVENT"),
     "lunapassportlink": gettext_noop("TG_LOG_MODEL_LUNAPASSPORTLINK"),
     "oidcidentity": gettext_noop("TG_LOG_MODEL_OIDCIDENTITY"),
     "useractivitylog": gettext_noop("TG_LOG_MODEL_USERACTIVITYLOG"),
