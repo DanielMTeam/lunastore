@@ -21,11 +21,15 @@
     }
     #wp-manifest-status,
     #dep-status {
-        display: inline-block;
+        display: block;
         max-width: 100%;
+        margin-top: 4px;
         overflow-wrap: anywhere;
         word-break: break-word;
-        vertical-align: middle;
+    }
+    #wp-manifest-status:empty,
+    #dep-status:empty {
+        display: none;
     }
     #wp-manifest-deps-hint .dep-suggest-group {
         margin-top: 6px;
@@ -109,7 +113,7 @@
                        accept=".appx,.appxbundle,.msix,.msixbundle,.xap"
                        style="position: absolute; left: -9999px;">
             </label>
-            <span id="wp-manifest-status" class="pref_warn_label" style="margin-left: 8px;"></span>
+            <span id="wp-manifest-status" class="pref_warn_label"></span>
         </div>
         <div id="wp-manifest-deps-hint" class="info_splash_noicon" style="display: none; margin-top: 6px;"></div>
 
@@ -131,7 +135,7 @@
             <button type="button" id="dep-add-btn" class="action_button">
                 {% trans "PAGE_DIST_FORM_DEP_CHECK_ADD" %}
             </button>
-            <span id="dep-status" class="pref_warn_label" style="margin-left: 8px;"></span>
+            <span id="dep-status" class="pref_warn_label"></span>
         </div>
         <div id="dep-app-picker" style="display: none; margin-top: 6px; padding: 8px; border: 1px solid #b5c7e3; background: #fff;"></div>
         <div id="dep-list" style="margin-top: 8px;"></div>

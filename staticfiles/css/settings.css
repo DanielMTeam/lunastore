@@ -42,6 +42,7 @@
 .action_button#delete_dist {
     border: 1px solid #e67a7a;
     background: #b62822 !important;
+    color: #fff !important;
 }
 
 .pref_pad {
