@@ -55,6 +55,30 @@
             width: 100% !important;
             box-sizing: border-box;
         }
+
+        .dist-actions-cell .dist-delete-form {
+            display: inline-block;
+            *display: inline;
+            *zoom: 1;
+            margin: 2px 3px;
+            vertical-align: middle;
+        }
+
+        .dist-actions-cell .dist-action-btn {
+            display: inline-block;
+            *display: inline;
+            *zoom: 1;
+            margin: 2px 3px;
+            line-height: 1.2;
+            font-family: inherit;
+            white-space: nowrap;
+            vertical-align: middle;
+            cursor: pointer;
+        }
+
+        .dist-actions-cell .dist-delete-form .dist-action-btn {
+            margin: 0;
+        }
     </style>
 
     <div class="tabs">
@@ -100,11 +124,11 @@
                             <tr>
                                 <td>{{ dist.version }} — {% for platform in dist.platforms %}{{ platform }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
                                 <td>{{ dist.published }}</td>
-                                <td>
-                                    <a class="action_button" href="{{ dist.edit_url }}">{% trans "PAGE_ADMIN_APP_DIST_ACTION_EDIT" %}</a>
-                                    <form method="post" action="{{ dist.delete_url }}" style="display: inline-block; margin-left: 10px;">
+                                <td class="dist-actions-cell">
+                                    <a class="action_button dist-action-btn" href="{{ dist.edit_url }}">{% trans "PAGE_ADMIN_APP_DIST_ACTION_EDIT" %}</a>
+                                    <form method="post" action="{{ dist.delete_url }}" class="dist-delete-form">
                                         {% csrf_token %}
-                                        <button type="submit" class="action_button" id="delete_dist">{% trans "PAGE_ADMIN_APP_DIST_ACTION_DELETE" %}</button>
+                                        <button type="submit" class="action_button dist-action-btn" id="delete_dist">{% trans "PAGE_ADMIN_APP_DIST_ACTION_DELETE" %}</button>
                                     </form>
                                 </td>
                             </tr>

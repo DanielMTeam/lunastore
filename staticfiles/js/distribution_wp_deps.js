@@ -760,12 +760,12 @@
                 }
             }
 
-            var html = "<div><strong>" + prefix + "</strong>";
+            var html = "<div><strong>" + prefix + "</strong></div>";
             if (matchedGroups.length >= 2 && unaddedTopMatches.length > 0 && selectedDeps.length < maxDeps) {
-                html += ' <button type="button" id="dep-suggest-add-all-btn" class="action_button dep-suggest-btn" style="margin-left: 6px; margin-right: 0;">' +
-                    escapeHtml(i18n.manifestDepsAddAll || "Add recommended") + "</button>";
+                html += '<div class="dep-suggest-actions">' +
+                    '<button type="button" id="dep-suggest-add-all-btn" class="action_button dep-suggest-btn dep-suggest-add-all-btn">' +
+                    escapeHtml(i18n.manifestDepsAddAll || "Add recommended") + "</button></div>";
             }
-            html += "</div>";
 
             var addLabel = escapeHtml(i18n.manifestDepsAdd || "+ Add");
             var addedLabel = escapeHtml(i18n.manifestDepsAdded || "Added");
