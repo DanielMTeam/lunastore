@@ -2128,6 +2128,21 @@ msgstr "マニフェストから検出:"
 msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"
 msgstr "マニフェスト内の依存関係（必要に応じて下に追加してください）:"
 
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_SEARCHING"
+msgstr "LunaStore で一致するビルドを検索中..."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADD"
+msgstr "+ 追加"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADDED"
+msgstr "追加済み"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_NOT_FOUND"
+msgstr "カタログに見つかりません:"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADD_ALL"
+msgstr "推奨を追加"
+
 msgid "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"
 msgstr "従来の .xap (WMAppManifest.xml) には PackageFamilyName 用の Publisher 情報がありません。必要に応じて手動で入力してください。"
 

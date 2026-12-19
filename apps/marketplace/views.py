@@ -894,6 +894,30 @@ def distribution_resolve(request):
     })
 
 
+@require_GET
+@login_required
+@ratelimit(key=get_ip_limit_key, rate="60/1m", block=True)
+def distribution_suggest_deps(request):
+    if getattr(request, "rate_limit_exceeded", False):
+        return JsonResponse({"valid": False, "error": str(_("ERROR_RATE_LIMIT_EXCEEDED"))}, status=429)
+
+    from apps.marketplace.services.distribution_metadata import (
+        parse_positive_int,
+        suggest_dependencies_for_manifest,
+    )
+
+    deps = request.GET.getlist("dep")
+    arch = (request.GET.get("arch") or "").strip()
+    exclude_dist_id = parse_positive_int((request.GET.get("exclude_dist_id") or "").strip())
+
+    suggestions = suggest_dependencies_for_manifest(
+        deps,
+        exclude_dist_id=exclude_dist_id,
+        architecture=arch,
+    )
+    return JsonResponse({"valid": True, "suggestions": suggestions})
+
+
 @login_required
 @require_modern_browser
 @ratelimit(key=get_ip_limit_key, rate='20/1m', block=True)

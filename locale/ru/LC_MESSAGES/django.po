@@ -4303,6 +4303,21 @@ msgstr "Определено из манифеста:"
 msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"
 msgstr "В манифесте указаны зависимости (при необходимости прикрепите их ниже):"
 
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_SEARCHING"
+msgstr "Поиск подходящих сборок в LunaStore..."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADD"
+msgstr "+ Добавить"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADDED"
+msgstr "Добавлено"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_NOT_FOUND"
+msgstr "Не найдено в каталоге:"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADD_ALL"
+msgstr "Добавить рекомендуемые"
+
 msgid "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"
 msgstr "В классическом .xap (WMAppManifest.xml) нет данных Publisher для PackageFamilyName — при необходимости укажите его вручную."
 

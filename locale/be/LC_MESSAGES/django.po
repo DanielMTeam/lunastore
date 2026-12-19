@@ -3731,6 +3731,21 @@ msgstr "Вызначана з маніфеста:"
 msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"
 msgstr "У маніфесце пазначаны залежнасці (пры неабходнасці прымацуйце іх ніжэй):"
 
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_SEARCHING"
+msgstr "Пошук падыходных зборак у LunaStore..."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADD"
+msgstr "+ Дадаць"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADDED"
+msgstr "Дададзена"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_NOT_FOUND"
+msgstr "Не знойдзена ў каталогу:"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADD_ALL"
+msgstr "Дадаць рэкамендаваныя"
+
 msgid "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"
 msgstr "У класічным .xap (WMAppManifest.xml) няма даных Publisher для PackageFamilyName — пры неабходнасці ўвядзіце яго ўручную."
 

@@ -376,24 +376,38 @@
             return { error: "NO_IDENTITY" };
         }
         var pfn = pkgName + "_" + computePublisherId(publisher);
+        var architecture = trimStr(identity.getAttribute("ProcessorArchitecture") || "").toLowerCase();
 
         var depNodes = doc.getElementsByTagName("PackageDependency");
         if (!depNodes.length && doc.getElementsByTagNameNS) {
             depNodes = doc.getElementsByTagNameNS("*", "PackageDependency");
         }
         var depNames = [];
+        var depSpecs = [];
         var seenDeps = {};
         for (var k = 0; k < depNodes.length; k++) {
             var depName = trimStr(depNodes[k].getAttribute("Name"));
-            if (depName && !seenDeps[depName]) {
-                seenDeps[depName] = true;
+            if (!depName) {
+                continue;
+            }
+            var depPublisher = depNodes[k].getAttribute("Publisher") || "";
+            var depPfn = depPublisher ? (depName + "_" + computePublisherId(depPublisher)) : "";
+            if (depPfn && !isValidPfn(depPfn)) {
+                depPfn = "";
+            }
+            var dedupKey = (depPfn || depName).toLowerCase();
+            if (!seenDeps[dedupKey] && depSpecs.length < 20) {
+                seenDeps[dedupKey] = true;
                 depNames.push(depName);
+                depSpecs.push({ name: depName, pfn: depPfn });
             }
         }
         return {
             result: {
                 pfn: pfn,
-                packageDependencies: depNames
+                architecture: architecture,
+                packageDependencies: depNames,
+                packageDependencySpecs: depSpecs
             }
         };
     }
@@ -694,6 +708,186 @@
             }
         }
 
+        var manifestSuggestions = [];
+        var suggestReqSeq = 0;
+
+        function renderPlainManifestDeps(names) {
+            if (!manifestDepsHint || !names || !names.length) {
+                return;
+            }
+            var prefix = escapeHtml(i18n.manifestDepsFound || "Manifest dependencies:");
+            manifestDepsHint.innerHTML = "<strong>" + prefix + "</strong> " + escapeHtml(names.join(", "));
+            manifestDepsHint.style.display = "";
+        }
+
+        function renderManifestSuggestions(loadingNames) {
+            if (!manifestDepsHint) {
+                return;
+            }
+            var prefix = escapeHtml(i18n.manifestDepsFound || "Manifest dependencies:");
+            if (loadingNames && loadingNames.length > 0) {
+                var searching = escapeHtml(i18n.manifestDepsSearching || "Searching matching builds...");
+                manifestDepsHint.innerHTML = "<strong>" + prefix + "</strong> " +
+                    escapeHtml(loadingNames.join(", ")) +
+                    '<div class="dep-suggest-not-found">' + searching + "</div>";
+                manifestDepsHint.style.display = "";
+                return;
+            }
+            if (!manifestSuggestions || !manifestSuggestions.length) {
+                manifestDepsHint.style.display = "none";
+                manifestDepsHint.innerHTML = "";
+                return;
+            }
+
+            var matchedGroups = [];
+            var unmatchedNames = [];
+            var lookupById = {};
+            var unaddedTopMatches = [];
+
+            for (var i = 0; i < manifestSuggestions.length; i++) {
+                var item = manifestSuggestions[i];
+                var matches = item.matches || [];
+                if (matches.length > 0) {
+                    matchedGroups.push(item);
+                    if (!hasDep(matches[0].id)) {
+                        unaddedTopMatches.push(matches[0]);
+                    }
+                    for (var m = 0; m < matches.length; m++) {
+                        lookupById[String(matches[m].id)] = matches[m];
+                    }
+                } else if (item.name) {
+                    unmatchedNames.push(item.name);
+                }
+            }
+
+            var html = "<div><strong>" + prefix + "</strong>";
+            if (matchedGroups.length >= 2 && unaddedTopMatches.length > 0 && selectedDeps.length < maxDeps) {
+                html += ' <button type="button" id="dep-suggest-add-all-btn" class="action_button dep-suggest-btn" style="margin-left: 6px; margin-right: 0;">' +
+                    escapeHtml(i18n.manifestDepsAddAll || "Add recommended") + "</button>";
+            }
+            html += "</div>";
+
+            var addLabel = escapeHtml(i18n.manifestDepsAdd || "+ Add");
+            var addedLabel = escapeHtml(i18n.manifestDepsAdded || "Added");
+
+            for (var g = 0; g < matchedGroups.length; g++) {
+                var group = matchedGroups[g];
+                html += '<div class="dep-suggest-group"><div><code>' + escapeHtml(group.name) + "</code></div>";
+                for (var j = 0; j < group.matches.length; j++) {
+                    var dep = group.matches[j];
+                    var already = hasDep(dep.id);
+                    var platformsText = (dep.platforms || []).join(", ");
+                    var safeUrl = isSafeUrl(dep.url) ? dep.url : "#";
+                    html += '<div class="dep-suggest-row">';
+                    if (already) {
+                        html += '<button type="button" class="action_button action_button_secondary dep-suggest-btn" disabled="disabled">' +
+                            addedLabel + "</button>";
+                    } else {
+                        html += '<button type="button" class="action_button dep-suggest-btn dep-suggest-add-btn" data-dep-id="' +
+                            escapeHtml(dep.id) + '">' + addLabel + "</button>";
+                    }
+                    html += '<a href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer"><strong>' +
+                        escapeHtml(dep.app_title) + "</strong></a> — " + escapeHtml(dep.version) +
+                        " (#" + escapeHtml(dep.id) + ")" +
+                        (platformsText ? " — " + escapeHtml(platformsText) : "") +
+                        "</div>";
+                }
+                html += "</div>";
+            }
+
+            if (unmatchedNames.length > 0) {
+                html += '<div class="dep-suggest-not-found">' +
+                    escapeHtml(i18n.manifestDepsNotFound || "Not found in catalog:") + " " +
+                    escapeHtml(unmatchedNames.join(", ")) + "</div>";
+            }
+
+            manifestDepsHint.innerHTML = html;
+            manifestDepsHint.style.display = "";
+
+            var addAllBtn = document.getElementById("dep-suggest-add-all-btn");
+            if (addAllBtn) {
+                addEvent(addAllBtn, "click", function () {
+                    var addedCount = 0;
+                    for (var u = 0; u < unaddedTopMatches.length; u++) {
+                        if (selectedDeps.length >= maxDeps) {
+                            setDepStatus(i18n.depTooMany || "Too many dependencies.", true);
+                            break;
+                        }
+                        if (!hasDep(unaddedTopMatches[u].id)) {
+                            selectedDeps.push(unaddedTopMatches[u]);
+                            addedCount += 1;
+                        }
+                    }
+                    if (addedCount > 0) {
+                        renderDependencies();
+                        setDepStatus(i18n.depAdded || "Added.", false);
+                    }
+                });
+            }
+
+            var btns = manifestDepsHint.getElementsByTagName("button");
+            for (var b = 0; b < btns.length; b++) {
+                (function (btn) {
+                    var depId = btn.getAttribute("data-dep-id");
+                    if (!depId) {
+                        return;
+                    }
+                    addEvent(btn, "click", function () {
+                        var candidate = lookupById[String(depId)];
+                        if (candidate) {
+                            addDependencyObject(candidate);
+                        }
+                    });
+                })(btns[b]);
+            }
+        }
+
+        function fetchManifestDependencySuggestions(depSpecs, architecture, fallbackNames) {
+            if (!manifestDepsHint) {
+                return;
+            }
+            if (!config.suggestDepsUrl) {
+                renderPlainManifestDeps(fallbackNames);
+                return;
+            }
+            var xhr = createXhr();
+            if (!xhr) {
+                renderPlainManifestDeps(fallbackNames);
+                return;
+            }
+            var reqSeq = ++suggestReqSeq;
+            renderManifestSuggestions(fallbackNames);
+
+            var queryParts = [];
+            for (var i = 0; i < depSpecs.length; i++) {
+                queryParts.push("dep=" + encodeURIComponent(depSpecs[i].pfn || depSpecs[i].name));
+            }
+            if (architecture) {
+                queryParts.push("arch=" + encodeURIComponent(architecture));
+            }
+            if (config.excludeDistId) {
+                queryParts.push("exclude_dist_id=" + encodeURIComponent(config.excludeDistId));
+            }
+
+            xhr.open("GET", config.suggestDepsUrl + "?" + queryParts.join("&"), true);
+            xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+            xhr.onreadystatechange = function () {
+                if (xhr.readyState !== 4 || reqSeq !== suggestReqSeq) {
+                    return;
+                }
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    var resp = parseJsonSafe(xhr.responseText, null);
+                    if (resp && resp.valid && resp.suggestions && resp.suggestions.length > 0) {
+                        manifestSuggestions = resp.suggestions;
+                        renderManifestSuggestions();
+                        return;
+                    }
+                }
+                renderPlainManifestDeps(fallbackNames);
+            };
+            xhr.send(null);
+        }
+
         function runManifestExtraction(file) {
             if (!file) {
                 return;
@@ -702,6 +896,8 @@
             if (!/\.(appx|appxbundle|msix|msixbundle|xap)$/.test(lowerName)) {
                 return;
             }
+            suggestReqSeq += 1;
+            manifestSuggestions = [];
             if (manifestStatus) {
                 manifestStatus.innerHTML = escapeHtml(i18n.manifestReading || "...");
             }
@@ -719,11 +915,14 @@
                     manifestStatus.innerHTML = '<span style="color: #1f7a1f;">' +
                         escapeHtml((i18n.manifestExtracted || "Extracted:") + " " + result.pfn) + "</span>";
                 }
-                if (manifestDepsHint && result.packageDependencies && result.packageDependencies.length > 0) {
-                    var prefix = escapeHtml(i18n.manifestDepsFound || "Manifest dependencies:");
-                    manifestDepsHint.innerHTML = "<strong>" + prefix + "</strong> " +
-                        escapeHtml(result.packageDependencies.join(", "));
-                    manifestDepsHint.style.display = "";
+                if (manifestDepsHint && result.packageDependencySpecs && result.packageDependencySpecs.length > 0) {
+                    fetchManifestDependencySuggestions(
+                        result.packageDependencySpecs,
+                        result.architecture || "",
+                        result.packageDependencies || []
+                    );
+                } else if (manifestDepsHint && result.packageDependencies && result.packageDependencies.length > 0) {
+                    renderPlainManifestDeps(result.packageDependencies);
                 }
             }, function (errCode) {
                 if (!manifestStatus) {
@@ -819,6 +1018,10 @@
                         setDepStatus("", false);
                     });
                 })(removeBtns[b]);
+            }
+
+            if (manifestSuggestions.length > 0) {
+                renderManifestSuggestions();
             }
         }
 

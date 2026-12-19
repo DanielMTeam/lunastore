@@ -96,4 +96,5 @@ def distribution_upload_context(request):
         "get_token_url": reverse("web-private-upload-token"),
         "cdn_upload_url": f"{spire_url.rstrip('/')}/cdn/upload",
         "distribution_resolve_url": reverse("distribution_resolve"),
+        "distribution_suggest_deps_url": reverse("distribution_suggest_deps"),
     }

@@ -2,6 +2,7 @@
 <script type="text/javascript">
     window.DIST_WP_CONFIG = {
         resolveUrl: "{{ distribution_resolve_url|escapejs }}",
+        suggestDepsUrl: "{{ distribution_suggest_deps_url|escapejs }}",
         excludeDistId: "{% if distribution %}{{ distribution.pk }}{% endif %}",
         maxDependencies: 20,
         initialDependencies: {{ form.get_selected_dependencies_json|safe }},
@@ -11,6 +12,11 @@
             manifestReading: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_READING"|escapejs %}',
             manifestExtracted: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_EXTRACTED"|escapejs %}',
             manifestDepsFound: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"|escapejs %}',
+            manifestDepsSearching: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_DEPS_SEARCHING"|escapejs %}',
+            manifestDepsAdd: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADD"|escapejs %}',
+            manifestDepsAdded: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADDED"|escapejs %}',
+            manifestDepsNotFound: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_DEPS_NOT_FOUND"|escapejs %}',
+            manifestDepsAddAll: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADD_ALL"|escapejs %}',
             manifestXapNoPfn: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"|escapejs %}',
             manifestTooLarge: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_TOO_LARGE"|escapejs %}',
             manifestError: '{% trans "PAGE_DIST_FORM_WP_MANIFEST_ERROR"|escapejs %}',

@@ -440,3 +440,129 @@ class WindowsPhoneDistributionTests(TestCase):
             dist_preview["dependencies"][0]["url"],
             f"/download.php?id={self.dep_app.pk}#dist-{self.dep_dist.pk}",
         )
+
+    def test_distribution_suggest_deps_matches_pfn_prefix_title_and_arch(self):
+        suggest_url = reverse("distribution_suggest_deps")
+        self.assertEqual(self.client.post(suggest_url, {"dep": "Microsoft.VCLibs.140.00"}).status_code, 405)
+
+        # exact pfn match with architecture sorting preference (arm before x86)
+        xaml_app = Application.objects.create(
+            user=self.other,
+            title="Microsoft UI XAML 2.4",
+            description="UI runtime",
+        )
+        xaml_app.platforms.add(self.wp10)
+        xaml_x86 = Distribution.objects.create(
+            app=xaml_app,
+            platform=self.wp10,
+            version="2.4.1-x86",
+            url="https://example.test/xaml_x86.appx",
+            package_family_name="Microsoft.UI.Xaml.2.4_8wekyb3d8bbwe",
+        )
+        xaml_arm = Distribution.objects.create(
+            app=xaml_app,
+            platform=self.wp10,
+            version="2.4.1-ARM",
+            url="https://example.test/xaml_arm.appx",
+            package_family_name="Microsoft.UI.Xaml.2.4_8wekyb3d8bbwe",
+        )
+        xaml_other_pub = Distribution.objects.create(
+            app=xaml_app,
+            platform=self.wp10,
+            version="2.4.1-ARM",
+            url="https://example.test/xaml_fork.appx",
+            package_family_name="Microsoft.UI.Xaml.2.4_t4vj0pshhgkwm",
+        )
+        # non-downloadable build must never be suggested
+        Distribution.objects.create(
+            app=xaml_app,
+            platform=self.wp10,
+            version="2.4.9-ARM",
+            url="",
+            cdn_file_id=None,
+            package_family_name="Microsoft.UI.Xaml.2.4_8wekyb3d8bbwe",
+        )
+
+        # title fallback match when no pfn is filled yet
+        title_app = Application.objects.create(
+            user=self.other,
+            title="Microsoft.NET.Native.Runtime.1.7",
+            description="NET Native runtime",
+        )
+        title_app.platforms.add(self.wp10)
+        title_dist = Distribution.objects.create(
+            app=title_app,
+            platform=self.wp10,
+            version="1.7.0",
+            url="https://example.test/netnative.appx",
+        )
+
+        # prefix match without publisher
+        prefix_res = self.client.get(
+            suggest_url,
+            {
+                "dep": [
+                    "Microsoft.UI.Xaml.2.4_8wekyb3d8bbwe",
+                    "Microsoft.VCLibs.140.00",
+                    "Microsoft.NET.Native.Runtime.1.7",
+                    "Secret.Runtime_8wekyb3d8bbwe",
+                    "DMCA.App_8wekyb3d8bbwe",
+                    "Missing.Dep",
+                ],
+                "arch": "arm",
+            },
+        )
+        self.assertEqual(prefix_res.status_code, 200)
+        payload = prefix_res.json()
+        self.assertTrue(payload["valid"])
+        by_name = {item["name"]: item for item in payload["suggestions"]}
+
+        # exact pfn excludes other publisher and prefers arm over x86
+        xaml_ids = [m["id"] for m in by_name["Microsoft.UI.Xaml.2.4"]["matches"]]
+        self.assertEqual(xaml_ids, [xaml_arm.pk, xaml_x86.pk])
+        self.assertNotIn(xaml_other_pub.pk, xaml_ids)
+
+        # prefix match finds vclibs without publisher suffix
+        self.assertEqual(
+            [m["id"] for m in by_name["Microsoft.VCLibs.140.00"]["matches"]],
+            [self.dep_dist.pk],
+        )
+
+        # title fallback finds net native runtime with empty pfn
+        self.assertEqual(
+            [m["id"] for m in by_name["Microsoft.NET.Native.Runtime.1.7"]["matches"]],
+            [title_dist.pk],
+        )
+
+        # private, dmca, and missing entries return empty matches
+        self.assertEqual(by_name["Secret.Runtime"]["matches"], [])
+        self.assertEqual(by_name["DMCA.App"]["matches"], [])
+        self.assertEqual(by_name["Missing.Dep"]["matches"], [])
+
+        # self and cycle exclusion via exclude_dist_id
+        self.dep_dist.dependencies.add(xaml_arm)
+        self.addCleanup(lambda: self.dep_dist.dependencies.remove(xaml_arm))
+        excl_res = self.client.get(
+            suggest_url,
+            {
+                "dep": "Microsoft.VCLibs.140.00_8wekyb3d8bbwe",
+                "exclude_dist_id": str(xaml_arm.pk),
+            },
+        )
+        self.assertEqual(excl_res.json()["suggestions"][0]["matches"], [])
+
+        # cap at 20 deps per request
+        many_res = self.client.get(suggest_url, {"dep": [f"Fake.Dep.{i}" for i in range(25)]})
+        self.assertEqual(len(many_res.json()["suggestions"]), 20)
+
+        # unauthenticated requests redirect to login
+        self.client.logout()
+        anon_res = self.client.get(suggest_url, {"dep": "Microsoft.VCLibs.140.00"})
+        self.assertIn(anon_res.status_code, (302, 401, 403))
+
+        # manage page exposes suggestDepsUrl in DIST_WP_CONFIG
+        self.client.force_login(self.owner)
+        page_res = self.client.get(self.manage_url)
+        self.assertEqual(page_res.status_code, 200)
+        self.assertContains(page_res, suggest_url)
+        self.assertContains(page_res, "suggestDepsUrl")

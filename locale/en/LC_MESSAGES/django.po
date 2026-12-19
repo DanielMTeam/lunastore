@@ -4295,6 +4295,21 @@ msgstr "Detected from manifest:"
 msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"
 msgstr "Manifest declares dependencies (link matching builds below if needed):"
 
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_SEARCHING"
+msgstr "Searching matching builds on LunaStore..."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADD"
+msgstr "+ Add"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADDED"
+msgstr "Added"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_NOT_FOUND"
+msgstr "Not found in catalog:"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADD_ALL"
+msgstr "Add recommended"
+
 msgid "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"
 msgstr "Classic .xap (WMAppManifest.xml) has no Publisher for PackageFamilyName — enter it manually if needed."
 

@@ -27,6 +27,30 @@
         word-break: break-word;
         vertical-align: middle;
     }
+    #wp-manifest-deps-hint .dep-suggest-group {
+        margin-top: 6px;
+        padding-top: 5px;
+        border-top: 1px solid #d4dfef;
+    }
+    #wp-manifest-deps-hint .dep-suggest-row {
+        margin-top: 3px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+    #wp-manifest-deps-hint .dep-suggest-btn {
+        padding: 1px 6px;
+        font-size: 11px;
+        margin-right: 6px;
+        vertical-align: middle;
+    }
+    #wp-manifest-deps-hint .dep-suggest-not-found {
+        margin-top: 6px;
+        padding-top: 5px;
+        border-top: 1px solid #d4dfef;
+        color: #666;
+        font-size: 11px;
+    }
     .theme-classic-dark #wp-fields-section {
         background: #1f2733 !important;
         border-color: #465a75 !important;
@@ -46,6 +70,16 @@
         background: #28313e !important;
         border-color: #465a75 !important;
         color: #e6ecf5 !important;
+    }
+    .theme-classic-dark #wp-manifest-deps-hint .dep-suggest-group,
+    .theme-classic-dark #wp-manifest-deps-hint .dep-suggest-not-found {
+        border-top-color: #465a75;
+    }
+    .theme-classic-dark #wp-manifest-deps-hint .dep-suggest-not-found {
+        color: #b6c2d2;
+    }
+    .theme-classic-dark #wp-manifest-deps-hint code {
+        color: #e6ecf5;
     }
 </style>
 <div id="wp-fields-section" style="{% if not form.is_wp_initially_selected %}display: none;{% endif %} border: 1px solid #9db4d8; padding: 10px 12px; margin: 10px 0; background: #f6f9ff;">

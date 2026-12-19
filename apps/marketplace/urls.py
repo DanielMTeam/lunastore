@@ -41,6 +41,7 @@ urlpatterns = [
         name="distribution_create",
     ),
     path("distribution_resolve.php", views.distribution_resolve, name="distribution_resolve"),
+    path("distribution_suggest_deps.php", views.distribution_suggest_deps, name="distribution_suggest_deps"),
     path("get_dist_file/<int:dist_pk>/", views.get_file_action, name="download_action"),
     path("rate_app.php", views.rate_app, name="rate_app"),
     path("delete_review.php", views.delete_review, name="delete_review"),

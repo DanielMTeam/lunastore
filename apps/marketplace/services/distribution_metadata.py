@@ -340,3 +340,92 @@ def serialize_dependency_preview(dist, *, url_builder=None) -> dict:
         "has_download": dist.has_download,
         "url": url,
     }
+
+
+# find matching public downloadable distributions for package dependencies from a manifest
+def suggest_dependencies_for_manifest(
+    raw_deps: Iterable[str],
+    *,
+    exclude_dist_id: int | None = None,
+    architecture: str | None = None,
+    limit_per_dep: int = 5,
+) -> list[dict]:
+    from django.db.models import Q
+
+    specs: list[tuple[str, str | None]] = []
+    seen_keys: set[str] = set()
+    for raw in raw_deps:
+        cleaned = (raw or "").strip()
+        if not cleaned or len(cleaned) > 128:
+            continue
+        if PFN_REGEX.match(cleaned):
+            exact_pfn: str | None = cleaned
+            pkg_name = cleaned.rsplit("_", 1)[0]
+            dedup_key = cleaned.lower()
+        else:
+            exact_pfn = None
+            pkg_name = cleaned
+            dedup_key = cleaned.lower()
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
+        specs.append((pkg_name, exact_pfn))
+        if len(specs) >= MAX_DISTRIBUTION_DEPENDENCIES:
+            break
+
+    if not specs:
+        return []
+
+    arch = (architecture or "").strip().lower()
+    if arch not in ("arm", "arm64", "x86", "x64"):
+        arch = ""
+    arch_re = re.compile(rf"(?<![a-z0-9]){re.escape(arch)}(?![a-z0-9])") if arch else None
+
+    query = Q()
+    for pkg_name, exact_pfn in specs:
+        if exact_pfn:
+            query |= Q(package_family_name__iexact=exact_pfn)
+        query |= Q(package_family_name__istartswith=f"{pkg_name}_")
+        if len(pkg_name) >= 3:
+            query |= Q(app__title__iexact=pkg_name)
+
+    qs = (
+        eligible_dependency_distributions_qs()
+        .filter(Q(cdn_file_id__isnull=False) | ~Q(url=""))
+        .filter(query)
+        .order_by("-published", "-pk")
+    )
+    if exclude_dist_id:
+        qs = qs.exclude(pk=exclude_dist_id)
+
+    candidates = list(qs[:200])
+    # run a single cycle check first and only filter individually if a cycle is detected
+    if exclude_dist_id and candidates and has_dependency_cycle(exclude_dist_id, [d.pk for d in candidates]):
+        candidates = [d for d in candidates if not has_dependency_cycle(exclude_dist_id, [d.pk])]
+
+    suggestions: list[dict] = []
+    for pkg_name, exact_pfn in specs:
+        pkg_lower = pkg_name.lower()
+        prefix_lower = f"{pkg_lower}_"
+        matched = []
+        if exact_pfn:
+            exact_lower = exact_pfn.lower()
+            matched = [d for d in candidates if (d.package_family_name or "").lower() == exact_lower]
+        if not matched:
+            matched = [d for d in candidates if (d.package_family_name or "").lower().startswith(prefix_lower)]
+        if not matched and len(pkg_name) >= 3:
+            matched = [d for d in candidates if (d.app.title or "").lower() == pkg_lower]
+
+        if arch_re and matched:
+            matched = sorted(
+                matched,
+                key=lambda d: 0 if arch_re.search((d.version or "").lower()) else 1,
+            )
+
+        suggestions.append({
+            "name": pkg_name,
+            "package_family_name": exact_pfn,
+            "matches": [serialize_dependency_preview(dist) for dist in matched[:limit_per_dep]],
+        })
+
+    return suggestions

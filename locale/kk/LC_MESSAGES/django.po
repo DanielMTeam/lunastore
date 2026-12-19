@@ -3710,6 +3710,21 @@ msgstr "Манифесттен анықталды:"
 msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_FOUND"
 msgstr "Манифестте тәуелділіктер көрсетілген (қажет болса төменде қосыңыз):"
 
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_SEARCHING"
+msgstr "LunaStore каталогінен сәйкес жинақтарды іздеу..."
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADD"
+msgstr "+ Қосу"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADDED"
+msgstr "Қосылды"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_NOT_FOUND"
+msgstr "Каталогта табылмады:"
+
+msgid "PAGE_DIST_FORM_WP_MANIFEST_DEPS_ADD_ALL"
+msgstr "Ұсынылғандарын қосу"
+
 msgid "PAGE_DIST_FORM_WP_MANIFEST_XAP_NO_PFN"
 msgstr "Классикалық .xap (WMAppManifest.xml) ішінде PackageFamilyName үшін Publisher деректері жоқ — қажет болса қолмен енгізіңіз."
 
