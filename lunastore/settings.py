@@ -152,6 +152,9 @@ TELEGRAM_SITE_BASE_URL = os.getenv(
 
 LUNASPIRE_SECRET_KEY = os.getenv("LUNASPIRE_SECRET_KEY")
 LUNASPIRE_URL = os.getenv("LUNASPIRE_URL", "spire.lunastore.app")
+LUNASPIRE_INTERNAL_URL = os.getenv("LUNASPIRE_INTERNAL_URL", "").strip()
+BADGE_FONT_REGULAR = os.getenv("BADGE_FONT_REGULAR", "").strip()
+BADGE_FONT_BOLD = os.getenv("BADGE_FONT_BOLD", "").strip()
 API_URL = os.getenv("API_URL", "api.lunastore.app")
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip().strip('\'"')
 

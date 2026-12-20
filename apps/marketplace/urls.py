@@ -1,7 +1,7 @@
 # url configuration for marketplace app
-from django.urls import path
+from django.urls import path, re_path
 
-from . import views
+from . import views, views_badges
 from .views_rights import application_rights
 
 urlpatterns = [
@@ -48,4 +48,14 @@ urlpatterns = [
     path("reply_review.php", views.reply_review, name="reply_review"),
     path("delete_review_reply.php", views.delete_review_reply, name="delete_review_reply"),
     path("collections.php", views.collections, name="collections"),
+    re_path(
+        r"^badge/app/(?P<app_id>[0-9]{1,19})\.(?P<ext>svg|png)$",
+        views_badges.app_badge,
+        name="app_badge",
+    ),
+    re_path(
+        r"^badge/lunastore\.(?P<ext>svg|png)$",
+        views_badges.lunastore_badge,
+        name="lunastore_badge",
+    ),
 ]
