@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load i18n %}
-{% load static %}
+{% load static media_tags %}
 
 {% block title %}{% trans "PAGE_ADMIN_APP_TAB_STATS" %} - {{ obj.title }} - LunaStore{% endblock %}
 
@@ -71,7 +71,7 @@
 
     <div class="tab-content" id="tab-view">
       <div class="brief_admin">
-        <img src="{{ obj.icon_url }}" alt="" width="48" height="48">
+        <img src="{{ obj.icon_url|spire_thumb:'icon' }}" alt="" width="48" height="48">
         <h3><p>{{ obj.title }}</p></h3>
         <p>{% if obj.slogan %}{{ obj.slogan }}{% endif %}</p>
         <p><a href="{% url 'app' %}?id={{ obj.pk }}">{% trans "PAGE_ADMIN_APP_BACKTOAPP" %}</a></p>

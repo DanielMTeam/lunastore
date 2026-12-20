@@ -105,6 +105,12 @@
     margin-right: 6px;
     width: 48px;
     height: 48px;
+    border: 0;
+    object-fit: contain;
+    -ms-interpolation-mode: bicubic;
+}
+.app-rights .list-app-tile img {
+    object-fit: cover;
 }
 .list-app-tile h3 {
     margin: 0;
@@ -220,6 +226,7 @@
 .theme_switch .design_switch_pic img {
     width: 100%;
     height: auto;
+    -ms-interpolation-mode: bicubic;
 }
 
 .custom_themes_section {
@@ -245,6 +252,7 @@
     height: 100%;
     object-fit: cover;
     display: block;
+    -ms-interpolation-mode: bicubic;
 }
 
 .custom_themes_grid td {

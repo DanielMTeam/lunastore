@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% load i18n %}
+{% load i18n media_tags %}
 
 {% block title %}{% trans "PAGE_SETTINGS_HTML_TITLE" %} - LunaStore{% endblock %}
 
@@ -73,7 +73,7 @@
                                     {% if ct %}
                                     <div class="design_switch_pic">
                                         <label for="theme-custom-{{ ct.slug }}">
-                                            <img src="{{ ct.preview_url }}" alt="{{ ct.name }}" width="180" height="135">
+                                            <img src="{{ ct.preview_url|spire_thumb:'theme_preview' }}" alt="{{ ct.name }}" width="180" height="135">
                                         </label>
                                     </div>
                                     <label class="design_switch_select" for="theme-custom-{{ ct.slug }}">

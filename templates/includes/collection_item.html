@@ -1,16 +1,16 @@
 {% load i18n %}
 {% load static %}
-{% load markdown_tags %}
+{% load markdown_tags media_tags %}
 <div class="collection_item">
   <div class="collection_ava">
     <table id="avatar_col_{{ item.collection.id }}">
       <tr>
-        <td width="32"><img src="{{ item.mosaic.0 }}" width="32" height="32" alt=""></td>
-        <td width="32"><img src="{{ item.mosaic.1 }}" width="32" height="32" alt=""></td>
+        <td width="32"><img src="{{ item.mosaic.0|spire_thumb:'icon_sm' }}" width="32" height="32" alt=""></td>
+        <td width="32"><img src="{{ item.mosaic.1|spire_thumb:'icon_sm' }}" width="32" height="32" alt=""></td>
       </tr>
       <tr>
-        <td width="32"><img src="{{ item.mosaic.2 }}" width="32" height="32" alt=""></td>
-        <td width="32"><img src="{{ item.mosaic.3 }}" width="32" height="32" alt=""></td>
+        <td width="32"><img src="{{ item.mosaic.2|spire_thumb:'icon_sm' }}" width="32" height="32" alt=""></td>
+        <td width="32"><img src="{{ item.mosaic.3|spire_thumb:'icon_sm' }}" width="32" height="32" alt=""></td>
       </tr>
     </table>
   </div>

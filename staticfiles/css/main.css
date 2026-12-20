@@ -213,8 +213,12 @@ a img {
 
 .search_suggest_icon {
     float: left;
+    width: 24px;
+    height: 24px;
     margin-right: 8px;
     border: 0;
+    object-fit: contain;
+    -ms-interpolation-mode: bicubic;
 }
 
 .search_suggest_text {
@@ -244,11 +248,16 @@ a img {
     width: 48px;
     height: 48px;
     margin-right: 10px;
+    overflow: hidden;
 }
 
 .search_user_avatar img {
+    width: 48px;
+    height: 48px;
     display: block;
     border: 0;
+    object-fit: cover;
+    -ms-interpolation-mode: bicubic;
 }
 
 .search_user_body {
@@ -707,6 +716,11 @@ li.web {
     height: 48px;
 }
 
+.card img {
+    object-fit: contain;
+    -ms-interpolation-mode: bicubic;
+}
+
 .card_icon {
     overflow: hidden;
     position: relative;
@@ -719,6 +733,8 @@ li.web {
     border: 0;
     float: none;
     margin: 0;
+    object-fit: contain;
+    -ms-interpolation-mode: bicubic;
 }
 
 .card_text {
@@ -1504,6 +1520,9 @@ input[type="submit"] {
     margin-right: 6px;
     width: 48px;
     height: 48px;
+    border: 0;
+    object-fit: contain;
+    -ms-interpolation-mode: bicubic;
 }
 
 .brief_admin h3 {
@@ -1869,6 +1888,8 @@ a.report_problem {
     width: 48px;
     height: 48px;
     border: 0;
+    object-fit: contain;
+    -ms-interpolation-mode: bicubic;
 }
 
 .home_item_badge {
@@ -1946,6 +1967,8 @@ a.report_problem {
     width: 72px;
     height: 72px;
     border: 0;
+    object-fit: contain;
+    -ms-interpolation-mode: bicubic;
 }
 
 .app_day_block {
@@ -2235,7 +2258,10 @@ a.report_problem {
 .collection_ava img{
   width: 32px;
   height: 32px;
+  display: block;
+  border: 0;
   object-fit: cover;
+  -ms-interpolation-mode: bicubic;
 }
 
 .collection_title{
@@ -2320,6 +2346,11 @@ a.report_problem {
   display: block;
   text-decoration: none;
   border: 0;
+}
+
+.collection_view_icon_link img {
+  object-fit: contain;
+  -ms-interpolation-mode: bicubic;
 }
 
 .collection_view_card img {

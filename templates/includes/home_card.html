@@ -1,10 +1,10 @@
 {% load i18n %}
 {% load static %}
-{% load markdown_tags %}
+{% load markdown_tags media_tags %}
 {# store-style card for rich homepage sections (matches index_NEW mockup) #}
 <div class="card">
   {% if app.icon_path %}
-    <img src="{{ app.icon_url }}" alt="{{ app.title }}" width="48" height="48">
+    <img src="{{ app.icon_url|spire_thumb:'icon' }}" alt="{{ app.title }}" width="48" height="48">
   {% else %}
     <img src="{% static './img/noavatar_64.jpg' %}" alt="{{ app.title }}" width="48" height="48">
   {% endif %}

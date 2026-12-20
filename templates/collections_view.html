@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load i18n %}
 {% load static %}
-{% load markdown_tags %}
+{% load markdown_tags media_tags %}
 
 {% block title %}{{ collection.title }} - {% trans "PAGE_COLLECTION_TITLE" %} - LunaStore{% endblock %}
 
@@ -45,12 +45,12 @@
         <div class="collection_ava">
           <table id="avatar_col_{{ collection.id }}">
             <tr>
-              <td width="32"><img src="{{ mosaic.0 }}" width="32" height="32" alt=""></td>
-              <td width="32"><img src="{{ mosaic.1 }}" width="32" height="32" alt=""></td>
+              <td width="32"><img src="{{ mosaic.0|spire_thumb:'icon_sm' }}" width="32" height="32" alt=""></td>
+              <td width="32"><img src="{{ mosaic.1|spire_thumb:'icon_sm' }}" width="32" height="32" alt=""></td>
             </tr>
             <tr>
-              <td width="32"><img src="{{ mosaic.2 }}" width="32" height="32" alt=""></td>
-              <td width="32"><img src="{{ mosaic.3 }}" width="32" height="32" alt=""></td>
+              <td width="32"><img src="{{ mosaic.2|spire_thumb:'icon_sm' }}" width="32" height="32" alt=""></td>
+              <td width="32"><img src="{{ mosaic.3|spire_thumb:'icon_sm' }}" width="32" height="32" alt=""></td>
             </tr>
           </table>
         </div>
@@ -87,7 +87,7 @@
         {% for app in apps %}
         <div class="collection_view_card"{% if is_owner %} onmouseover="this.className=this.className.replace(' hover','')+' hover';" onmouseout="this.className=this.className.replace(/ hover/g,'');"{% endif %}>
           <a href="{% url 'app' %}?id={{ app.id }}" class="collection_view_icon_link">
-            <img src="{{ app.icon_url }}" width="48" height="48" alt="">
+            <img src="{{ app.icon_url|spire_thumb:'icon' }}" width="48" height="48" alt="">
           </a>
           <div class="collection_element_info">
             <a href="{% url 'app' %}?id={{ app.id }}" class="collection_card_name_link"><span class="collection_card_name">{{ app.title }}</span></a>

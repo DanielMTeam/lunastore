@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load i18n %}
 {% load static %}
-{% load markdown_tags %}
+{% load markdown_tags media_tags %}
 
 {% block title %}{{ name }} - LunaStore{% endblock %}
 
@@ -73,7 +73,7 @@
       {% endif %}
 
         {% if app.icon_path %}
-            <div class="card_icon"><img src="{{ app.icon_url }}" alt="{{ app.title }}" width="48" height="48"></div>
+            <div class="card_icon"><img src="{{ app.icon_url|spire_thumb:'icon' }}" alt="{{ app.title }}" width="48" height="48"></div>
         {% else %}
             <div class="card_icon"><img src="{% static './img/noavatar_64.jpg' %}" alt="{{ app.title }}" width="48" height="48"></div>
         {% endif %}

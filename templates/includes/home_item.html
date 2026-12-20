@@ -1,12 +1,12 @@
 {% load i18n %}
 {% load static %}
-{% load markdown_tags %}
+{% load markdown_tags media_tags %}
 {# home_item tile for rich homepage blocks #}
 <div class="home_item">
   <a href="{% url 'app' %}?id={{ app.id }}">
     <div class="home_item_icon">
       {% if app.icon_path %}
-        <img src="{{ app.icon_url }}" alt="{{ app.title }}" width="48" height="48">
+        <img src="{{ app.icon_url|spire_thumb:'icon' }}" alt="{{ app.title }}" width="48" height="48">
       {% else %}
         <img src="{% static './img/noavatar_64.jpg' %}" alt="{{ app.title }}" width="48" height="48">
       {% endif %}

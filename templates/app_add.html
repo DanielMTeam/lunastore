@@ -618,7 +618,7 @@
         scrCont.innerHTML = "";
 
         if (window.activeScreenshotManager) {
-            screenshotsArray = window.activeScreenshotManager.items.map(item => item.type === 'existing' ? item.url : item.dataUrl);
+            screenshotsArray = window.activeScreenshotManager.items.map(item => item.type === 'existing' ? (item.thumbUrl || item.url) : item.dataUrl);
         }
 
         if (screenshotsArray.length > 0) {

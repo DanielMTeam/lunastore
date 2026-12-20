@@ -9,6 +9,14 @@
     float: left;
     width: 48px;
     height: 48px;
+    overflow: hidden;
+}
+
+.st_app_icon img {
+    display: block;
+    border: 0;
+    object-fit: contain;
+    -ms-interpolation-mode: bicubic;
 }
 
 .st_card_title {
@@ -123,15 +131,23 @@
     background: #fff;
     float: left;
     margin: 5px;
+    overflow: hidden;
 }
 
 .st_scr img {
     width: 120px;
+    height: 90px;
     display: block;
+    border: 0;
+    object-fit: cover;
     -ms-interpolation-mode: bicubic;
 }
 
 .st_scr a {
+    display: block;
+    width: 120px;
+    height: 90px;
+    overflow: hidden;
     color: #000;
     text-decoration: none;
 }

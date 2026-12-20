@@ -43,6 +43,8 @@
   margin-right: 10px;
   border: 1px solid #cfe1ff;
   background: #fff;
+  object-fit: contain;
+  -ms-interpolation-mode: bicubic;
 }
 
 .collection_add_app_info {

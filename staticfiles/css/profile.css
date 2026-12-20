@@ -10,6 +10,15 @@
     width: 64px;
     height: 64px;
     float: left;
+    overflow: hidden;
+}
+.profile_avatar img {
+    width: 64px;
+    height: 64px;
+    display: block;
+    border: 0;
+    object-fit: cover;
+    -ms-interpolation-mode: bicubic;
 }
 .profile_name {
     font-size: 18px;
@@ -129,6 +138,8 @@
     width: 48px;
     height: 48px;
     border: 0;
+    object-fit: contain;
+    -ms-interpolation-mode: bicubic;
 }
 
 .icon-text {
@@ -162,6 +173,8 @@
     width: 48px;
     height: 48px;
     border: 0;
+    object-fit: cover;
+    -ms-interpolation-mode: bicubic;
 }
 
 .user-text {

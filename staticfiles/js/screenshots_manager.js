@@ -4,6 +4,39 @@ function _indexOf(arr, val) {
   }
   return -1;
 }
+function _buildSpireThumbUrl(path, cdnPrefix, width, height, ext) {
+  if (!path) {
+    return "";
+  }
+  var cleanPrefix = cdnPrefix || "";
+  if (cleanPrefix && cleanPrefix.charAt(cleanPrefix.length - 1) !== "/") {
+    cleanPrefix += "/";
+  }
+  var rel = String(path).replace(/^\/+/, "");
+  var fullUrl = path.indexOf("http") === 0 || path.indexOf("//") === 0 ? path : cleanPrefix + rel;
+  var matchTarget = rel;
+  if (fullUrl !== cleanPrefix + rel && cleanPrefix && fullUrl.toLowerCase().indexOf(cleanPrefix.toLowerCase()) === 0) {
+    matchTarget = fullUrl.substring(cleanPrefix.length);
+  } else if (fullUrl !== cleanPrefix + rel) {
+    return fullUrl;
+  }
+  if (matchTarget.indexOf("?") !== -1 || matchTarget.indexOf("#") !== -1) {
+    return fullUrl;
+  }
+  var m = /^public\/([0-9a-fA-F]{2})\/([0-9a-fA-F]{2})\/([0-9a-fA-F]{64})(?:\.([A-Za-z0-9]{1,8}))?$/.exec(matchTarget);
+  if (!m) {
+    return fullUrl;
+  }
+  var shard1 = m[1].toLowerCase();
+  var shard2 = m[2].toLowerCase();
+  var filehash = m[3].toLowerCase();
+  if (shard1 !== filehash.substring(0, 2) || shard2 !== filehash.substring(2, 4)) {
+    return fullUrl;
+  }
+  var origExt = (m[4] || "").toLowerCase();
+  var outExt = ext ? ext.toLowerCase() : (origExt === "png" ? "png" : "jpg");
+  return cleanPrefix + "img/" + filehash + "@" + width + "x" + height + "." + outExt;
+}
 function ScreenshotManager(containerId, inputId, maxCount, existingPaths, cdnPrefix) {
   this.container = document.getElementById(containerId);
   this.fileInput = document.getElementById(inputId);
@@ -15,13 +48,20 @@ function ScreenshotManager(containerId, inputId, maxCount, existingPaths, cdnPre
   existingPaths = existingPaths || [];
   for (var i = 0; i < existingPaths.length; i++) {
     var path = existingPaths[i];
-    var url = path.indexOf('http') === 0 ? path : this.cdnPrefix + path;
+    var cleanPrefix = this.cdnPrefix;
+    if (cleanPrefix && cleanPrefix.charAt(cleanPrefix.length - 1) !== "/") {
+      cleanPrefix += "/";
+    }
+    var relPath = String(path).replace(/^\/+/, "");
+    var url = path.indexOf('http') === 0 || path.indexOf('//') === 0 ? path : cleanPrefix + relPath;
+    var thumbUrl = _buildSpireThumbUrl(path, cleanPrefix, 240, 0, "jpg");
     this.counter++;
     this.items.push({
       id: this.counter,
       type: 'existing',
       path: path,
-      url: url
+      url: url,
+      thumbUrl: thumbUrl
     });
   }
   this.render();
@@ -122,7 +162,7 @@ ScreenshotManager.prototype.render = function () {
   if (!document.getElementById('scr_mgr_style')) {
     var style = document.createElement('style');
     style.id = 'scr_mgr_style';
-    style.innerHTML = ".scr_mgr_item { float: left; margin: 5px 10px 5px 0; border: 1px solid #ccc; padding: 5px; background: #fff; width: 120px; } " + ".scr_mgr_item img { width: 120px; height: 90px; display: block; border: 1px solid #eee; } " + ".scr_mgr_controls { text-align: center; margin-top: 6px; font-size: 11px; } " + ".scr_mgr_controls a { text-decoration: none; padding: 0 4px; } " + ".scr_mgr_controls a.scr_mgr_del { color: #d9534f; font-weight: bold; } " + ".scr_mgr_controls span.disabled { color: #999; padding: 0 4px; } " + ".scr_mgr_clear { clear: both; height: 0; overflow: hidden; }";
+    style.innerHTML = ".scr_mgr_item { float: left; margin: 5px 10px 5px 0; border: 1px solid #ccc; padding: 5px; background: #fff; width: 120px; } " + ".scr_mgr_item img { width: 120px; height: 90px; display: block; border: 1px solid #eee; object-fit: cover; -ms-interpolation-mode: bicubic; } " + ".scr_mgr_controls { text-align: center; margin-top: 6px; font-size: 11px; } " + ".scr_mgr_controls a { text-decoration: none; padding: 0 4px; } " + ".scr_mgr_controls a.scr_mgr_del { color: #d9534f; font-weight: bold; } " + ".scr_mgr_controls span.disabled { color: #999; padding: 0 4px; } " + ".scr_mgr_clear { clear: both; height: 0; overflow: hidden; }";
     var head = document.getElementsByTagName('head')[0];
     if (head) head.appendChild(style);
   }
@@ -138,13 +178,14 @@ ScreenshotManager.prototype.render = function () {
     var item = this.items[i];
     var el = document.createElement('div');
     el.className = "scr_mgr_item";
-    var imgSrc = item.type === 'existing' ? item.url : item.dataUrl;
+    var fullSrc = item.type === 'existing' ? item.url : item.dataUrl;
+    var thumbSrc = item.type === 'existing' ? (item.thumbUrl || item.url) : item.dataUrl;
     var a = document.createElement('a');
-    a.href = imgSrc;
+    a.href = fullSrc;
     a.className = 'thickbox';
     a.title = 'Скриншот ' + (i + 1);
     var img = document.createElement('img');
-    img.src = imgSrc;
+    img.src = thumbSrc;
     a.appendChild(img);
     var controls = document.createElement('div');
     controls.className = "scr_mgr_controls";

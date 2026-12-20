@@ -1,12 +1,12 @@
 {% extends 'admin_app_rights.html' %}
-{% load i18n %}
+{% load i18n media_tags %}
 {% block title %}{% if target_user %}{% trans "PAGE_ADMIN_APP_RIGHTS_EDIT_TITLE" %}{% else %}{% trans "PAGE_ADMIN_APP_RIGHTS_ADD_TITLE" %}{% endif %} - {{ app.title }} - LunaStore{% endblock %}
 {% block rights_content %}
 <div class="profile_block">{% if target_user %}{% trans "PAGE_ADMIN_APP_RIGHTS_EDIT_TITLE" %}{% else %}{% trans "PAGE_ADMIN_APP_RIGHTS_ADD_TITLE" %}{% endif %}</div>
 <div class="profile_block_content">
   {% if target_user %}
   <div class="brief_admin">
-    <img src="{{ target_user.avatar_url }}" alt="" width="48" height="48">
+    <img src="{{ target_user.avatar_url|spire_thumb:'avatar' }}" alt="" width="48" height="48">
     <h3>{% trans "PAGE_ADMIN_APP_RIGHTS_EDIT_FOR" %} <a href="{% url 'profile' %}?id={{ target_user.pk }}">{{ target_user.username }}</a></h3>
     <p>{% trans "PAGE_ADMIN_APP_RIGHTS_EDIT_CURRENT" %}: <b>{% if current_entry %}{{ current_entry.get_role_display|lower }}{% else %}{% trans "PAGE_ADMIN_APP_RIGHTS_ROLE_NONE" %}{% endif %}</b></p>
     <p>{% trans "PAGE_ADMIN_APP_RIGHTS_APPLICATION" %}: <a href="{% url 'app' %}?id={{ app.pk }}">{{ app.title }}</a></p>
@@ -14,7 +14,7 @@
   </div>
   {% else %}
   <div class="brief_admin">
-    <img src="{{ app.icon_url }}" alt="" width="48" height="48" class="png-fix">
+    <img src="{{ app.icon_url|spire_thumb:'icon' }}" alt="" width="48" height="48" class="png-fix">
     <h3><a href="{% url 'app' %}?id={{ app.pk }}">{{ app.title }}</a></h3>
     {% if app.slogan %}<p>{{ app.slogan }}</p>{% endif %}
     <div style="clear: both"></div>

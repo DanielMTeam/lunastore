@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% load i18n %}
+{% load i18n media_tags %}
 
 {% block title %}{% trans "PAGE_MANAGE_APPS_TITLE" %} - LunaStore{% endblock %}
 
@@ -45,9 +45,9 @@
                     {% for app in managed_apps %}
                         <div class="list-app-tile">
                             {% if app.icon_path %}
-                                <img src="{{ app.icon_url }}" alt="{{ app.name }}">
+                                <img src="{{ app.icon_url|spire_thumb:'icon' }}" alt="{{ app.name }}" width="48" height="48">
                             {% else %}
-                                <img src="{% static './img/noavatar_64.jpg' %}" alt="">
+                                <img src="{% static './img/noavatar_64.jpg' %}" alt="" width="48" height="48">
                             {% endif %}
 
                             <a href="/app.php?id={{ app.pk }}"><h3>{{ app.title }}</h3></a>
@@ -60,10 +60,10 @@
                     {% for req in app_requests %}
                         <div class="list-app-tile request-tile">
                             <div class="tile-icon-wrapper">
-                                {% if req.icon %}
-                                    <img src="{{ req.icon_url }}" alt="{{ req.title }}">
+                                {% if req.icon_path %}
+                                    <img src="{{ req.icon_url|spire_thumb:'icon' }}" alt="{{ req.title }}" width="48" height="48">
                                 {% else %}
-                                    <img src="{% static './img/noavatar_64.jpg' %}" alt="">
+                                    <img src="{% static './img/noavatar_64.jpg' %}" alt="" width="48" height="48">
                                 {% endif %}
                             </div>
 

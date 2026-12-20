@@ -648,6 +648,15 @@ def _search_suggest_response(request):
     except SearchUnavailableError:
         return JsonResponse({"apps": [], "users": [], "error": "unavailable"}, status=503)
 
+    from apps.core.media import spire_thumb_url
+
+    for item in data.get("apps", ()):
+        if item.get("icon_url"):
+            item["icon_url"] = spire_thumb_url(item["icon_url"], "icon_sm")
+    for item in data.get("users", ()):
+        if item.get("avatar_url"):
+            item["avatar_url"] = spire_thumb_url(item["avatar_url"], "avatar_sm")
+
     return JsonResponse(data)
 
 

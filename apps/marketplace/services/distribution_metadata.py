@@ -329,11 +329,13 @@ def serialize_dependency_preview(dist, *, url_builder=None) -> dict:
     url = f"{download_path}?id={dist.app_id}#dist-{dist.pk}"
     if url_builder is not None:
         url = url_builder(url)
+    from apps.core.media import spire_thumb_url
+
     return {
         "id": dist.pk,
         "app_id": dist.app_id,
         "app_title": dist.app.title,
-        "app_icon_url": dist.app.icon_url,
+        "app_icon_url": spire_thumb_url(dist.app.icon_url, "icon_sm"),
         "version": dist.version,
         "platforms": [str(p) for p in dist.display_platforms],
         "package_family_name": dist.package_family_name or None,

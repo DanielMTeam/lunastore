@@ -1,4 +1,4 @@
-{% load static i18n markdown_tags %}
+{% load static i18n markdown_tags media_tags %}
 <div class="st_general_card">
 
     {% if not is_preview and not is_dmca %}
@@ -44,7 +44,7 @@
 
     <div class="st_app_icon" style="width: 64px; height: 64px; margin-right: 10px; float: left;">
         {% if icon_path %}
-            <img src="{{ icon_url }}" alt="{{ title }}" width="64" height="64" style="display: block; border: 0;">
+            <img src="{{ icon_url|spire_thumb:'icon_lg' }}" alt="{{ title }}" width="64" height="64" style="display: block; border: 0;">
         {% else %}
             <img src="{% static 'img/noavatar_64.jpg' %}" alt="{{ title }}" width="64" height="64" style="display: block; border: 0;">
         {% endif %}
@@ -178,11 +178,11 @@
                 <div class="st_scr">
                     {% if is_preview %}
                     <a href="{{ screenshot_url }}" target="_blank" rel="noopener">
-                        <img src="{{ screenshot_url }}" alt="{% trans 'PAGE_APP_IMG_ALT_SCREENSHOT' %}" style="width: 120px; height: 90px; border: 0; object-fit: cover;">
+                        <img src="{{ screenshot_url|spire_thumb:'screenshot' }}" alt="{% trans 'PAGE_APP_IMG_ALT_SCREENSHOT' %}" width="120" height="90">
                     </a>
                     {% else %}
                     <a href="{{ screenshot_url }}" class="thickbox" rel="gallery-screenshots">
-                        <img src="{{ screenshot_url }}" alt="{% trans 'PAGE_APP_IMG_ALT_SCREENSHOT' %}" style="width: 120px; height: 90px; border: 0;">
+                        <img src="{{ screenshot_url|spire_thumb:'screenshot' }}" alt="{% trans 'PAGE_APP_IMG_ALT_SCREENSHOT' %}" width="120" height="90">
                     </a>
                     {% endif %}
                 </div>

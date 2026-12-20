@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
-{% load i18n %}
+{% load i18n media_tags %}
 
 {% block title %}{% trans "PAGE_PROFILE_TITLE" %} {{ obj.username }} - LunaStore{% endblock %}
 
@@ -22,7 +22,7 @@
     <div class="profile_card">
         <div class="profile_avatar" id="{uid}">
             {% if obj.avatar_url %}
-            <img src="{{ obj.avatar_url }}" alt="{{ obj.username }}" title="{{ obj.username }}" width="64" height="64" style="display: block; border: 0;">
+            <img src="{{ obj.avatar_url|spire_thumb:'avatar_lg' }}" alt="{{ obj.username }}" title="{{ obj.username }}" width="64" height="64" style="display: block; border: 0;">
             {% endif %}
         </div>
 
@@ -142,9 +142,9 @@
                             <div class="icon">
                                 <a href="/app.php?id={{ app.id }}">
                                     {% if app.icon_path %}
-                                    <img class="icon-img" src="{{ app.icon_url }}" alt="{{ app.title }}" title="{{ app.title }}" style="border: 0;">
+                                    <img class="icon-img" src="{{ app.icon_url|spire_thumb:'icon' }}" alt="{{ app.title }}" title="{{ app.title }}" width="48" height="48" style="border: 0;">
                                     {% else %}
-                                    <img class="icon-img" src="{% static './img/noavatar_64.jpg' %}" alt="{{ app.title }}" title="{{ app.title }}" style="border: 0;">
+                                    <img class="icon-img" src="{% static './img/noavatar_64.jpg' %}" alt="{{ app.title }}" title="{{ app.title }}" width="48" height="48" style="border: 0;">
                                     {% endif %}
                                 </a>
                                 <div class="icon-text"><a href="/app.php?id={{ app.id }}">{{ app.title }}</a></div>
@@ -175,9 +175,9 @@
                             <div class="user">
                                 <a href="/profile.php?id={{ invited.id }}">
                                     {% if invited.avatar_path %}
-                                    <img class="user-img" src="{{ invited.avatar_url }}" alt="{{ invited.username }}" title="{{ invited.username }}" style="border: 0;">
+                                    <img class="user-img" src="{{ invited.avatar_url|spire_thumb:'avatar' }}" alt="{{ invited.username }}" title="{{ invited.username }}" width="48" height="48" style="border: 0;">
                                     {% else %}
-                                    <img class="user-img" src="{% static './img/noavatar_64.jpg' %}" alt="{{ invited.username }}" title="{{ invited.username }}" style="border: 0;">
+                                    <img class="user-img" src="{% static './img/noavatar_64.jpg' %}" alt="{{ invited.username }}" title="{{ invited.username }}" width="48" height="48" style="border: 0;">
                                     {% endif %}
                                 </a>
                                 <div class="user-text"><a href="?id={{ invited.id }}">{{ invited.username }}</a></div>

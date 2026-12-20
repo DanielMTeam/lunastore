@@ -1018,8 +1018,14 @@ class ApplicationAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
     def display_screenshots(self, obj):
         if not obj.screenshots:
             return "Нет скриншотов"
-        return format_html_join("", "<img src=\"{}\" height=\"90\" style=\"margin-right: 10px; border-radius: 4px; border: 1px solid #ccc; object-fit: cover;\" />",
-                                ((url,) for url in obj.screenshot_urls))
+        from apps.core.media import spire_thumb_url
+
+        return format_html_join(
+            "",
+            '<a href="{}" target="_blank" rel="noopener"><img src="{}" height="90" '
+            'style="margin-right: 10px; border-radius: 4px; border: 1px solid #ccc; object-fit: cover;" /></a>',
+            ((url, spire_thumb_url(url, "screenshot")) for url in obj.screenshot_urls),
+        )
 
     display_screenshots.short_description = "Предпросмотр"
 
@@ -1110,9 +1116,13 @@ class AppCreateRequestsAdmin(
 
     def icon_preview(self, obj):
         if obj.icon_path:
+            from apps.core.media import spire_thumb_url
+
             return format_html(
-                '<a href="{0}" target="_blank"><img src="{0}" width="50" height="50" style="object-fit: cover; border-radius: 4px; border: 1px solid #ccc;" /></a>',
+                '<a href="{}" target="_blank" rel="noopener"><img src="{}" width="50" height="50" '
+                'style="object-fit: contain; border-radius: 4px; border: 1px solid #ccc;" /></a>',
                 obj.icon_url,
+                spire_thumb_url(obj.icon_url, "icon"),
             )
         return "Нет иконки"
 
@@ -1214,11 +1224,13 @@ class AppEditRequestsAdmin(
     def display_screenshots(self, obj):
         if not obj.screenshots:
             return "Нет скриншотов"
+        from apps.core.media import spire_thumb_url
+
         return format_html_join(
             "",
             '<a href="{}" target="_blank" rel="noopener"><img src="{}" height="90" '
             'style="margin-right: 10px; border-radius: 4px; border: 1px solid #ccc; object-fit: cover;" /></a>',
-            ((url, url) for url in obj.screenshot_urls),
+            ((url, spire_thumb_url(url, "screenshot")) for url in obj.screenshot_urls),
         )
 
     display_screenshots.short_description = "Скриншоты"
@@ -1244,13 +1256,17 @@ class AppEditRequestsAdmin(
         )
 
     def icon_preview(self, obj):
+        from apps.core.media import spire_thumb_url
+
         icon_url = obj.icon_url
         if not obj.icon_path and obj.target_application:
             icon_url = obj.target_application.icon_url
 
         return format_html(
-            '<a href="{0}" target="_blank"><img src="{0}" width="50" height="50" style="object-fit: cover; border-radius: 4px;" /></a>',
+            '<a href="{}" target="_blank" rel="noopener"><img src="{}" width="50" height="50" '
+            'style="object-fit: contain; border-radius: 4px;" /></a>',
             icon_url,
+            spire_thumb_url(icon_url, "icon"),
         )
 
     user_info_link.short_description = ""

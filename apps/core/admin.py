@@ -352,9 +352,13 @@ class CustomThemeAdmin(LunaModelAdmin):
     @admin.display(description="Превью")
     def preview_display(self, obj):
         if obj and obj.preview_image_path:
+            from apps.core.media import spire_thumb_url
+
             return format_html(
-                '<img src="{}" style="max-height: 135px; border-radius: 4px; border: 1px solid #ccc;" />',
+                '<a href="{}" target="_blank" rel="noopener">'
+                '<img src="{}" style="max-height: 135px; border-radius: 4px; border: 1px solid #ccc;" /></a>',
                 obj.preview_url,
+                spire_thumb_url(obj.preview_url, "theme_preview"),
             )
         return "Используется стандартное превью"
 
