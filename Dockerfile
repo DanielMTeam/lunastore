@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y \
     libz-dev \
     libjpeg-dev \
     libfreetype6-dev \
+    fonts-dejavu-core \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
