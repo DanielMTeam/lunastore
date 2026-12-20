@@ -1,0 +1,224 @@
+/* IE6-specific fixes (loaded via <!--[if IE 6]> after page_styles) */
+
+/* Layout stability */
+.sidebar {
+    display: inline;
+}
+
+.content {
+    display: inline;
+}
+
+/* Homepage search bar globe icon */
+.search_full .sidebar {
+    display: block !important;
+    zoom: 1;
+}
+
+.search_full li.web {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: inline;
+}
+
+/* Rich homepage layout and Editor choice cards */
+.home_rich_content {
+    width: 460px;
+    overflow: hidden;
+}
+
+.home_rich_content .section,
+.home_rich_content .section h2 {
+    position: relative;
+    zoom: 1;
+}
+
+.app_day_block {
+    table-layout: fixed;
+    width: 426px;
+}
+
+.app_day_block td {
+    word-wrap: break-word;
+}
+
+.app_day_block_desc {
+    overflow: hidden;
+    word-wrap: break-word;
+}
+
+.home_block {
+    zoom: 1;
+}
+
+.home_block_content {
+    zoom: 1;
+    overflow: hidden;
+}
+
+.home_item_row {
+    zoom: 1;
+}
+
+.home_item {
+    display: inline;
+    width: 123px;
+    height: 175px;
+    overflow: hidden;
+}
+
+.home_item_desc {
+    height: 42px;
+    overflow: hidden;
+}
+
+/* Search page tabs, results grid, and filters */
+.search_page_tabs {
+    width: 458px;
+    overflow: hidden;
+    zoom: 1;
+}
+
+.search_page_tabs .tab-bar {
+    width: 100%;
+    zoom: 1;
+}
+
+.search_page_tabs .tab-content {
+    width: 438px;
+    zoom: 1;
+}
+
+.search_tab_results {
+    margin-right: 0;
+    width: 438px;
+    overflow: hidden;
+    zoom: 1;
+}
+
+.search_tab_results .card {
+    display: inline;
+    width: 201px;
+    margin: 0 6px 6px 0;
+}
+
+.search_tab_results .card.listview {
+    display: inline;
+    width: 424px;
+    margin: 0 0 6px 0;
+}
+
+.search_page_tabs .search_filter_field input.search_filter_input {
+    width: 95%;
+    height: 18px;
+    line-height: 18px;
+    padding: 1px 2px;
+}
+
+.search_page_tabs .search_filter_field select.search_filter_select {
+    width: 98%;
+    height: 22px;
+}
+
+.search_page_tabs .search_filter_free {
+    vertical-align: bottom;
+    padding: 0 6px 8px;
+}
+
+.search_page_tabs .search_filter_free .search_filter_label {
+    line-height: 20px;
+}
+
+.search_page_tabs .search_filter_reset_btn {
+    display: inline-block;
+    zoom: 1;
+    width: 100px;
+    padding: 2px 8px;
+    float: none;
+}
+
+/* Splash alerts and download page */
+.st_other_card .splash,
+.st_general_card .splash {
+    width: auto;
+}
+
+.info_splash,
+.error_splash,
+.alert_splash,
+.good_splash {
+    height: 28px;
+    zoom: 1;
+    overflow: visible;
+}
+
+.info_icon_small,
+.error_icon_small,
+.warning_icon_small,
+.good_icon_small {
+    display: inline;
+}
+
+.splash_text {
+    zoom: 1;
+    line-height: 16px;
+}
+
+.setup_button_img {
+    display: inline;
+    margin-left: 5px;
+    margin-right: 6px;
+}
+
+.st_inst_button {
+    margin-left: 42px;
+    zoom: 1;
+}
+
+/* Cards and Invited users listview */
+.card {
+    display: inline;
+}
+
+.card_icon {
+    display: inline;
+    overflow: hidden;
+    position: static;
+    margin-right: 10px;
+}
+
+.listview .card_text {
+    width: 350px;
+}
+
+/* Managed applications list tiles */
+.list-app-tile {
+    height: 48px;
+    zoom: 1;
+    overflow: visible;
+}
+
+.list-app-tile img {
+    display: inline;
+}
+
+/* Search autocomplete dropdown and user search avatar sizing */
+.search_suggest_icon {
+    width: 24px;
+    height: 24px;
+    display: inline;
+}
+
+.search_user_avatar {
+    display: inline;
+    overflow: hidden;
+}
+
+.search_user_avatar img {
+    width: 48px;
+    height: 48px;
+    display: block;
+}

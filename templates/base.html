@@ -50,22 +50,69 @@
     <!--<![endif]-->
     {% endif %}
 
-    <!--[if lte IE 6]>
-    <style type="text/css">
-        .home_rich_content { overflow: hidden; }
-        .home_rich_content .section,
-        .home_rich_content .section h2 { position: relative; zoom: 1; }
-        .app_day_block { table-layout: fixed; }
-        .app_day_block td { word-wrap: break-word; }
-        .app_day_block_desc { overflow: hidden; }
-    </style>
+    <!--[if IE 6]>
+    <link rel="stylesheet" type="text/css" href="{% static './css/mie6.css' %}" />
     <![endif]-->
     <!--[if IE 6]>
     <script src="{% static './js/dd_belatedpng.min.js' %}"></script>
     <script>
     DD_belatedPNG.fix('.png-fix');
-    DD_belatedPNG.fix('.ls_dm_logo, .error_icon_small, .good_icon_small, .info_icon_small, .sidebar_menu a, .category_icon, .balloon_img, .dm_menu, .actionsm li, .rating, .home_rating, .r5, .r4_5, .r4, .r3_5, .r3, .r2_5, .r2, .r1_5, .r1, .r0_5, .reply_adm_arrow');
-  </script>
+    DD_belatedPNG.fix('.ls_dm_logo, .error_icon_small, .good_icon_small, .info_icon_small, .warning_icon_small, .warning_icon, .info_icon, .error_icon, .search_form_field, .search_icon, .search_full li.web, .sidebar_menu a, .category_icon, .balloon_img, .dm_menu, .actionsm li, .rating, .home_rating, .r5, .r4_5, .r4, .r3_5, .r3, .r2_5, .r2, .r1_5, .r1, .r0_5, .reply_adm_arrow');
+    window.fixIe6PngImages = function(root) {
+        try {
+            var scope = root || document;
+            var imgs = scope.getElementsByTagName('img');
+            var i;
+            for (i = 0; i < imgs.length; i++) {
+                var img = imgs[i];
+                if (!img || img._ie6png) {
+                    continue;
+                }
+                var src = img.src || '';
+                if (!src) {
+                    continue;
+                }
+                var lowerSrc = src.toLowerCase();
+                if (lowerSrc.indexOf('.png') === -1 || lowerSrc.indexOf('blank.gif') !== -1) {
+                    continue;
+                }
+                var cls = ' ' + (img.className || '') + ' ';
+                if (cls.indexOf(' ls_dm_logo ') !== -1 || cls.indexOf(' png-fix ') !== -1) {
+                    continue;
+                }
+                var inBanner = false;
+                var p = img.parentNode;
+                var depth = 0;
+                while (p && depth < 3) {
+                    if (p.className && (' ' + p.className + ' ').indexOf(' sidebar_additional_data ') !== -1) {
+                        inBanner = true;
+                        break;
+                    }
+                    p = p.parentNode;
+                    depth++;
+                }
+                if (inBanner) {
+                    continue;
+                }
+                var w = img.width || img.offsetWidth;
+                var h = img.height || img.offsetHeight;
+                if (!w || !h) {
+                    continue;
+                }
+                img._ie6png = true;
+                img.style.width = w + 'px';
+                img.style.height = h + 'px';
+                img.style.filter = "progid:DXImageTransform.Microsoft.AlphaImageLoader(src='" + src.replace(/'/g, "%27") + "', sizingMethod='scale')";
+                img.src = "{% static './img/blank.gif' %}";
+            }
+        } catch (e) {}
+    };
+    if (window.attachEvent) {
+        window.attachEvent('onload', function() {
+            window.fixIe6PngImages(document);
+        });
+    }
+    </script>
   <![endif]-->
 </head>
 

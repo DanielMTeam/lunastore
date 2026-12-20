@@ -254,7 +254,7 @@
       '">' +
       '<img src="' +
       escapeHtml(icon || fallbackIcon) +
-      '" width="24" height="24" alt="" class="search_suggest_icon png-fix">' +
+      '" width="24" height="24" alt="" class="search_suggest_icon">' +
       '<span class="search_suggest_text">' +
       escapeHtml(label) +
       "</span></a>"
@@ -318,8 +318,8 @@
       }
     }
 
-    if (window.DD_belatedPNG) {
-      DD_belatedPNG.fix(".search_suggest_icon");
+    if (window.fixIe6PngImages) {
+      window.fixIe6PngImages(dropdown);
     }
   }
 

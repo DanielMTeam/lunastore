@@ -709,7 +709,6 @@ li.web {
 
 .card_icon {
     overflow: hidden;
-    _overflow: visible;
     position: relative;
 }
 
@@ -2069,14 +2068,6 @@ a.report_problem {
     height: 48px;
 }
 
-/* IE6 ONLY transparent PNG fix for img tags */
-* html img {
-    behavior: expression(this.runtimeStyle.behavior="none",
-            (this.src.toLowerCase().indexOf('.png') !==-1 && this.className !=='ls_dm_logo') ? (this.runtimeStyle.filter="progid:DXImageTransform.Microsoft.AlphaImageLoader(src='" + this.src + "', sizingMethod='scale')",
-                this.src="/staticfiles/img/blank.gif"
-            ) : ""
-        );
-}
 /* Markdown Alerts */
 .md-alert {
     padding: 8px;
