@@ -150,7 +150,8 @@
 .error_splash,
 .alert_splash,
 .good_splash {
-    height: 28px;
+    height: 24px;
+    padding: 8px 10px;
     zoom: 1;
     overflow: visible;
 }
@@ -165,6 +166,7 @@
 .splash_text {
     zoom: 1;
     line-height: 16px;
+    padding-top: 4px;
 }
 
 .setup_button_img {
@@ -221,4 +223,101 @@
     width: 48px;
     height: 48px;
     display: block;
+}
+
+/* ThickBox close button PNG transparency */
+#TB_closeWindowButton {
+    background: none;
+    background-color: transparent;
+    border: 0;
+    width: 21px;
+    height: 21px;
+    padding: 5px;
+    margin: 0;
+    overflow: visible;
+    font-size: 0;
+    line-height: 0;
+}
+
+#TB_closeWindowButton .tb-close-icon {
+    display: block !important;
+    width: 11px;
+    height: 11px;
+    filter: progid:DXImageTransform.Microsoft.AlphaImageLoader(src='/staticfiles/img/close_a.png', sizingMethod='image');
+}
+
+/* Storepage like button and right-edge alignment */
+.st_collection_wrap {
+    display: inline;
+}
+
+.st_collection_wrap .like_form {
+    display: inline;
+    margin: 0;
+    padding: 0;
+}
+
+.st_collection_wrap .like_submit {
+    display: inline;
+    overflow: visible;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-family: Tahoma, Arial, sans-serif;
+    font-size: 12px;
+    color: #000;
+}
+
+.likewrap .like {
+    margin-left: auto;
+    margin-right: 0;
+}
+
+.like .icon,
+.like .text,
+.like .likecounter,
+.like .right {
+    font-family: Tahoma, Arial, sans-serif;
+    font-size: 12px;
+    line-height: 22px;
+    height: 24px;
+}
+
+.st_price {
+    display: inline;
+}
+
+.st_scr {
+    display: inline;
+}
+
+.st_desc {
+    word-wrap: break-word;
+    overflow: hidden;
+}
+
+.app_badge {
+    zoom: 1;
+}
+
+.st_other_card .st_rate_form_text {
+    width: 438px;
+    overflow: hidden;
+}
+
+.st_other_card .st_rate_form_text textarea {
+    width: 422px !important;
+    max-width: 422px !important;
+}
+
+.st_other_card .reply_form_wrap textarea {
+    width: 410px !important;
+    max-width: 410px !important;
+}
+
+.st_other_card .reply_adm_body .reply_form_wrap textarea {
+    width: 320px !important;
+    max-width: 320px !important;
 }
