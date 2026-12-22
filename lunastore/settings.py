@@ -824,6 +824,11 @@ CONSTANCE_CONFIG = {
         "Разрешить модераторам входить от имени пользователей без статуса сотрудника или суперпользователя",
         bool,
     ),
+    "ALLOW_STAFF_DEVELOPER_REPLIES": (
+        os.getenv("ALLOW_STAFF_DEVELOPER_REPLIES", "False") == "True",
+        "Разрешить модераторам и администраторам писать и редактировать ответы от имени разработчика в отзывах к чужим приложениям",
+        bool,
+    ),
     # -- LunaPassport OAuth (runtime) --
     "LUNAPASSPORT_ENABLED": (
         os.getenv("LUNAPASSPORT_ENABLED", "False") == "True",
@@ -977,7 +982,12 @@ CONSTANCE_CONFIG_FIELDSETS = {
         "collapse": True,
     },
     "GDPR и безопасность": {
-        "fields": ["RETENTION_ACTIVITY_LOG_DAYS", "BCRYPT_ROUNDS", "ALLOW_MODERATOR_LOGIN_AS_USER"],
+        "fields": [
+            "RETENTION_ACTIVITY_LOG_DAYS",
+            "BCRYPT_ROUNDS",
+            "ALLOW_MODERATOR_LOGIN_AS_USER",
+            "ALLOW_STAFF_DEVELOPER_REPLIES",
+        ],
         "collapse": True,
     },
     "LunaStore Core (требует перезагрузки)": {

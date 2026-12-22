@@ -3880,6 +3880,15 @@ msgstr "Отзыв отклонён и удалён"
 msgid "TG_LOG_EVENT_SETTING_CHANGED"
 msgstr "Изменена настройка сайта"
 
+msgid "TG_LOG_EVENT_STAFF_DEVELOPER_REPLY_CREATED"
+msgstr "Ответ от имени разработчика (сотрудник)"
+
+msgid "TG_LOG_EVENT_STAFF_DEVELOPER_REPLY_DELETED"
+msgstr "Удалён ответ разработчика (сотрудник)"
+
+msgid "TG_LOG_EVENT_STAFF_DEVELOPER_REPLY_UPDATED"
+msgstr "Изменён ответ от имени разработчика (сотрудник)"
+
 msgid "TG_LOG_EVENT_STAFF_LOGIN_FAILED"
 msgstr "Неудачная попытка входа сотрудника"
 

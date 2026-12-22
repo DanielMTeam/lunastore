@@ -1256,6 +1256,182 @@ class ReviewAndModerationTest(TestCase):
         self.assertEqual(rev.developer_reply, "")
         self.assertIsNone(rev.developer_reply_at)
 
+    @override_config(ALLOW_STAFF_DEVELOPER_REPLIES=False, AI_MODERATION_ENABLED=False)
+    @patch("apps.marketplace.views.TelegramLogger.review_developer_reply")
+    def test_staff_developer_reply_restricted_by_default_and_audited_on_delete(self, mock_tg):
+        """When disabled, non-owner staff/moderators cannot reply or edit, but can delete with audit logs."""
+        from django.contrib.admin.sites import AdminSite
+        from django.contrib.auth.models import Permission
+        from django.test import RequestFactory
+        from apps.marketplace.admin import ReviewAdmin
+
+        perm_mod = User.objects.create_user(
+            username="perm_mod_user",
+            password="password123",
+            email="perm_mod@example.com",
+        )
+        perm_mod.user_permissions.add(
+            Permission.objects.get(codename="change_review"),
+            Permission.objects.get(codename="delete_review"),
+        )
+        rev = Review.objects.create(
+            application=self.app,
+            user=self.user2,
+            rating=4,
+            text="Nice app!",
+            status=Review.STATUS_APPROVED,
+        )
+
+        # Owner can still reply without staff audit log
+        self.client.force_login(self.user)
+        resp = self.client.post(
+            reverse("reply_review"),
+            {"review_id": rev.id, "developer_reply": "Owner reply"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        rev.refresh_from_db()
+        self.assertEqual(rev.developer_reply, "Owner reply")
+        self.assertFalse(LogEntry.objects.filter(object_id=str(rev.id)).exists())
+        mock_tg.assert_not_called()
+
+        # Staff and perm_mod cannot reply or edit when setting is False
+        for actor in (self.moderator, perm_mod):
+            self.client.force_login(actor)
+            resp = self.client.post(
+                reverse("reply_review"),
+                {"review_id": rev.id, "developer_reply": "Staff reply attempt"},
+            )
+            self.assertEqual(resp.status_code, 403)
+            page_resp = self.client.get(f"{reverse('app')}?id={self.app.id}")
+            self.assertEqual(page_resp.status_code, 200)
+            self.assertFalse(page_resp.context["is_app_developer"])
+            self.assertTrue(page_resp.context["can_delete_dev_reply"])
+            self.assertNotContains(page_resp, f'id="edit-reply-form-{rev.id}"')
+            self.assertContains(page_resp, f'id="delete-reply-form-{rev.id}"')
+
+        rev.refresh_from_db()
+        self.assertEqual(rev.developer_reply, "Owner reply")
+
+        # ReviewAdmin marks developer_reply fields readonly for non-owner staff, editable for owner
+        admin_instance = ReviewAdmin(Review, AdminSite())
+        rf = RequestFactory()
+        mod_req = rf.get("/")
+        mod_req.user = self.moderator
+        mod_readonly = admin_instance.get_readonly_fields(mod_req, obj=rev)
+        self.assertIn("developer_reply", mod_readonly)
+        self.assertIn("developer_reply_by", mod_readonly)
+
+        owner_req = rf.get("/")
+        owner_req.user = self.user
+        owner_readonly = admin_instance.get_readonly_fields(owner_req, obj=rev)
+        self.assertNotIn("developer_reply", owner_readonly)
+        self.assertNotIn("developer_reply_by", owner_readonly)
+
+        # Staff can still delete an existing reply, and it is audited
+        self.client.force_login(self.moderator)
+        del_resp = self.client.post(
+            reverse("delete_review_reply"),
+            {"review_id": rev.id},
+        )
+        self.assertEqual(del_resp.status_code, 302)
+        rev.refresh_from_db()
+        self.assertEqual(rev.developer_reply, "")
+        self.assertIsNone(rev.developer_reply_by)
+        log = LogEntry.objects.filter(
+            content_type=ContentType.objects.get_for_model(Review),
+            object_id=str(rev.id),
+            user=self.moderator,
+        ).first()
+        self.assertIsNotNone(log)
+        self.assertEqual(log.change_message, "staff developer reply deleted")
+        mock_tg.assert_called_once_with(
+            review=rev,
+            actor=self.moderator,
+            action="deleted",
+            reply_text="Owner reply",
+        )
+
+    @override_config(ALLOW_STAFF_DEVELOPER_REPLIES=True, AI_MODERATION_ENABLED=False)
+    @patch("apps.marketplace.views.TelegramLogger.review_developer_reply")
+    def test_staff_developer_reply_allowed_and_audited_when_enabled(self, mock_tg):
+        """When enabled, non-owner staff/moderators can reply and edit, with LogEntry and Telegram audit."""
+        from django.contrib.admin.sites import AdminSite
+        from django.contrib.auth.models import Permission
+        from django.test import RequestFactory
+        from apps.marketplace.admin import ReviewAdmin
+
+        perm_mod = User.objects.create_user(
+            username="perm_mod_enabled",
+            password="password123",
+            email="perm_mod_enabled@example.com",
+        )
+        perm_mod.user_permissions.add(Permission.objects.get(codename="change_review"))
+        rev = Review.objects.create(
+            application=self.app,
+            user=self.user2,
+            rating=5,
+            text="Great app!",
+            status=Review.STATUS_APPROVED,
+        )
+        review_ct = ContentType.objects.get_for_model(Review)
+
+        # Moderator posts initial reply
+        self.client.force_login(perm_mod)
+        resp = self.client.post(
+            reverse("reply_review"),
+            {"review_id": rev.id, "developer_reply": "Moderator reply"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        rev.refresh_from_db()
+        self.assertEqual(rev.developer_reply, "Moderator reply")
+        self.assertEqual(rev.developer_reply_by, perm_mod)
+        create_log = LogEntry.objects.filter(
+            content_type=review_ct,
+            object_id=str(rev.id),
+            user=perm_mod,
+        ).first()
+        self.assertIsNotNone(create_log)
+        self.assertIn("staff developer reply created", create_log.change_message)
+        mock_tg.assert_called_once_with(
+            review=rev,
+            actor=perm_mod,
+            action="created",
+            reply_text="Moderator reply",
+        )
+
+        # Staff edits the reply
+        mock_tg.reset_mock()
+        self.client.force_login(self.moderator)
+        resp = self.client.post(
+            reverse("reply_review"),
+            {"review_id": rev.id, "developer_reply": "Updated by staff"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        rev.refresh_from_db()
+        self.assertEqual(rev.developer_reply, "Updated by staff")
+        self.assertEqual(rev.developer_reply_by, self.moderator)
+        update_log = LogEntry.objects.filter(
+            content_type=review_ct,
+            object_id=str(rev.id),
+            user=self.moderator,
+        ).first()
+        self.assertIsNotNone(update_log)
+        self.assertIn("staff developer reply updated", update_log.change_message)
+        mock_tg.assert_called_once_with(
+            review=rev,
+            actor=self.moderator,
+            action="updated",
+            reply_text="Updated by staff",
+        )
+
+        # ReviewAdmin allows editing developer_reply fields when enabled
+        admin_instance = ReviewAdmin(Review, AdminSite())
+        req = RequestFactory().get("/")
+        req.user = self.moderator
+        readonly = admin_instance.get_readonly_fields(req, obj=rev)
+        self.assertNotIn("developer_reply", readonly)
+        self.assertNotIn("developer_reply_by", readonly)
+
     def test_banned_phrases_filter_instant_rejection(self):
         """Banned phrases in review text are rejected immediately with 0 tokens and 0 latency."""
         from apps.marketplace.services.ai_moderation import check_banned_phrases, moderate_review_text

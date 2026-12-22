@@ -8,6 +8,7 @@ import urllib.parse
 from constance import config
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.admin.models import CHANGE
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
@@ -72,7 +73,14 @@ from .models import (
 from .views_collections import collections
 from constance import config
 from .services.ai_moderation import moderate_review_text
-from .services.reviews import ReviewsDisabledError, submit_review
+from apps.core.logger import TelegramLogger, record_admin_log
+from .services.reviews import (
+    ReviewsDisabledError,
+    can_delete_review_reply,
+    can_moderate_review_replies,
+    can_reply_to_review,
+    submit_review,
+)
 from .tasks import moderate_review_task
 
 logger = logging.getLogger(__name__)
@@ -287,11 +295,8 @@ def app(request):
         "likes_count": likes_count,
         "is_liked": is_liked,
         "is_app_page": True,
-        "is_app_developer": request.user.is_authenticated and (
-            request.user == obj.user
-            or request.user.is_staff
-            or request.user.has_perm("marketplace.change_review")
-        ),
+        "is_app_developer": can_reply_to_review(request.user, obj),
+        "can_delete_dev_reply": can_moderate_review_replies(request.user, obj),
     }
     return render(request, "storepage.html", context)
 
@@ -1302,19 +1307,14 @@ def reply_review(request):
         return redirect("home")
 
     review = get_integer_object_or_404(
-        Review.objects.select_related("application", "application__user"),
+        Review.objects.select_related("application", "application__user", "user"),
         id=review_id,
     )
 
     if review.status != Review.STATUS_APPROVED:
         return HttpResponseForbidden(_("PAGE_APP_REVIEW_REPLY_DENIED"))
 
-    is_dev = (
-        request.user == review.application.user
-        or request.user.is_staff
-        or request.user.has_perm("marketplace.change_review")
-    )
-    if not is_dev:
+    if not can_reply_to_review(request.user, review.application):
         return HttpResponseForbidden(_("PAGE_APP_REVIEW_REPLY_DENIED"))
 
     reply_text = (request.POST.get("developer_reply") or "").strip()[:2000]
@@ -1329,10 +1329,28 @@ def reply_review(request):
             messages.error(request, _("PAGE_APP_REVIEW_REJECTED_GENERIC"))
             return redirect(f"{reverse('app')}?id={review.application.id}#rev{review.id}")
 
+    is_edit = bool(review.developer_reply)
+    is_owner = bool(review.application.user_id and request.user.pk == review.application.user_id)
+
     review.developer_reply = reply_text
     review.developer_reply_at = timezone.now()
     review.developer_reply_by = request.user
     review.save(update_fields=["developer_reply", "developer_reply_at", "developer_reply_by", "updated_at"])
+
+    if not is_owner:
+        action = "updated" if is_edit else "created"
+        record_admin_log(
+            request.user,
+            review,
+            f"staff developer reply {action}: {reply_text[:200]}",
+            action_flag=CHANGE,
+        )
+        TelegramLogger.review_developer_reply(
+            review=review,
+            actor=request.user,
+            action=action,
+            reply_text=reply_text,
+        )
 
     messages.success(request, _("PAGE_APP_REVIEW_REPLY_SUCCESS"))
     return redirect(f"{reverse('app')}?id={review.application.id}#rev{review.id}")
@@ -1356,23 +1374,34 @@ def delete_review_reply(request):
         return redirect("home")
 
     review = get_integer_object_or_404(
-        Review.objects.select_related("application", "application__user"),
+        Review.objects.select_related("application", "application__user", "user", "developer_reply_by"),
         id=review_id,
     )
 
-    is_dev = (
-        request.user == review.application.user
-        or request.user == review.developer_reply_by
-        or request.user.is_staff
-        or request.user.has_perm("marketplace.delete_review")
-    )
-    if not is_dev:
+    if not can_delete_review_reply(request.user, review):
         return HttpResponseForbidden(_("PAGE_APP_REVIEW_REPLY_DELETE_DENIED"))
+
+    previous_reply = review.developer_reply
+    is_owner = bool(review.application.user_id and request.user.pk == review.application.user_id)
 
     review.developer_reply = ""
     review.developer_reply_at = None
     review.developer_reply_by = None
     review.save(update_fields=["developer_reply", "developer_reply_at", "developer_reply_by", "updated_at"])
+
+    if previous_reply and not is_owner:
+        record_admin_log(
+            request.user,
+            review,
+            "staff developer reply deleted",
+            action_flag=CHANGE,
+        )
+        TelegramLogger.review_developer_reply(
+            review=review,
+            actor=request.user,
+            action="deleted",
+            reply_text=previous_reply,
+        )
 
     messages.success(request, _("PAGE_APP_REVIEW_REPLY_DELETED"))
     return redirect(f"{reverse('app')}?id={review.application.id}#rev{review.id}")

@@ -753,6 +753,69 @@ class TelegramLogger:
         return _dispatch("reviews", msg)
 
     @classmethod
+    def review_developer_reply(
+        cls,
+        *,
+        review: Any,
+        actor: Any,
+        action: str,
+        reply_text: str = "",
+        lang: str | None = None,
+    ) -> bool:
+        if not is_category_enabled("admin_actions"):
+            return False
+        active_lang = resolve_lang(lang)
+        meta_map = {
+            "created": ("💬", gettext_noop("TG_LOG_EVENT_STAFF_DEVELOPER_REPLY_CREATED")),
+            "updated": ("✏️", gettext_noop("TG_LOG_EVENT_STAFF_DEVELOPER_REPLY_UPDATED")),
+            "deleted": ("🗑️", gettext_noop("TG_LOG_EVENT_STAFF_DEVELOPER_REPLY_DELETED")),
+        }
+        icon, title_key = meta_map.get(
+            action,
+            ("💬", gettext_noop("TG_LOG_EVENT_STAFF_DEVELOPER_REPLY_UPDATED")),
+        )
+        app = getattr(review, "application", None)
+        app_id = getattr(review, "application_id", None) or getattr(app, "pk", None)
+        fields = [
+            Field(t(gettext_noop("TG_LOG_FIELD_APP"), active_lang), _app_label_with_id(app, active_lang)),
+            Field(t(gettext_noop("TG_LOG_FIELD_ACTOR"), active_lang), _username(actor, active_lang)),
+            Field(
+                t(gettext_noop("TG_LOG_FIELD_AUTHOR"), active_lang),
+                _username(getattr(review, "user", None), active_lang),
+            ),
+        ]
+        links: list[Link] = []
+        review_pk = getattr(review, "pk", None)
+        if review_pk not in (None, ""):
+            links.append(Link(
+                t(gettext_noop("TG_LOG_LINK_OPEN_ADMIN"), active_lang),
+                build_admin_change_url("marketplace", "review", review_pk),
+            ))
+        if app_id not in (None, ""):
+            anchor = f"#rev{review_pk}" if review_pk not in (None, "") else ""
+            links.append(Link(
+                t(gettext_noop("TG_LOG_LINK_OPEN_SITE"), active_lang),
+                build_site_url(f"/app.php?id={app_id}{anchor}"),
+            ))
+        quote = reply_text or None
+        msg = build_message(
+            icon=icon,
+            title=t(title_key, active_lang),
+            fields=fields,
+            quote=quote,
+            quote_label=t(gettext_noop("TG_LOG_FIELD_MESSAGE"), active_lang) if quote else None,
+            links=links,
+            hashtags=[
+                "admin",
+                "reviews",
+                "developer_reply",
+                action,
+                *_entity_tags(app_id=app_id, user_id=getattr(actor, "pk", None)),
+            ],
+        )
+        return _dispatch("admin_actions", msg)
+
+    @classmethod
     def review_ai_security_block(
         cls,
         *,

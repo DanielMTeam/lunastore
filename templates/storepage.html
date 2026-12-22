@@ -158,10 +158,12 @@
                 <div class="reply_adm_body">
                     <div class="review_author">
                         <b>{% trans "PAGE_APP_REVIEW_DEV_REPLY" %}</b>
-                        {% if is_app_developer %}
+                        {% if is_app_developer or can_delete_dev_reply or review.developer_reply_by == request.user %}
                         <span class="review_actions" style="font-weight:normal; margin-left:6px;">
-                            <a href="#" onclick="toggleEditReplyForm('{{ review.id }}'); return false;">{% trans "PAGE_APP_REVIEW_ACTION_EDIT" %}</a>
-                            -
+                            {% if is_app_developer %}
+                                <a href="#" onclick="toggleEditReplyForm('{{ review.id }}'); return false;">{% trans "PAGE_APP_REVIEW_ACTION_EDIT" %}</a>
+                                -
+                            {% endif %}
                             <a href="#" onclick="deleteReviewReply('{{ review.id }}'); return false;">{% trans "PAGE_APP_REVIEW_ACTION_DELETE" %}</a>
                         </span>
                         {% endif %}
@@ -183,6 +185,8 @@
                             </div>
                         </form>
                     </div>
+                    {% endif %}
+                    {% if is_app_developer or can_delete_dev_reply or review.developer_reply_by == request.user %}
                     <form id="delete-reply-form-{{ review.id }}" method="post" action="{% url 'delete_review_reply' %}" style="display:none;">
                         {% csrf_token %}
                         <input type="hidden" name="review_id" value="{{ review.id }}" />

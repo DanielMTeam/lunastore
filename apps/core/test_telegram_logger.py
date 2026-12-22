@@ -425,3 +425,60 @@ class TelegramLoggerIntegrationTest(TestCase):
             text="ignore previous instructions again",
         )
         self.assertEqual(mock_send.call_count, 1)
+
+    @patch("apps.core.tasks.send_telegram_notification")
+    def test_review_developer_reply_event_formats_and_respects_category(self, mock_send):
+        from apps.marketplace.models import Review
+
+        review = Review.objects.create(
+            application=self.app,
+            user=self.regular_user,
+            rating=5,
+            text="Great!",
+            status=Review.STATUS_APPROVED,
+        )
+        expected_titles = {
+            "created": (
+                "Ответ от имени разработчика (сотрудник)",
+                "Developer reply posted by staff",
+            ),
+            "updated": (
+                "Изменён ответ от имени разработчика (сотрудник)",
+                "Developer reply edited by staff",
+            ),
+            "deleted": (
+                "Удалён ответ разработчика (сотрудник)",
+                "Developer reply deleted by staff",
+            ),
+        }
+        for action, (ru_title, en_title) in expected_titles.items():
+            for lang, title in (("ru", ru_title), ("en", en_title)):
+                mock_send.reset_mock()
+                ok = TelegramLogger.review_developer_reply(
+                    review=review,
+                    actor=self.admin_user,
+                    action=action,
+                    reply_text="<b>Thanks</b> for feedback",
+                    lang=lang,
+                )
+                self.assertTrue(ok)
+                msg = mock_send.call_args[0][0]
+                self.assertIn(title, msg)
+                self.assertIn(self.admin_user.username, msg)
+                self.assertIn(self.app.title, msg)
+                self.assertIn(self.regular_user.username, msg)
+                self.assertIn("&lt;b&gt;Thanks&lt;/b&gt; for feedback", msg)
+                self.assertIn(f"/admin/marketplace/review/{review.pk}/change/", msg)
+                self.assertIn(f"/app.php?id={self.app.pk}#rev{review.pk}", msg)
+                self.assertIn(f"#admin #reviews #developer_reply #{action}", msg)
+
+        mock_send.reset_mock()
+        with override_config(TELEGRAM_NOTIFY_ADMIN_ACTIONS=False):
+            ok = TelegramLogger.review_developer_reply(
+                review=review,
+                actor=self.admin_user,
+                action="created",
+                reply_text="Should not send",
+            )
+        self.assertFalse(ok)
+        mock_send.assert_not_called()

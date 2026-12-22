@@ -166,6 +166,34 @@ def submit_review(
     )
 
 
+def can_reply_to_review(user, application: Application) -> bool:
+    if not user or not user.is_authenticated:
+        return False
+    if application.user_id and user.pk == application.user_id:
+        return True
+    if not getattr(config, "ALLOW_STAFF_DEVELOPER_REPLIES", False):
+        return False
+    return bool(user.is_staff or user.has_perm("marketplace.change_review"))
+
+
+def can_delete_review_reply(user, review: Review) -> bool:
+    if not user or not user.is_authenticated:
+        return False
+    if review.application.user_id and user.pk == review.application.user_id:
+        return True
+    if review.developer_reply_by_id and user.pk == review.developer_reply_by_id:
+        return True
+    return bool(user.is_staff or user.has_perm("marketplace.delete_review"))
+
+
+def can_moderate_review_replies(user, application: Application) -> bool:
+    if not user or not user.is_authenticated:
+        return False
+    if application.user_id and user.pk == application.user_id:
+        return True
+    return bool(user.is_staff or user.has_perm("marketplace.delete_review"))
+
+
 def delete_user_review(user, application_id: int) -> bool:
     # delete user's own review and refresh rating cache
     review = (

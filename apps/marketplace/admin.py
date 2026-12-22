@@ -1,3 +1,4 @@
+from constance import config
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
@@ -1703,6 +1704,16 @@ class ReviewAdmin(LunaModelAdmin):
     list_per_page = 25
     actions = ["approve_reviews", "reject_reviews", "recheck_ai_action"]
     actions_detail = ["approve_detail", "reject_detail"]
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = list(super().get_readonly_fields(request, obj))
+        if not getattr(config, "ALLOW_STAFF_DEVELOPER_REPLIES", False):
+            is_owner = bool(obj and obj.application_id and obj.application.user_id == request.user.pk)
+            if not is_owner:
+                for field_name in ("developer_reply", "developer_reply_by"):
+                    if field_name not in readonly:
+                        readonly.append(field_name)
+        return tuple(readonly)
 
     def changelist_view(self, request, extra_context=None):
         selected = request.GET.get("status__exact", "")

@@ -3872,6 +3872,15 @@ msgstr "Review rejected and deleted"
 msgid "TG_LOG_EVENT_SETTING_CHANGED"
 msgstr "Site setting changed"
 
+msgid "TG_LOG_EVENT_STAFF_DEVELOPER_REPLY_CREATED"
+msgstr "Developer reply posted by staff"
+
+msgid "TG_LOG_EVENT_STAFF_DEVELOPER_REPLY_DELETED"
+msgstr "Developer reply deleted by staff"
+
+msgid "TG_LOG_EVENT_STAFF_DEVELOPER_REPLY_UPDATED"
+msgstr "Developer reply edited by staff"
+
 msgid "TG_LOG_EVENT_STAFF_LOGIN_FAILED"
 msgstr "Failed staff sign-in attempt"
 
