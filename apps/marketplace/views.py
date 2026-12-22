@@ -520,6 +520,7 @@ def application_edit_info(request, pk):
                 edit_request.request_origin = request_origin(current, request.user) if not is_proposal else "community"
                 edit_request.save()
                 form.save_m2m()
+                edit_request.badges.set(current.badges.all())
 
                 if auto_approve_request(edit_request):
                     messages.success(request, _("MSG_TRUSTED_AUTO_APPROVED_APP_EDIT"))

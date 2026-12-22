@@ -56,10 +56,9 @@ def comparison_rows(obj):
             name = f"{field}_{code}"
             add(f"{label} ({code})", getattr(target, name), getattr(obj, name))
     if is_app:
-        for field, label in (("categories", _("PAGE_ADMIN_PANEL_CATEGORIES")), ("badges", _("PAGE_ADMIN_PANEL_BADGES"))):
-            current = sorted(str(item) for item in getattr(target, field).all())
-            proposed = sorted(str(item) for item in getattr(obj, field).all())
-            add(label, current, proposed)
+        current_categories = sorted(str(item) for item in target.categories.all())
+        proposed_categories = sorted(str(item) for item in obj.categories.all())
+        add(_("PAGE_ADMIN_PANEL_CATEGORIES"), current_categories, proposed_categories)
         if obj.icon_path:
             add(_("PAGE_ADMIN_PANEL_ICON"), target.icon_path, obj.icon_path)
             add(_("PAGE_ADMIN_PANEL_ICON_ID"), target.icon_id, obj.icon_id)

@@ -46,7 +46,7 @@ def build_app_request_preview(request, obj, admin_site=None):
             screenshot_urls = obj.screenshot_urls
         else:
             screenshot_urls = target.screenshot_urls
-        badges = list(target.badges.all()) if obj.user_id != target.user_id else list(obj.badges.all())
+        badges = list(target.badges.all())
         developer = target.user
         is_dmca = bool(target.is_under_dmca)
     else:

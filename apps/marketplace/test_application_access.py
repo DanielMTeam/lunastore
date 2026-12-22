@@ -14,8 +14,10 @@ from django.utils.translation import override
 from django_smart_ratelimit.backends.memory import MemoryBackend
 from rest_framework.test import APIRequestFactory, force_authenticate
 
+from apps.marketplace.admin_comparison import comparison_rows
+from apps.marketplace.admin_preview import build_app_request_preview
 from apps.marketplace.models import (
-    Application, ApplicationAccess, AppEditRequests, Category, Distribution,
+    Application, ApplicationAccess, AppEditRequests, Badge, Category, Distribution,
     DistributionCreateRequests, DistributionEditRequests, Platform,
 )
 from apps.marketplace.services.access import application_role, can_manage_app, set_application_access
@@ -203,6 +205,65 @@ class ApplicationAccessTests(TestCase):
         response = self.client.post(reverse("edit_app_info", kwargs={"pk": self.app.pk}), self.edit_data())
         self.assertEqual(response.status_code, 302)
         self.assertEqual(AppEditRequests.objects.get(target_application=self.app).screenshots, self.app.screenshots)
+
+    def test_owner_edit_request_preserves_existing_and_concurrently_added_badges(self):
+        badge1 = Badge.objects.create(name="Editor's Choice", predefined_style="editor_choice")
+        badge2 = Badge.objects.create(name="Verified", predefined_style="verified")
+        self.app.badges.add(badge1)
+        response = self.client.post(
+            reverse("edit_app_info", kwargs={"pk": self.app.pk}),
+            self.edit_data(title_ru="Updated title"),
+        )
+        self.assertEqual(response.status_code, 302)
+        req = AppEditRequests.objects.get(target_application=self.app)
+        self.assertEqual(list(req.badges.values_list("pk", flat=True)), [badge1.pk])
+        rows = comparison_rows(req)
+        self.assertFalse(any("Editor's Choice" in str(r["current"]) or "Editor's Choice" in str(r["proposed"]) for r in rows))
+        self.assertIn(badge1, build_app_request_preview(None, req)["badges"])
+        self.app.badges.add(badge2)
+        with patch("apps.marketplace.services.moderation.send_notification"):
+            self.assertIsNotNone(approve_app_edit_request(req, actor=self.owner))
+        self.app.refresh_from_db()
+        self.assertCountEqual(self.app.badges.values_list("pk", flat=True), [badge1.pk, badge2.pk])
+
+    def test_trusted_owner_auto_approved_edit_preserves_badges(self):
+        badge = Badge.objects.create(name="Exclusive", predefined_style="exclusive")
+        self.app.badges.add(badge)
+        self.owner.is_trusted = True
+        self.owner.save(update_fields=["is_trusted"])
+        with (
+            patch("apps.marketplace.services.moderation.send_notification"),
+            patch("apps.marketplace.services.moderation.TelegramLogger.request_approved"),
+        ):
+            response = self.client.post(
+                reverse("edit_app_info", kwargs={"pk": self.app.pk}),
+                self.edit_data(title_ru="Auto updated title"),
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(AppEditRequests.objects.filter(target_application=self.app).exists())
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.title_ru, "Auto updated title")
+        self.assertEqual(list(self.app.badges.values_list("pk", flat=True)), [badge.pk])
+
+    def test_legacy_pending_owner_edit_request_with_empty_badges_preserves_app_badges(self):
+        badge = Badge.objects.create(name="Legacy Badge", predefined_style="custom")
+        self.app.badges.add(badge)
+        req = AppEditRequests.objects.create(
+            user=self.owner,
+            target_application=self.app,
+            title_ru="Legacy Edit",
+            description_ru="Legacy description",
+            request_origin="owner",
+        )
+        req.platforms.add(self.platform)
+        self.assertEqual(req.badges.count(), 0)
+        rows = comparison_rows(req)
+        self.assertFalse(any("Legacy Badge" in str(r["current"]) or "Legacy Badge" in str(r["proposed"]) for r in rows))
+        self.assertIn(badge, build_app_request_preview(None, req)["badges"])
+        with patch("apps.marketplace.services.moderation.send_notification"):
+            self.assertIsNotNone(approve_app_edit_request(req, actor=self.owner))
+        self.app.refresh_from_db()
+        self.assertEqual(list(self.app.badges.values_list("pk", flat=True)), [badge.pk])
 
     def test_editor_forged_fields_cannot_change_screenshots_or_settings(self):
         self.app.screenshots = ["screenshots/original.png"]

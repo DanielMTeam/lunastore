@@ -212,8 +212,6 @@ def approve_app_edit_request(req, actor=None, auto=False):
 
     app.categories.set(req.categories.all())
     app.platforms.set(req.platforms.all())
-    if req.user_id == app.user_id:
-        app.badges.set(req.badges.all())
     app.original_author = req.original_author
     app.price = req.price
     app.is_demo = req.is_demo
