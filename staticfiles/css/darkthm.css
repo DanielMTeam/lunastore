@@ -1073,7 +1073,8 @@ textarea:focus {
     color: #ff8080 !important;
 }
 
-.custom_theme_options label {
+.custom_theme_options label,
+.catalog_settings_options label {
     color: #eee !important;
 }
 

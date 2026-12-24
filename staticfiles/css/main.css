@@ -1220,9 +1220,16 @@ li.web {
 .catalog_autoload_bar .action_button,
 .catalog_autoload_bar .catalog_show_all_link {
     display: inline-block;
-    margin-right: 8px;
+    height: 24px;
+    line-height: 14px;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 12px;
+    box-sizing: border-box;
+    margin: 0 8px 0 0;
     vertical-align: middle;
     text-decoration: none;
+    cursor: pointer;
 }
 
 .catalog_autoload_status {

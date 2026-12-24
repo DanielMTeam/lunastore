@@ -134,7 +134,7 @@
 
     var autoEnabled = bar.getAttribute("data-autoload-enabled") !== "0";
     if (btn) {
-      btn.style.display = hasNext ? "inline" : "none";
+      btn.style.display = hasNext ? "" : "none";
       addEvent(btn, "click", function () {
         loadNextPage();
       });
@@ -192,7 +192,7 @@
           setStatus(labelError);
           if (btn) {
             setText(btn, labelLoadMore);
-            btn.style.display = "inline";
+            btn.style.display = "";
           }
           return;
         }
