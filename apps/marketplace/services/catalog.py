@@ -10,10 +10,15 @@ CATALOG_PER_PAGE_CHOICES = (10, 50, 100)
 CATALOG_MAX_ALL_ITEMS = 500
 
 
-def parse_catalog_per_page(raw_value: str | None, *, total_count: int | None = None) -> tuple[str, int]:
+def parse_catalog_per_page(
+    raw_value: str | None,
+    *,
+    total_count: int | None = None,
+    allow_all: bool = True,
+) -> tuple[str, int]:
     """Return ``(selected_key, page_size)`` for catalog list views."""
     value = str(raw_value or "").strip().lower()
-    if value == "all":
+    if allow_all and value == "all":
         if total_count is None:
             return "all", CATALOG_MAX_ALL_ITEMS
         return "all", min(max(int(total_count), 1), CATALOG_MAX_ALL_ITEMS)

@@ -76,6 +76,7 @@ class CatalogPaginationAndAutoloadTests(TestCase):
         r_default = self.client.get(f"{url}?id={self.category.pk}")
         self.assertEqual(len(r_default.context["page_obj"]), 10)
         self.assertEqual(r_default.context["per_page"], "10")
+        self.assertContains(r_default, "catalog_show_all_link")
 
         r_50 = self.client.get(f"{url}?id={self.category.pk}&per_page=50")
         self.assertEqual(len(r_50.context["page_obj"]), 50)
@@ -112,6 +113,11 @@ class CatalogPaginationAndAutoloadTests(TestCase):
         url = reverse("search")
         r_default = self.client.get(url)
         self.assertEqual(len(r_default.context["results"]), 10)
+        self.assertNotContains(r_default, "catalog_show_all_link")
+
+        r_all = self.client.get(f"{url}?per_page=all")
+        self.assertEqual(len(r_all.context["results"]), 10)
+        self.assertEqual(r_all.context["per_page"], "10")
 
         r_50 = self.client.get(f"{url}?per_page=50")
         self.assertEqual(len(r_50.context["results"]), 50)

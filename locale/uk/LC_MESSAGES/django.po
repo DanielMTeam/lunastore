@@ -3939,3 +3939,6 @@ msgstr "Якщо вимкнено, наступні сторінки катал�
 
 msgid "INFO_CATALOG_SETTINGS_UPDATED"
 msgstr "Налаштування каталогу збережено."
+
+msgid "PAGE_CATALOG_AUTOLOAD_RATELIMIT"
+msgstr "Забагато запитів. Зачекайте трохи та натисніть «Завантажити ще»."

@@ -4515,3 +4515,6 @@ msgstr "При отключении новые страницы каталога
 
 msgid "INFO_CATALOG_SETTINGS_UPDATED"
 msgstr "Настройки каталога сохранены."
+
+msgid "PAGE_CATALOG_AUTOLOAD_RATELIMIT"
+msgstr "Слишком много запросов. Подождите немного и нажмите «Загрузить ещё»."

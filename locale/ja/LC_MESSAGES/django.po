@@ -2316,3 +2316,6 @@ msgstr "オフの場合でも、「さらに読み込む」ボタンやページ
 
 msgid "INFO_CATALOG_SETTINGS_UPDATED"
 msgstr "カタログ設定を保存しました。"
+
+msgid "PAGE_CATALOG_AUTOLOAD_RATELIMIT"
+msgstr "リクエストが多すぎます。少し待ってから「さらに読み込む」を押してください。"
