@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+{% load i18n static markdown_tags media_tags %}
+
+{% block title %}{% trans "PAGE_ADDONS_TITLE" %} - {{ parent_app.title }} - LunaStore{% endblock %}
+
+{% block page_styles %}
+<link rel="stylesheet" href="{% static './css/stpage.css' %}">
+<style type="text/css">
+    .addons_page .section { padding: 5px; }
+    .addons_page .addons_app_header_section { padding: 0; }
+    .addons_page .addons_heading { margin: 0; padding-top: 2px; line-height: 22px; }
+    .addons_page .addon_preview_actions { margin-top: 8px; }
+    .addons_controls_form { margin: 0; padding: 0; }
+    .addons_platform_filter { margin: 8px 0 0; padding: 0; }
+    .addons_controls { width: 100%; table-layout: fixed; }
+    .addons_controls td { vertical-align: middle; }
+    .addons_controls .addons_platform_label { width: 7em; padding-right: 6px; text-align: center; }
+    .addons_controls #addons-query,
+    .addons_controls .search_filter_select {
+        display: block;
+        width: 100%;
+        height: 24px;
+        box-sizing: border-box;
+        margin: 0;
+    }
+    .addons_controls #addons-query {
+        width: 90%;
+        width: calc(100%);
+        padding-left: 25px;
+    }
+    .addons_controls .addons_control_action { width: 8em; padding-left: 8px; }
+    .addons_control_action button,
+    .addons_control_action .action_button {
+        width: 100%;
+        height: 24px;
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        cursor: pointer;
+    }
+    html.theme-windows7 .content .addons_control_action.search_full button { width: 100%; }
+    .theme-classic-dark .addons_platform_filter select {
+        background: #5a5a5a; color: #fff; border-color: #777;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content addons_page">
+    <div class="section addons_app_header_section">
+        {% include "includes/download_app_header.html" %}
+    </div>
+
+    <div class="section catalog_header_section">
+        <div class="list_settings">
+            <div class="selector">
+                <select onchange="window.location.href = '?id={{ parent_app.id }}&amp;platform={{ selected_platform|urlencode }}&amp;q={{ query|urlencode }}&amp;view=' + this.value;">
+                    <option value="" disabled {% if not view_mode %}selected{% endif %}>{% trans "PAGE_SEARCH_SORT_PLACEHOLDER" %}</option>
+                    <option value="tiles" {% if view_mode == 'tiles' %}selected{% endif %}>{% trans "PAGE_SEARCH_SORT_TILES" %}</option>
+                    <option value="list" {% if view_mode == 'list' %}selected{% endif %}>{% trans "PAGE_SEARCH_SORT_LIST" %}</option>
+                </select>
+            </div>
+        </div>
+        <h2 class="addons_heading">{% trans "PAGE_ADDONS_TITLE" %} ({{ count }})</h2>
+        <div class="addon_preview_actions">
+            <a href="{% url 'app' %}?id={{ parent_app.id }}">&larr; {% trans "BASE_SIDEBAR_PARENT_APP_BACK" %}</a>
+            {% if can_add_addon and is_modern_browser %}
+            &nbsp;|&nbsp;
+            <a href="{% url 'app_add' %}?parent={{ parent_app.id }}" class="distribution_nav_link"><b>[{% trans "PAGE_ADDONS_ADD_BTN" %}]</b></a>
+            {% endif %}
+        </div>
+        <div style="clear: both;"></div>
+    </div>
+
+    <div class="section">
+        <div class="section">
+            <form method="get" action="{% url 'app_addons' %}" class="addons_controls_form">
+                <input type="hidden" name="id" value="{{ parent_app.id }}">
+                <input type="hidden" name="view" value="{{ view_mode }}">
+                <input type="hidden" name="per_page" value="{{ per_page }}">
+                <input type="hidden" name="platform" value="{{ selected_platform }}">
+                <table class="addons_controls" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td>
+                            <input type="text" name="q" id="addons-query" class="search_icon search_filter_input"
+                                   value="{{ query }}"
+                                   placeholder="{% trans 'PAGE_ADDONS_SEARCH_PLACEHOLDER' %}"
+                                   aria-label="{% trans 'PAGE_ADDONS_SEARCH_PLACEHOLDER' %}">
+                        </td>
+                        <td class="addons_control_action search_full">
+                            <button type="submit">{% trans "BASE_SEARCHBTN" %}</button>
+                        </td>
+                    </tr>
+                </table>
+            </form>
+            <form method="get" action="{% url 'app_addons' %}" class="addons_platform_filter">
+                <input type="hidden" name="id" value="{{ parent_app.id }}">
+                <input type="hidden" name="view" value="{{ view_mode }}">
+                <input type="hidden" name="per_page" value="{{ per_page }}">
+                <input type="hidden" name="q" value="{{ query }}">
+                <table class="addons_controls" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td class="addons_platform_label"><label for="addons-platform">{% trans "FORM_PLATFORM" %}</label></td>
+                        <td>
+                            <select name="platform" id="addons-platform" class="search_filter_select">
+                                <option value="">{% trans "PAGE_SEARCH_FILTER_PLATFORM_ALL" %}</option>
+                                {% for platform in platforms %}
+                                <option value="{{ platform.code }}"{% if selected_platform == platform.code %} selected{% endif %}>{{ platform.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td class="addons_control_action">
+                            <input type="submit" class="action_button" value="{% trans 'ACTION_APPLY' %}">
+                        </td>
+                    </tr>
+                </table>
+            </form>
+        </div>
+
+        <div id="catalog-items-container">
+            {% include "includes/catalog_cards.html" with items=page_obj view_mode=view_mode button_style="search" %}
+            {% if not page_obj.object_list %}
+                <p>{% trans "PAGE_ADDONS_EMPTY" %}</p>
+            {% endif %}
+            <div id="catalog-items-end" style="clear:both"></div>
+        </div>
+    </div>
+
+    {% if page_obj.has_other_pages or page_obj.has_next %}
+    <div class="section">
+        {% include "includes/catalog_pagination.html" %}
+    </div>
+    {% endif %}
+</div>
+</div>
+<script type="text/javascript" src="{% static './js/catalog_autoload.js' %}"></script>
+{% endblock %}

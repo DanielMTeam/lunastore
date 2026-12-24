@@ -251,7 +251,11 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
 )
 class MarketplaceViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
-        qs = application_queryset(self.request.user, include_private=self.action == "retrieve")
+        qs = application_queryset(
+            self.request.user,
+            include_private=self.action == "retrieve",
+            include_addons=self.action == "retrieve",
+        )
         return annotate_app_last_version(qs.prefetch_related("platforms"))
     serializer_class = ApplicationSerializer
     pagination_class = V2Pagination
@@ -448,7 +452,9 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     def apps(self, request, pk=None):
         category = self.get_object()
         apps = annotate_app_last_version(
-            Application.objects.filter(public_app_filter(), categories=category).prefetch_related("platforms")
+            Application.objects.filter(
+                public_app_filter(), parent_app__isnull=True, categories=category
+            ).prefetch_related("platforms")
         ).order_by("-published")
         platform_code = request.query_params.get("platform")
         if platform_code:
@@ -488,6 +494,17 @@ class DistributionViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"error": "app_id is required"}, status=400)
 
         app = get_integer_object_or_404(Application.objects.filter(is_under_dmca=False), pk=app_id)
+        if app.parent_app_id:
+            parent = Application.objects.all_with_deleted().filter(pk=app.parent_app_id).first()
+            if parent is None or parent.deleted or parent.is_under_dmca:
+                from django.http import Http404
+                raise Http404
+            if parent.is_private and not can_access_private_app(parent, request.user):
+                raise LunaException(
+                    code=ErrorCodes.APPLICATION_PRIVATE,
+                    message=f"Application (id: {app.id}) unavailable because it is private",
+                    status_code=403,
+                )
         if app.is_private and not can_access_private_app(app, request.user):
             raise LunaException(
                 code=ErrorCodes.APPLICATION_PRIVATE,

@@ -1,5 +1,5 @@
 from django.utils.http import content_disposition_header
-from apps.marketplace.services.visibility import can_access_private_app, can_view_app, public_app_filter
+from apps.marketplace.services.visibility import ensure_app_view_access, can_view_app, public_app_filter
 import jwt
 import logging
 import os
@@ -35,6 +35,7 @@ from apps.core.search import (
     parse_is_free,
     parse_optional_int,
 )
+from apps.core.search.fallback import application_text_query
 from apps.core.search.pagination import MeilisearchPaginator
 from apps.core.search.service import SEARCH_PAGE_SIZE
 from apps.user.decorators import developer_required, require_modern_browser
@@ -51,7 +52,16 @@ from .forms import (
     ProblemReportForm,
 )
 from .services.lunabox import notify_unfilled_lunabox_manifests
-from .services.distributions import can_submit_community_distribution, distribution_upload_context
+from .services.catalog import (
+    CATALOG_MAX_ALL_ITEMS,
+    parse_catalog_per_page,
+    serialize_catalog_partial,
+)
+from .services.distributions import (
+    can_submit_community_distribution,
+    distribution_upload_context,
+    filter_distributions_for_language,
+)
 from .services.distribution_metadata import eligible_dependency_distributions_qs, serialize_dependency_preview
 from .services.moderation import auto_approve_request
 from .services.access import can_manage_app, application_role, request_origin, accessible_app_ids
@@ -116,6 +126,57 @@ def marketplace(request):
     return render(request, "index_rich.html", context)
 
 
+def _can_user_add_addon(parent_app, user):
+    if not (
+        user
+        and user.is_authenticated
+        and parent_app.has_addons
+        and not parent_app.is_under_dmca
+        and parent_app.parent_app_id is None
+    ):
+        return False
+    if not (user.is_superuser or user.groups.filter(name="Разработчики").exists()):
+        return False
+    if parent_app.is_private:
+        return can_manage_app(parent_app, user, "info")
+    return True
+
+
+def _build_query_string(params, exclude=()):
+    copy = params.copy()
+    for key in exclude:
+        if key in copy:
+            del copy[key]
+    return copy.urlencode()
+
+
+def _catalog_pagination_context(request, page_obj, per_page, *, extra_params=None):
+    base_params = request.GET.copy()
+    for key in ("page", "partial"):
+        if key in base_params:
+            del base_params[key]
+    if extra_params:
+        for key, value in extra_params.items():
+            if value is not None:
+                base_params[key] = value
+    paginator_qs = base_params.urlencode()
+
+    no_per_page = base_params.copy()
+    if "per_page" in no_per_page:
+        del no_per_page["per_page"]
+
+    show_all_params = no_per_page.copy()
+    show_all_params["per_page"] = "all"
+
+    autoload_qs = paginator_qs
+    return {
+        "per_page": per_page,
+        "paginator_base_url": f"?{paginator_qs}" if paginator_qs else "?",
+        "autoload_base_url": f"?{autoload_qs}&partial=1" if autoload_qs else "?partial=1",
+        "show_all_url": f"?{show_all_params.urlencode()}",
+    }
+
+
 def store_listing(request):
     # store.php?show=top — monthly popular apps listing
     valid_shows = frozenset({"top", "new"})
@@ -136,16 +197,25 @@ def store_listing(request):
         popular_ids = [item["app_id"] for item in popular]
         apps = hydrate_apps_by_ids(popular_ids)
         if not apps:
-            apps = list(public_apps_qs().order_by("-published")[:50])
+            apps = public_apps_qs().order_by("-published")[:CATALOG_MAX_ALL_ITEMS]
         title = _("INDEX_MONTHLY_TOP_TITLE")
         description = _("INDEX_MONTHLY_TOP_DESC")
     else:
-        apps = list(public_apps_qs().order_by("-published")[:50])
+        apps = public_apps_qs().order_by("-published")[:CATALOG_MAX_ALL_ITEMS]
         title = _("INDEX_STORE_LISTING_TITLE")
         description = ""
 
-    paginator = Paginator(apps, 10)
+    total_count = len(apps) if isinstance(apps, list) else apps.count()
+    per_page, page_size = parse_catalog_per_page(request.GET.get("per_page"), total_count=total_count)
+    paginator = Paginator(apps, page_size)
     page_obj = paginator.get_page(page)
+    if request.GET.get("partial") == "1":
+        return serialize_catalog_partial(
+            request,
+            template_name="includes/catalog_cards.html",
+            context={"items": page_obj, "view_mode": view_mode, "button_style": "category"},
+            page_obj=page_obj,
+        )
     page_range = paginator.get_elided_page_range(
         number=page_obj.number, on_each_side=2, on_ends=1
     )
@@ -155,9 +225,10 @@ def store_listing(request):
         "name": title,
         "description": description,
         "view_mode": view_mode,
-        "count": len(apps),
+        "count": total_count,
         "show": show,
         "active_category": None,
+        **_catalog_pagination_context(request, page_obj, per_page, extra_params={"show": show, "view": view_mode}),
     }
     return render(request, "store_listing.html", context)
 
@@ -177,13 +248,23 @@ def category(request):
     obj_apps = Application.objects.select_related("user").prefetch_related(
         "categories", "badges").annotate(
         cached_avg_rating=Avg('reviews__rating')).filter(
-            public_app_filter(), categories=obj_category).order_by("-published")
+            public_app_filter(), parent_app__isnull=True, categories=obj_category).order_by("-published")
     if platform_code:
         obj_apps = obj_apps.filter(platforms__code=platform_code)
 
+    total_count = obj_apps.count()
+    per_page, page_size = parse_catalog_per_page(request.GET.get("per_page"), total_count=total_count)
+
     # paginator logic
-    paginator = Paginator(obj_apps, 10)
+    paginator = Paginator(obj_apps, page_size)
     page_obj = paginator.get_page(page)
+    if request.GET.get("partial") == "1":
+        return serialize_catalog_partial(
+            request,
+            template_name="includes/catalog_cards.html",
+            context={"items": page_obj, "view_mode": view_mode, "button_style": "category"},
+            page_obj=page_obj,
+        )
     page_range = paginator.get_elided_page_range(
         number=page_obj.number, on_each_side=2, on_ends=1
     )
@@ -195,23 +276,138 @@ def category(request):
         "name": obj_category.name,
         "view_mode": view_mode,
         "description": obj_category.description,
-        "count": obj_apps.count,
+        "count": total_count,
         "platforms": Platform.objects.all(),
         "selected_platform": platform_code,
+        **_catalog_pagination_context(
+            request,
+            page_obj,
+            per_page,
+            extra_params={"id": str(obj_category.id), "platform": platform_code, "view": view_mode},
+        ),
     }
     return render(request, "category.html", context)
 
 
 @guard_private_app
+def app_addons(request):
+    from .models import Platform
+
+    parent_id = request.GET.get("id")
+    parent_app = get_integer_object_or_404(
+        Application.objects.select_related("user", "custom_theme"),
+        id=parent_id,
+    )
+    if parent_app.parent_app_id:
+        return redirect(f"{reverse('app_addons')}?id={parent_app.parent_app_id}")
+    if parent_app.is_under_dmca:
+        raise Http404
+
+    request.app_custom_theme = parent_app.custom_theme if parent_app.custom_theme_id else None
+
+    addons_qs = Application.objects.select_related("user").prefetch_related(
+        "categories", "badges"
+    ).annotate(
+        cached_avg_rating=Avg("reviews__rating")
+    ).filter(
+        public_app_filter(check_parent=False),
+        parent_app=parent_app,
+    ).order_by("-published", "-pk")
+
+    unfiltered_addons_count = addons_qs.count()
+    if not parent_app.has_addons and unfiltered_addons_count == 0:
+        raise Http404
+
+    query = normalize_query(request.GET.get("q"))
+    if query:
+        addons_qs = addons_qs.rewrite(False).filter(application_text_query(query))
+
+    platform_code = request.GET.get("platform", "")
+    if platform_code:
+        addons_qs = addons_qs.filter(platforms__code=platform_code)
+
+    valid_views = frozenset({"tiles", "list"})
+    view_mode = request.GET.get("view", "tiles")
+    if view_mode not in valid_views:
+        view_mode = "tiles"
+
+    total_count = addons_qs.count()
+    per_page, page_size = parse_catalog_per_page(request.GET.get("per_page"), total_count=total_count)
+    paginator = Paginator(addons_qs, page_size)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    if request.GET.get("partial") == "1":
+        return serialize_catalog_partial(
+            request,
+            template_name="includes/catalog_cards.html",
+            context={"items": page_obj, "view_mode": view_mode, "button_style": "search"},
+            page_obj=page_obj,
+        )
+
+    page_range = paginator.get_elided_page_range(
+        number=page_obj.number, on_each_side=2, on_ends=1
+    )
+
+    context = {
+        "app": parent_app,
+        "parent_app": parent_app,
+        "app_id": parent_app.pk,
+        "developer_id": parent_app.user_id,
+        "developer_site": parent_app.developer_site,
+        "icon_url": parent_app.icon_url,
+        "slogan": parent_app.slogan,
+        "description": parent_app.description,
+        "is_addons_page": True,
+        "app_addons_count": unfiltered_addons_count,
+        "can_add_addon": _can_user_add_addon(parent_app, request.user),
+        "can_propose_changes": can_submit_community_distribution(parent_app, request.user),
+        "page_obj": page_obj,
+        "page_range": page_range,
+        "view_mode": view_mode,
+        "query": query,
+        "count": total_count,
+        "platforms": Platform.objects.all(),
+        "selected_platform": platform_code,
+        **_catalog_pagination_context(
+            request,
+            page_obj,
+            per_page,
+            extra_params={
+                "id": str(parent_app.pk),
+                "platform": platform_code,
+                "q": query,
+                "view": view_mode,
+            },
+        ),
+    }
+    return render(request, "addons.html", context)
+
+
+@guard_private_app
 def app(request):
     id = request.GET.get("id")
-    obj = get_integer_object_or_404(Application.objects.select_related("user", "custom_theme"), id=id)
+    obj = get_integer_object_or_404(
+        Application.objects.select_related("user", "custom_theme", "parent_app"),
+        id=id,
+    )
     request.app_custom_theme = obj.custom_theme if obj.custom_theme_id else None
     first_cat_id = obj.categories.values_list("id", flat=True).first()
     track_app_view(request, app_id=obj.pk, category_id=first_cat_id)
-    obj_dist = Distribution.objects.filter(
-        app=obj, app__is_under_dmca=False).order_by("-published").first()
+    app_dists = Distribution.objects.filter(
+        app=obj, app__is_under_dmca=False
+    ).order_by("-published", "-id")
+    dist_filter = filter_distributions_for_language(app_dists)
+    obj_dist = dist_filter.distributions[0] if dist_filter.distributions else None
     download_page_url = f"{reverse('download')}?id={obj.id}"
+
+    addons_qs = Application.objects.filter(
+        public_app_filter(check_parent=False), parent_app=obj
+    ).select_related("user").prefetch_related("badges").annotate(
+        cached_avg_rating=Avg("reviews__rating")
+    ).order_by("-published", "-pk")
+    addons_count = addons_qs.count() if obj.parent_app_id is None else 0
+    addons_preview = list(addons_qs[:4]) if (obj.parent_app_id is None and (obj.has_addons or addons_count > 0)) else []
+    can_add_addon = _can_user_add_addon(obj, request.user)
 
     # get all approved reviews for this app
     reviews = Review.objects.filter(
@@ -297,6 +493,11 @@ def app(request):
         "is_app_page": True,
         "is_app_developer": can_reply_to_review(request.user, obj),
         "can_delete_dev_reply": can_moderate_review_replies(request.user, obj),
+        "parent_app": obj.parent_app,
+        "addons_count": addons_count,
+        "app_addons_count": addons_count,
+        "addons_preview": addons_preview,
+        "can_add_addon": can_add_addon,
     }
     return render(request, "storepage.html", context)
 
@@ -307,13 +508,19 @@ def download_list(request):
     if not app_id:
         return redirect("home")
 
-    app_obj = get_integer_object_or_404(Application.objects.select_related("custom_theme"), id=app_id)
+    app_obj = get_integer_object_or_404(
+        Application.objects.select_related("custom_theme", "parent_app"),
+        id=app_id,
+    )
     request.app_custom_theme = app_obj.custom_theme if app_obj.custom_theme_id else None
     sort_field = request.GET.get("sort", "version")
     order = request.GET.get("order", "asc")
+    show_all_languages = request.GET.get("lang") == "all"
 
     valid_fields = {"version": "version", "published": "published"}
-    db_sort_field = valid_fields.get(sort_field, "version")
+    sort_field = sort_field if sort_field in valid_fields else "version"
+    order = "desc" if order == "desc" else "asc"
+    db_sort_field = valid_fields[sort_field]
 
     sort_prefix = "-" if order == "desc" else ""
 
@@ -330,15 +537,18 @@ def download_list(request):
         f"{sort_prefix}{db_sort_field}"
     )
 
-    latest_dist = (
-        Distribution.objects.filter(
-            app=app_obj, app__is_under_dmca=False).order_by(
-            "-published",
-            "-id").first())
+    lang_filter = filter_distributions_for_language(distributions, show_all=show_all_languages)
+    filtered_distributions = lang_filter.distributions
+
+    latest_dist = max(
+        filtered_distributions,
+        key=lambda d: (d.published, d.id),
+        default=None,
+    )
     latest_id = latest_dist.id if latest_dist else None
 
     dist_rows = []
-    for dist in distributions:
+    for dist in filtered_distributions:
         dist_rows.append(
             {
                 "id": dist.id,
@@ -350,6 +560,9 @@ def download_list(request):
                 "link": dist.link,
                 "has_download": dist.has_download,
                 "is_external": dist.is_external,
+                "language": dist.language,
+                "language_label": dist.get_language_display(),
+                "is_default": dist.is_default,
                 "package_family_name": dist.package_family_name,
                 "dependencies": [serialize_dependency_preview(dep) for dep in dist.visible_dependencies],
             }
@@ -369,16 +582,29 @@ def download_list(request):
         page_obj.number, on_each_side=1, on_ends=1
     )
 
+    lang_qs = "&lang=all" if show_all_languages else ""
     sort_links = {}
     for field in ("version", "published"):
         next_order = "desc" if sort_field == field and order == "asc" else "asc"
         sort_links[field] = (
-            f"{reverse('download')}?id={app_obj.id}&sort={field}&order={next_order}"
+            f"{reverse('download')}?id={app_obj.id}&sort={field}&order={next_order}{lang_qs}"
         )
+
+    toggle_lang_suffix = "" if show_all_languages else "&lang=all"
+    toggle_lang_url = (
+        f"{reverse('download')}?id={app_obj.id}&sort={sort_field}&order={order}{toggle_lang_suffix}"
+    )
+    app_addons_count = (
+        Application.objects.filter(public_app_filter(check_parent=False), parent_app=app_obj).count()
+        if app_obj.parent_app_id is None
+        else 0
+    )
 
     context = {
         "app": app_obj,
         "app_id": app_obj.id,
+        "parent_app": app_obj.parent_app,
+        "app_addons_count": app_addons_count,
         "developer_id": app_obj.user_id,
         "is_download_page": True,
         # pass proxy flag to template
@@ -396,6 +622,12 @@ def download_list(request):
         "current_sort": sort_field,
         "current_order": order,
         "sort_links": sort_links,
+        "show_all_languages": show_all_languages,
+        "hidden_languages_count": lang_filter.hidden_count,
+        "used_default_fallback": lang_filter.used_default_fallback,
+        "has_language_variants": lang_filter.has_language_variants,
+        "active_language_code": lang_filter.active_language.upper(),
+        "toggle_lang_url": toggle_lang_url,
         "owner_can_manage": request.user.is_authenticated
         and can_manage_app(app_obj, request.user, "files"),
         "can_submit_distribution": can_submit_community_distribution(app_obj, request.user),
@@ -408,11 +640,23 @@ def download_list(request):
 @require_modern_browser
 @ratelimit(key=get_ip_limit_key, rate='10/5m', block=True)
 def app_add(request):
+    parent_id = request.GET.get("parent") or request.POST.get("parent_app")
+    parent_app = None
+    if parent_id:
+        parent_app = get_integer_object_or_404(Application, id=parent_id)
+        if parent_app.parent_app_id is not None or not parent_app.has_addons or parent_app.is_under_dmca:
+            raise Http404
+        if parent_app.is_private and not can_manage_app(parent_app, request.user, "info"):
+            raise PermissionDenied(_("ERROR_YOURE_NOT_OWNER_OF_APP"))
+
     if request.method == "POST":
-        form = AppCreateForm(request.POST, request.FILES, user=request.user)
+        form = AppCreateForm(request.POST, request.FILES, user=request.user, parent_app=parent_app)
         if form.is_valid():
             app_request = form.save(commit=False)
             app_request.user = request.user
+            if parent_app is not None:
+                app_request.parent_app = parent_app
+                app_request.has_addons = False
             app_request.save()
             form.save_m2m()
 
@@ -420,6 +664,8 @@ def app_add(request):
                 messages.success(request, _("MSG_TRUSTED_AUTO_APPROVED_APP"))
             else:
                 messages.success(request, _("PAGE_ADDAPP_SUCCESS"))
+            if parent_app is not None:
+                return redirect(f"{reverse('app_addons')}?id={parent_app.pk}")
             return redirect("home")
         else:
             # print only system/global errors (e.g. if CDN token is invalid)
@@ -435,19 +681,29 @@ def app_add(request):
             if other_errors:
                 messages.error(request, _("ERROR_CHECK_FORM"))
     else:
-        form = AppCreateForm()
+        form = AppCreateForm(parent_app=parent_app)
 
-    return render(
-        request,
-        "app_add.html",
-        {
-            "form": form,
-            # this will go to JS for file upload handling (cdn_upload_url &
-            # token_upload_url)
-            "cdn_upload_url": f"{getattr(request, 'geo_domains', {}).get('SPIRE_URL', settings.LUNASPIRE_URL)}/cdn/upload",
-            "token_upload_url": reverse("web-public-upload-token"),
-        },
-    )
+    template_name = "addon_add.html" if parent_app is not None else "app_add.html"
+    context = {
+        "form": form,
+        "parent_app": parent_app,
+        # this will go to JS for file upload handling (cdn_upload_url &
+        # token_upload_url)
+        "cdn_upload_url": f"{getattr(request, 'geo_domains', {}).get('SPIRE_URL', settings.LUNASPIRE_URL)}/cdn/upload",
+        "token_upload_url": reverse("web-public-upload-token"),
+    }
+    if parent_app is not None:
+        context.update({
+            "app": parent_app,
+            "app_id": parent_app.pk,
+            "developer_id": parent_app.user_id,
+            "developer_site": parent_app.developer_site,
+            "app_addons_count": Application.objects.filter(
+                public_app_filter(check_parent=False), parent_app=parent_app
+            ).count(),
+            "is_addons_page": True,
+        })
+    return render(request, template_name, context)
 
 
 @login_required
@@ -457,13 +713,15 @@ def settings_apps(request):
         return redirect(request.META.get('HTTP_REFERER', '/'))
 
     membership = ApplicationAccess.objects.filter(application_id=OuterRef("pk"), user=request.user)
-    managed_apps = Application.objects.filter(pk__in=accessible_app_ids(request.user)).annotate(
+    managed_apps = Application.objects.filter(
+        pk__in=accessible_app_ids(request.user)
+    ).select_related("parent_app").annotate(
         management_role=Case(
             When(user=request.user, then=Value("owner")),
             default=Subquery(membership.values("role")[:1]),
         ),
     )
-    app_requests = AppCreateRequests.objects.filter(user=request.user)
+    app_requests = AppCreateRequests.objects.filter(user=request.user).select_related("parent_app")
     total_app_requests = app_requests.count() + managed_apps.count()
     return render(
         request,
@@ -516,9 +774,16 @@ def application_edit_info(request, pk):
                     return HttpResponse(_("PAGE_ADMIN_APP_MSG_SAVE_ERROR"), status=409)
                 obj = current
                 form.target_app = current
-                if not is_proposal and 'allow_reviews' in form.cleaned_data:
-                    obj.allow_reviews = form.cleaned_data['allow_reviews']
-                    obj.save(update_fields=['allow_reviews'])
+                if not is_proposal:
+                    direct_fields = []
+                    if 'allow_reviews' in form.cleaned_data:
+                        obj.allow_reviews = form.cleaned_data['allow_reviews']
+                        direct_fields.append('allow_reviews')
+                    if not obj.parent_app_id and 'has_addons' in form.cleaned_data:
+                        obj.has_addons = form.cleaned_data['has_addons']
+                        direct_fields.append('has_addons')
+                    if direct_fields:
+                        obj.save(update_fields=direct_fields)
 
                 edit_request = form.save(commit=False)
                 edit_request.user = request.user
@@ -694,7 +959,8 @@ def search(request):
         page_number = max(1, int(request.GET.get("page", 1)))
     except (TypeError, ValueError):
         page_number = 1
-    offset = (page_number - 1) * SEARCH_PAGE_SIZE
+    per_page, page_size = parse_catalog_per_page(request.GET.get("per_page"))
+    offset = (page_number - 1) * page_size
 
     if search_type == "users":
         results_qs = User.objects.filter(is_active=True)
@@ -703,7 +969,7 @@ def search(request):
             try:
                 user_ids, meili_total = SearchService.search_user_ids(
                     query,
-                    limit=SEARCH_PAGE_SIZE,
+                    limit=page_size,
                     offset=offset,
                 )
                 results_qs = SearchService.order_queryset_by_ids(results_qs, user_ids)
@@ -713,7 +979,7 @@ def search(request):
                 meili_total = 0
         else:
             results_qs = results_qs.order_by("-id")
-            paginator = Paginator(results_qs, SEARCH_PAGE_SIZE)
+            paginator = Paginator(results_qs, page_size)
             page_obj = paginator.get_page(page_number)
     else:
         results_qs = Application.objects.select_related("user").prefetch_related(
@@ -721,6 +987,7 @@ def search(request):
             cached_avg_rating=Avg('reviews__rating')).filter(
             is_private=False,
             is_under_dmca=False,
+            parent_app__isnull=True,
         )
 
         if f_category is not None:
@@ -733,7 +1000,7 @@ def search(request):
             try:
                 app_ids, meili_total = SearchService.search_application_ids(
                     query,
-                    limit=SEARCH_PAGE_SIZE,
+                    limit=page_size,
                     offset=offset,
                     category_id=f_category,
                     platform_id=platform.pk if platform else (-1 if platform_code else None),
@@ -751,30 +1018,35 @@ def search(request):
             if is_free:
                 results_qs = results_qs.filter(price=0)
             results_qs = results_qs.order_by("-id")
-            paginator = Paginator(results_qs, SEARCH_PAGE_SIZE)
+            paginator = Paginator(results_qs, page_size)
             page_obj = paginator.get_page(page_number)
 
     if query and meili_total is not None:
-        paginator = MeilisearchPaginator(results_qs, SEARCH_PAGE_SIZE, meili_total)
+        paginator = MeilisearchPaginator(results_qs, page_size, meili_total)
         page_obj = paginator.get_page(page_number)
 
-    query_params = request.GET.copy()
-    if "page" in query_params:
-        del query_params["page"]
-    url_params = query_params.urlencode()
+    if request.GET.get("partial") == "1":
+        if search_type == "users":
+            return serialize_catalog_partial(
+                request,
+                template_name="includes/search_user_rows.html",
+                context={"items": page_obj, "query": query},
+                page_obj=page_obj,
+            )
+        return serialize_catalog_partial(
+            request,
+            template_name="includes/catalog_cards.html",
+            context={"items": page_obj, "view_mode": view_mode, "button_style": "search"},
+            page_obj=page_obj,
+        )
 
-    query_params_no_view = query_params.copy()
-    if "view" in query_params_no_view:
-        del query_params_no_view["view"]
-    url_params_no_view = query_params_no_view.urlencode()
-
-    query_params_tabs = query_params_no_view.copy()
-    if "type" in query_params_tabs:
-        del query_params_tabs["type"]
-    url_params_tabs = query_params_tabs.urlencode()
+    url_params = _build_query_string(request.GET, exclude=("page", "partial"))
+    url_params_no_view = _build_query_string(request.GET, exclude=("page", "partial", "view"))
+    url_params_tabs = _build_query_string(request.GET, exclude=("page", "partial", "view", "type"))
 
     context = {
         "results": page_obj,
+        "page_obj": page_obj,
         "query": query,
         "view_mode": view_mode,
         "search_type": search_type,
@@ -786,6 +1058,7 @@ def search(request):
         "categories": categories,
         "platforms": Platform.objects.all(),
         "selected_platform": platform_code,
+        **_catalog_pagination_context(request, page_obj, per_page),
     }
     return render(request, "search.html", context)
 
@@ -794,7 +1067,8 @@ def search(request):
 @login_required
 def report_app(request):
     id = request.GET.get("id")
-    obj = get_integer_object_or_404(Application, id=id)
+    obj = get_integer_object_or_404(Application.objects.select_related("parent_app"), id=id)
+    ensure_app_view_access(obj, request.user, allow_self_dmca=True)
 
     if request.method == "POST":
         form = AppReportForm(request.POST)
@@ -809,6 +1083,7 @@ def report_app(request):
         form = AppReportForm()
     context = {
         "form": form,
+        "app": obj,
         "app_id": id,
         "name": obj.title,
         "developer_site": obj.developer_site,
@@ -1053,6 +1328,9 @@ def manage_distributions(request):
         dist_rows.append({"id": dist.id,
                           "version": dist.version,
                           "platforms": dist.display_platforms,
+                          "language": dist.language,
+                          "language_label": dist.get_language_display(),
+                          "is_default": dist.is_default,
                           "published": _format_legacy_date(dist.published),
                           "changelog": dist.changelog,
                           "edit_url": reverse("distribution_edit",
@@ -1109,6 +1387,8 @@ def distribution_edit(request, dist_pk):
     initial_data = {
         "version": distribution.version,
         "url": distribution.url,
+        "language": distribution.language,
+        "is_default": distribution.is_default,
         "lunabox_type": distribution.lunabox_type,
         "lunabox_path": distribution.lunabox_path,
         "package_family_name": distribution.package_family_name,
@@ -1443,15 +1723,7 @@ def distribution_list_page(request, app_id):
 def get_file_action(request, dist_pk):
     dist = get_integer_object_or_404(Distribution.objects.select_related("app"), pk=dist_pk)
     app = dist.app
-
-    if app.deleted or app.is_under_dmca:
-        raise Http404
-
-    # Private downloads require an application-scoped grant or staff/moderator access.
-    if app.is_private:
-        if not can_access_private_app(app, request.user):
-            raise PermissionDenied(_("ERROR_YOURE_NOT_OWNER_OF_APP"))
-
+    ensure_app_view_access(app, request.user, allow_self_dmca=False)
     return serve_distribution_download(request, dist)
 
 

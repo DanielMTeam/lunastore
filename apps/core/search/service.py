@@ -374,7 +374,7 @@ class SearchService:
         # The index is eventually consistent; visibility and displayed fields
         # must come from the database, including during rebuilds and outages.
         apps = order_queryset_by_ids(
-            Application.objects.filter(is_private=False, is_under_dmca=False), app_ids,
+            Application.objects.filter(is_private=False, is_under_dmca=False, parent_app__isnull=True), app_ids,
         )
         users = order_queryset_by_ids(User.objects.filter(is_active=True), user_ids)
         return fallback.format_suggestions(apps, users)
@@ -392,6 +392,7 @@ class SearchService:
             queryset = Application.objects.filter(
                 is_private=False,
                 is_under_dmca=False,
+                parent_app__isnull=True,
             ).prefetch_related("categories", "platforms")
 
         return rebuild_index(

@@ -4377,3 +4377,129 @@ msgstr "Открыть настройки в безопасном режиме (
 
 msgid "PAGE_ADMIN_PANEL_THEMES"
 msgstr "Темы оформления"
+
+msgid "FORM_DIST_LANGUAGE"
+msgstr "Язык дистрибуции"
+
+msgid "FORM_DIST_LANGUAGE_DESC"
+msgstr "Выберите язык, для которого предназначена эта сборка, или оставьте «Для всех языков»."
+
+msgid "FORM_DIST_LANGUAGE_ALL"
+msgstr "Для всех языков"
+
+msgid "FORM_DIST_LANGUAGE_RU"
+msgstr "Русский (RU)"
+
+msgid "FORM_DIST_LANGUAGE_EN"
+msgstr "English (EN)"
+
+msgid "FORM_DIST_LANGUAGE_UK"
+msgstr "Українська (UK)"
+
+msgid "FORM_DIST_LANGUAGE_BE"
+msgstr "Беларуская (BE)"
+
+msgid "FORM_DIST_LANGUAGE_KK"
+msgstr "Қазақша (KK)"
+
+msgid "FORM_DIST_IS_DEFAULT"
+msgstr "Сборка по умолчанию (если нет для языка пользователя)"
+
+msgid "FORM_DIST_IS_DEFAULT_SHORT"
+msgstr "по умолч."
+
+msgid "FORM_DIST_IS_DEFAULT_DESC"
+msgstr "Эта сборка будет показана пользователям, для языка которых нет отдельной дистрибуции."
+
+msgid "PAGE_DOWNLOAD_LANG_SHOWING_ALL"
+msgstr "Показаны дистрибуции для всех языков."
+
+msgid "PAGE_DOWNLOAD_LANG_FILTER_CURRENT"
+msgstr "Только для текущего языка"
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_FALLBACK %(lang)s"
+msgstr "Для языка %(lang)s нет отдельных сборок — показаны версии по умолчанию."
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_HIDDEN %(lang)s %(count)s"
+msgstr "Фильтр по языку %(lang)s. Скрыто сборок для других языков: %(count)s."
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_FILTERED %(lang)s"
+msgstr "Показаны сборки для языка %(lang)s и универсальные."
+
+msgid "PAGE_DOWNLOAD_LANG_SHOW_ALL"
+msgstr "Показать все языки"
+
+msgid "SET_APP_HAS_ADDONS"
+msgstr "У этого приложения есть дополнения"
+
+msgid "SET_APP_HAS_ADDONS_TOOLTIP"
+msgstr "Включает отдельную страницу дополнений (скинов, плагинов, обоев, аддонов) для этого приложения."
+
+msgid "FORM_APP_PARENT_APP"
+msgstr "Родительское приложение"
+
+msgid "ERROR_ADDON_SELF_PARENT"
+msgstr "Приложение не может быть дополнением к самому себе."
+
+msgid "ERROR_ADDON_NESTED_PARENT"
+msgstr "Нельзя создавать дополнение к другому дополнению."
+
+msgid "PAGE_ADDONS_TITLE"
+msgstr "Дополнения"
+
+msgid "PAGE_ADDONS_FOR_APP"
+msgstr "Дополнение для"
+
+msgid "PAGE_ADDONS_ALL_BTN"
+msgstr "Все дополнения"
+
+msgid "PAGE_ADDONS_ADD_BTN"
+msgstr "Добавить дополнение"
+
+msgid "PAGE_ADDONS_EMPTY"
+msgstr "Дополнений пока нет."
+
+msgid "PAGE_ADDONS_SEARCH_PLACEHOLDER"
+msgstr "Поиск дополнений..."
+
+msgid "PAGE_ADDONS_CATEGORIES_OPTIONAL"
+msgstr "необязательно для дополнения"
+
+msgid "BASE_SIDEBAR_APP_ADDONS"
+msgstr "Дополнения"
+
+msgid "BASE_SIDEBAR_PARENT_APP_BACK"
+msgstr "К основному приложению"
+
+msgid "BASE_SIDEBAR_PARENT_APP_ADDONS"
+msgstr "Все дополнения приложения"
+
+msgid "PAGE_CATALOG_PER_PAGE"
+msgstr "На странице"
+
+msgid "PAGE_CATALOG_PER_PAGE_ALL"
+msgstr "Показать все"
+
+msgid "PAGE_CATALOG_SHOW_ALL"
+msgstr "Показать сразу все"
+
+msgid "PAGE_CATALOG_LOAD_MORE"
+msgstr "Загрузить ещё"
+
+msgid "PAGE_CATALOG_AUTOLOAD"
+msgstr "Автоподгрузка"
+
+msgid "PAGE_CATALOG_AUTOLOAD_LOADING"
+msgstr "Загрузка..."
+
+msgid "PAGE_CATALOG_AUTOLOAD_ERROR"
+msgstr "Ошибка загрузки. Нажмите «Загрузить ещё»."
+
+msgid "BASE_SIDEBAR_ADDON_TITLE"
+msgstr "Дополнение"
+
+msgid "BASE_SIDEBAR_ADDON_PAGE"
+msgstr "Дополнение"

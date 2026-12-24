@@ -1,0 +1,487 @@
+{% extends 'base.html' %}
+{% load i18n static %}
+
+{% block title %}{% trans "PAGE_ADDONS_ADD_BTN" %} — {{ parent_app.title }} - LunaStore{% endblock %}
+
+{% block robots %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+
+{% block page_styles %}
+<link rel="stylesheet" href="{% static 'css/profile.css' %}">
+<link rel="stylesheet" href="{% static 'css/settings.css' %}">
+<link rel="stylesheet" href="{% static 'css/tabs.css' %}">
+<link rel="stylesheet" href="{% static 'css/thickbox.css' %}">
+<style type="text/css">
+    .addon_add_editor .profile_block,
+    .addon_add_editor .profile_block_content {
+        width: auto !important;
+    }
+
+    .addon_add_editor .pref_pad {
+        margin-bottom: 10px;
+    }
+
+    .addon_add_editor .pref_item_title {
+        font-weight: bold;
+        margin-bottom: 4px;
+    }
+
+    .addon_add_editor .input-text,
+    .addon_add_editor .brief_intro,
+    .addon_add_editor select {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box;
+    }
+
+    .addon_add_editor input[type="file"] {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .addon_add_editor .addon_meta_table {
+        width: 100%;
+        table-layout: fixed;
+    }
+
+    .addon_add_editor .addon_meta_table td {
+        vertical-align: top;
+        padding: 0 8px 0 0;
+    }
+
+    .addon_add_editor .addon_meta_table td.addon_meta_last {
+        padding: 0 0 0 8px;
+        vertical-align: bottom;
+    }
+
+    .addon_add_editor .lang-field-wrapper { display: none; }
+    .addon_add_editor .lang-field-wrapper.active { display: block; }
+
+    .addon_add_editor .field-tabs {
+        border: 1px solid #9a9a9a;
+        margin-top: 2px;
+        background: #fff;
+    }
+
+    .addon_add_editor .field-tabs .tab-bar {
+        background: #e0e0e0;
+        padding: 2px 2px 0 2px;
+    }
+
+    .addon_add_editor .field-tabs .tab {
+        padding: 3px 8px 2px 8px;
+        font-size: 11px;
+        height: auto;
+        cursor: pointer;
+    }
+
+    .addon_add_editor .field-tabs .tab-content {
+        padding: 8px !important;
+        border-top: 1px solid #9a9a9a !important;
+    }
+
+    .addon_add_editor .field-tabs input,
+    .addon_add_editor .field-tabs textarea {
+        width: 100% !important;
+        box-sizing: border-box;
+    }
+
+    .addon_add_editor .addon_file_box {
+        border: 1px solid #ccc;
+        background: #f9f9f9;
+        padding: 8px;
+    }
+
+    .addon_add_editor .addon_err_box,
+    .addon_add_editor .errorlist {
+        color: #cc0000;
+        font-size: 11px;
+        margin: 4px 0 0;
+        padding: 4px 6px;
+        list-style: none;
+        background: #ffebe8;
+        border: 1px solid #dd8888;
+    }
+
+    .addon_add_editor .addon_check_row {
+        display: block;
+        margin-bottom: 6px;
+        cursor: pointer;
+    }
+
+    .addon_add_editor .addon_check_row input {
+        vertical-align: middle;
+        margin: 0 4px 0 0;
+    }
+
+    .addon_add_editor .addon_captcha_box {
+        border: 1px solid #d5c78f;
+        background: #fffbe6;
+        padding: 10px;
+        margin-top: 8px;
+    }
+
+    .addon_add_editor .addon_captcha_box img.captcha {
+        display: inline-block;
+        vertical-align: middle;
+        margin-right: 8px;
+        border: 1px solid #999;
+    }
+
+    .addon_add_editor .addon_captcha_box input[type="text"] {
+        width: 160px;
+        vertical-align: middle;
+        padding: 3px 5px;
+    }
+
+    .addon_add_editor .addon_actions_bar {
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px solid #d8d8d8;
+    }
+
+    .addon_add_editor .addon_actions_bar .action_button {
+        cursor: pointer;
+        margin-right: 8px;
+        text-decoration: none;
+    }
+
+    .addon_add_editor .addon_top_links {
+        margin-bottom: 10px;
+    }
+
+    .addon_add_editor .st_scr img {
+        border: 1px solid #ccc;
+        padding: 2px;
+        background: #fff;
+        object-fit: cover;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content">
+    <div class="addon_add_editor">
+        <div class="profile_block">
+            {% trans "PAGE_ADDONS_ADD_BTN" %} &mdash; {{ parent_app.title }}
+        </div>
+        <div class="profile_block_content">
+            <div class="info_splash addon_parent_banner" style="margin-bottom: 8px;">
+                <div class="info_icon_small"></div>
+                <div class="splash_text">
+                    {% trans "PAGE_ADDONS_FOR_APP" %}
+                    <a href="{% url 'app' %}?id={{ parent_app.id }}"><b>{{ parent_app.title }}</b></a>
+                    &mdash;
+                    <a href="{% url 'app_addons' %}?id={{ parent_app.id }}">{% trans "PAGE_ADDONS_ALL_BTN" %}</a>
+                </div>
+            </div>
+
+            <div class="addon_preview_actions addon_top_links">
+                <a href="{% url 'app_addons' %}?id={{ parent_app.id }}">&larr; {% trans "PAGE_ADDONS_ALL_BTN" %}</a>
+                &nbsp;|&nbsp;
+                <a href="{% url 'app' %}?id={{ parent_app.id }}">{% trans "BASE_SIDEBAR_PARENT_APP_BACK" %}</a>
+            </div>
+
+            <form method="post" enctype="multipart/form-data" id="app-upload-form">
+                {% csrf_token %}
+                <input type="hidden" name="parent_app" value="{{ parent_app.pk }}">
+                {{ form.cdn_icon_path }}
+                {{ form.cdn_icon_confirm_token }}
+                {{ form.cdn_screenshots_data }}
+                {{ form.cdn_screenshots_tokens }}
+
+                {% if form.non_field_errors %}
+                <div class="addon_err_box">{{ form.non_field_errors }}</div>
+                {% endif %}
+
+                {% with trans=form.get_trans_fields %}
+                <div class="pref_pad">
+                    <div class="pref_item_title">{% trans "PAGE_ADDAPP_STEP1_TITLE" %}</div>
+                    <div class="tabs field-tabs">
+                        <div class="tab-bar">
+                            {% for item in trans.title %}
+                            <div class="tab {% if forloop.first %}active{% endif %}"
+                                 data-lang-target="{{ item.code }}"
+                                 onclick="switchFieldLocale(this, '{{ item.code }}')">{{ item.label }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="tab-content">
+                            {% for item in trans.title %}
+                            <div class="lang-field-wrapper lang-{{ item.code }} {% if forloop.first %}active{% endif %}">
+                                {{ item.input }}
+                                {% if item.input.errors %}{{ item.input.errors }}{% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="pref_warn_label">{% trans "PAGE_ADDAPP_STEP1_TITLEDESC" %}</div>
+                </div>
+
+                <div class="pref_pad">
+                    <div class="pref_item_title">{% trans "PAGE_ADDAPP_STEP1_SLOGAN" %}</div>
+                    <div class="tabs field-tabs">
+                        <div class="tab-bar">
+                            {% for item in trans.slogan %}
+                            <div class="tab {% if forloop.first %}active{% endif %}"
+                                 data-lang-target="{{ item.code }}"
+                                 onclick="switchFieldLocale(this, '{{ item.code }}')">{{ item.label }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="tab-content">
+                            {% for item in trans.slogan %}
+                            <div class="lang-field-wrapper lang-{{ item.code }} {% if forloop.first %}active{% endif %}">
+                                {{ item.input }}
+                                {% if item.input.errors %}{{ item.input.errors }}{% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="pref_warn_label">{% trans "PAGE_ADDAPP_STEP1_SLOGANDESC_1" %}</div>
+                </div>
+
+                <div class="pref_pad">
+                    <div class="pref_item_title">{% trans "PAGE_ADDAPP_STEP2_DESC" %}</div>
+                    <div class="tabs field-tabs">
+                        <div class="tab-bar">
+                            {% for item in trans.description %}
+                            <div class="tab {% if forloop.first %}active{% endif %}"
+                                 data-lang-target="{{ item.code }}"
+                                 onclick="switchFieldLocale(this, '{{ item.code }}')">{{ item.label }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="tab-content">
+                            {% for item in trans.description %}
+                            <div class="lang-field-wrapper lang-{{ item.code }} {% if forloop.first %}active{% endif %}">
+                                {{ item.input }}
+                                {% if item.input.errors %}{{ item.input.errors }}{% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="pref_warn_label">{% trans "PAGE_ADDAPP_STEP2_DESCDESC" %}</div>
+                </div>
+
+                <div class="pref_pad">
+                    <div class="pref_item_title">{% trans "PAGE_ADDAPP_STEP2_REQ" %}</div>
+                    <div class="tabs field-tabs">
+                        <div class="tab-bar">
+                            {% for item in trans.requirements %}
+                            <div class="tab {% if forloop.first %}active{% endif %}"
+                                 data-lang-target="{{ item.code }}"
+                                 onclick="switchFieldLocale(this, '{{ item.code }}')">{{ item.label }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="tab-content">
+                            {% for item in trans.requirements %}
+                            <div class="lang-field-wrapper lang-{{ item.code }} {% if forloop.first %}active{% endif %}">
+                                {{ item.input }}
+                                {% if item.input.errors %}{{ item.input.errors }}{% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="pref_warn_label">{% trans "PAGE_ADDAPP_STEP2_REQDESC" %}</div>
+                </div>
+                {% endwith %}
+
+                <div class="pref_pad">
+                    <div class="pref_item_title"><label for="{{ form.original_author.id_for_label }}">{% trans "PAGE_APP_LABEL_ORIGINAL_AUTHOR" %}</label></div>
+                    {{ form.original_author }}
+                    {% if form.original_author.errors %}{{ form.original_author.errors }}{% endif %}
+                </div>
+
+                <div class="pref_pad">
+                    <div class="pref_item_title"><label for="{{ form.developer_site.id_for_label }}">{% trans "PAGE_ADDAPP_STEP2_DEVSITE" %}</label></div>
+                    {{ form.developer_site }}
+                    {% if form.developer_site.errors %}{{ form.developer_site.errors }}{% endif %}
+                </div>
+
+                <div class="pref_pad">
+                    <div class="pref_item_title"><label for="{{ form.platforms.id_for_label }}">{% trans "FORM_PLATFORMS" %}</label></div>
+                    {{ form.platforms }}
+                    {% if form.platforms.errors %}{{ form.platforms.errors }}{% endif %}
+                    <div class="pref_warn_label">{% trans "FORM_PLATFORMS_HELP" %}</div>
+                </div>
+
+                <div class="pref_pad">
+                    <table class="addon_meta_table" cellpadding="0" cellspacing="0" border="0">
+                        <tr>
+                            <td>
+                                <div class="pref_item_title"><label for="{{ form.price.id_for_label }}">{% trans "PAGE_APP_LABEL_PRICE" %} (USD)</label></div>
+                                {{ form.price }}
+                                {% if form.price.errors %}{{ form.price.errors }}{% endif %}
+                            </td>
+                            <td class="addon_meta_last">
+                                <label class="addon_check_row" style="margin-bottom: 4px;">
+                                    {{ form.is_demo }}
+                                    <span class="addon_check_label">{% trans "INFO_APP_DEMO" %}</span>
+                                </label>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div class="pref_pad">
+                    <div class="pref_item_title">{% trans "PAGE_ADDAPP_STEP1_ICON" %}</div>
+                    <div class="addon_file_box">
+                        <table cellpadding="0" cellspacing="0" border="0" width="100%">
+                            <tr>
+                                <td style="width: 58px; vertical-align: middle; padding-right: 10px;">
+                                    <img id="prev_icon" src="{% static 'img/noavatar_64.jpg' %}" alt="icon" width="48" height="48" style="display: block; border: 1px solid #999; object-fit: cover;">
+                                </td>
+                                <td style="vertical-align: middle;">
+                                    {{ form.icon_file }}
+                                    <div class="pref_warn_label" style="margin-top: 4px;">
+                                        {% trans "PAGE_ADDAPP_STEP1_ICONDESC_1" %} &bull; {% trans "PAGE_ADDAPP_STEP1_ICONDESC_2" %} &bull; {% trans "PAGE_ADDAPP_STEP1_ICONDESC_3" %}
+                                    </div>
+                                    {% if form.icon_file.errors %}{{ form.icon_file.errors }}{% endif %}
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="pref_pad">
+                    <div class="pref_item_title">{% trans "PAGE_ADDAPP_STEP2_SCREENSHOTS" %} ({{ form.screenshot_limit }})</div>
+                    <div class="addon_file_box">
+                        <input type="file" name="upload_screenshots" id="inp_scr" accept="image/*">
+                        <div class="pref_warn_label" style="margin-top: 4px;">
+                            {% trans "PAGE_ADDAPP_STEP2_SCREENSHOTSDESC_2" %} &bull; {% trans "PAGE_ADDAPP_STEP2_SCREENSHOTSDESC_3" %}
+                        </div>
+                        {% if form.upload_screenshots.errors %}{{ form.upload_screenshots.errors }}{% endif %}
+                        <div id="screenshots-interactive-container" style="margin-top: 8px;"></div>
+                        <div id="error-scr-box" class="addon_err_box" style="display: none;"></div>
+                        <div id="info-scr" style="font-size: 11px; margin-top: 5px; color: #5fa359;"></div>
+                    </div>
+                </div>
+
+                <div class="pref_pad">
+                    <label class="addon_check_row">
+                        {{ form.is_private }}
+                        <span class="addon_check_label">{% trans "SET_APP_IS_PRIVATE" %}</span>
+                    </label>
+                    <label class="addon_check_row">
+                        {{ form.allow_reviews }}
+                        <span class="addon_check_label">{% trans "SET_APP_ALLOW_REVIEWS" %}</span>
+                    </label>
+                    <label class="addon_check_row">
+                        {{ form.agree_with_site_rules }}
+                        <span class="addon_check_label">{% trans "PAGE_ADDAPP_STEP1_AGREE_RULES" %}</span>
+                    </label>
+                    {% if form.agree_with_site_rules.errors %}{{ form.agree_with_site_rules.errors }}{% endif %}
+                </div>
+
+                <div class="addon_captcha_box">
+                    <div class="pref_item_title">{% trans "FORM_CAPTCHA" %}</div>
+                    {% if form.captcha.errors %}
+                    <div class="addon_err_box" style="margin-bottom: 6px;">{{ form.captcha.errors }}</div>
+                    {% endif %}
+                    <div>{{ form.captcha }}</div>
+                </div>
+
+                <div class="addon_actions_bar">
+                    <button type="submit" class="action_button">{% trans "PAGE_ADDAPP_SENDAPPBTN" %}</button>
+                    <a href="{% url 'app_addons' %}?id={{ parent_app.id }}" class="action_button action_button_secondary">{% trans "PAGE_DIST_FORM_CANCEL" %}</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+</div>
+
+<script src="{% static './js/jquery.min.js' %}"></script>
+<script src="{% static './js/field_locale_tabs.js' %}"></script>
+<script type="text/javascript">
+    window.thickboxL10n = {
+        image: "{% trans 'THICKBOX_IMAGE'|default:'Image'|escapejs %}",
+        of: "{% trans 'THICKBOX_OF'|default:'of'|escapejs %}",
+        close: "{% trans 'THICKBOX_CLOSE'|default:'Close'|escapejs %}",
+        next: "{% trans 'THICKBOX_NEXT'|default:'Next'|escapejs %}",
+        prev: "{% trans 'THICKBOX_PREV'|default:'Prev'|escapejs %}",
+        noiframes: "{% trans 'THICKBOX_NO_IFRAMES'|default:'No iFrames'|escapejs %}"
+    };
+    window.CDN_CONFIG = {
+        uploadUrl: "{{ cdn_upload_url|escapejs }}",
+        tokenUrl: "{{ token_upload_url|escapejs }}"
+    };
+    window.LUNA_I18N = {
+        uploading: "{% trans 'JS_MARKETPLACE_UPLOADING'|escapejs %}",
+        error: "{% trans 'JS_MARKETPLACE_ERROR'|escapejs %}",
+        retry: "{% trans 'JS_MARKETPLACE_RETRY'|escapejs %}",
+        tokenError: "{% trans 'JS_MARKETPLACE_TOKEN_ERROR'|escapejs %}",
+        fileError: "{% trans 'JS_MARKETPLACE_FILE_ERROR'|escapejs %}"
+    };
+</script>
+<script src="{% static './js/thickbox.js' %}"></script>
+<script src="{% static 'js/screenshots_manager.js' %}"></script>
+<script src="{% static 'js/marketplace_cdn.js' %}"></script>
+<script type="text/javascript">
+    var allowedExtensions = ['jpg', 'jpeg', 'png'];
+
+    function previewIcon(input) {
+        if (!input.files || !input.files[0]) {
+            return;
+        }
+        var file = input.files[0];
+        var ext = file.name.toLowerCase().split('.').pop();
+        var allowed = false;
+        for (var i = 0; i < allowedExtensions.length; i++) {
+            if (allowedExtensions[i] === ext) {
+                allowed = true;
+                break;
+            }
+        }
+        var preview = document.getElementById('prev_icon');
+        if (!allowed) {
+            alert('{% trans "ERROR_INVALID_FILE_FORMAT"|escapejs %} \n{% trans "INFO_ACCEPTED_ICON_FORMATS"|escapejs %}');
+            input.value = "";
+            if (preview) {
+                preview.src = "{% static 'img/noavatar_64.jpg' %}";
+            }
+            return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+            alert('{% trans "ERROR_INVALID_SIZE_ICON"|escapejs %}');
+            input.value = "";
+            return;
+        }
+        if (window.FileReader && preview) {
+            var reader = new FileReader();
+            reader.onload = function (e) {
+                preview.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+    }
+
+    function previewScreenshots() {}
+
+    $(document).ready(function () {
+        var screenshotsArray = [];
+        var cdnIconField = document.querySelector('input[name="cdn_icon_path"]');
+        var cdnScrField = document.querySelector('input[name="cdn_screenshots_data"]');
+        var cdnPrefix = "";
+        if (window.CDN_CONFIG && window.CDN_CONFIG.uploadUrl) {
+            var parts = window.CDN_CONFIG.uploadUrl.split('/');
+            if (parts.length >= 3) {
+                cdnPrefix = parts[0] + "//" + parts[2] + "/";
+            }
+        }
+        if (cdnIconField && cdnIconField.value) {
+            var preview = document.getElementById('prev_icon');
+            if (preview) {
+                var p = cdnIconField.value;
+                preview.src = (p.indexOf('http://') === 0 || p.indexOf('https://') === 0 || p.indexOf('//') === 0) ? p : cdnPrefix + p;
+            }
+        }
+        if (cdnScrField && cdnScrField.value) {
+            try {
+                var saved = JSON.parse(cdnScrField.value);
+                if (saved && saved.length) {
+                    screenshotsArray = saved;
+                }
+            } catch (ignore) {}
+        }
+        new ScreenshotManager('screenshots-interactive-container', 'inp_scr', {{ form.screenshot_limit }}, screenshotsArray, cdnPrefix);
+    });
+</script>
+{% endblock %}

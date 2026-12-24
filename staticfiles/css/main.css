@@ -1192,6 +1192,7 @@ li.web {
 
 .list_settings {
     float: right;
+    margin: 0 0 0 10px;
 }
 
 .selector {
@@ -1199,7 +1200,108 @@ li.web {
     background: #2b67b3;
     padding: 2px;
     width: 200px;
-    margin: 5px;
+    margin: 0;
+}
+
+.catalog_header_section {
+    overflow: hidden;
+    zoom: 1;
+}
+
+.catalog_header_section h2 {
+    margin: 2px 0 0 0;
+}
+
+.catalog_autoload_bar {
+    padding: 8px 10px 4px;
+    font-size: 11px;
+}
+
+.catalog_autoload_bar .action_button,
+.catalog_autoload_bar .catalog_show_all_link {
+    display: inline-block;
+    margin-right: 8px;
+    vertical-align: middle;
+    text-decoration: none;
+}
+
+.catalog_autoload_toggle {
+    margin-right: 8px;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+.catalog_autoload_toggle input {
+    vertical-align: middle;
+    margin: 0 3px 0 0;
+}
+
+.catalog_autoload_status {
+    color: #555;
+    vertical-align: middle;
+}
+
+.dist_lang_filter_bar {
+    margin: 10px 0;
+}
+
+.dist_lang_badge {
+    display: inline-block;
+    padding: 1px 4px;
+    margin-left: 4px;
+    font-size: 10px;
+    font-weight: bold;
+    color: #0b3a72;
+    background: #e6f0ff;
+    border: 1px solid #7aa0e6;
+    vertical-align: middle;
+}
+
+.addon_preview_grid {
+    margin-top: 8px;
+    overflow: hidden;
+    zoom: 1;
+}
+
+.addon_preview_grid .card {
+    width: 202px;
+    height: 52px;
+    margin: 0 6px 6px 0;
+    padding: 5px;
+}
+
+.addon_preview_grid .card.addon_card_right {
+    margin-right: 0;
+}
+
+.addon_preview_grid .card_text a {
+    color: #0b3a72;
+    text-decoration: none;
+}
+
+.addon_preview_grid .card_text a:hover h3 {
+    text-decoration: underline;
+}
+
+.addon_preview_grid .card p {
+    height: 28px;
+    margin: 3px 0 0;
+}
+
+.addon_preview_actions {
+    margin-top: 8px;
+    font-size: 11px;
+    color: #666;
+}
+
+.addon_preview_actions a,
+.addon_preview_actions a:visited {
+    color: #163b6f;
+    text-decoration: none;
+}
+
+.addon_preview_actions a:hover {
+    text-decoration: underline;
 }
 
 .selector select {
@@ -2144,7 +2246,7 @@ a.report_problem {
     background: url(../img/mdedswitch.jpg);
     border: 0;
 }
-.md-sw-mode#edid { background-position: 0px 0px; }
+.md-sw-mode#edit { background-position: 0px 0px; }
 .md-sw-mode#view { background-position: 0px 18px; }
 
 /* Markdown Editor Preview */

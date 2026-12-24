@@ -34,7 +34,7 @@ from .distribution_metadata import (
     has_dependency_cycle,
     is_windows_phone_platforms,
 )
-from .distributions import community_request_is_current
+from .distributions import community_request_is_current, normalize_distribution_language_fields
 
 from ..models import (
     Application,
@@ -148,8 +148,15 @@ def approve_app_create_request(req, actor=None, auto=False):
     if req.status == STATUS_APPROVED or not req.platforms.exists():
         return None
 
+    parent_app = None
+    if req.parent_app_id:
+        parent_app = Application.objects.filter(pk=req.parent_app_id).first()
+        if parent_app is None or parent_app.parent_app_id is not None or parent_app.is_under_dmca:
+            return None
+
     app = Application(
         user=req.user,
+        parent_app=parent_app,
         price=req.price,
         icon_id=req.icon_id,
         icon_path=req.icon_path,
@@ -158,6 +165,7 @@ def approve_app_create_request(req, actor=None, auto=False):
         original_author=req.original_author,
         is_demo=req.is_demo,
         is_private=req.is_private,
+        has_addons=False if parent_app is not None else req.has_addons,
     )
     _copy_app_translations(req, app)
 
@@ -272,6 +280,9 @@ def approve_dist_create_request(req, actor=None, auto=False):
         return None
 
     is_wp = is_windows_phone_platforms(platforms)
+    dist_language, dist_is_default = normalize_distribution_language_fields(
+        getattr(req, "language", "all"), getattr(req, "is_default", False)
+    )
     dist = Distribution(
         app=req.app,
         platform=req.platform,
@@ -279,6 +290,8 @@ def approve_dist_create_request(req, actor=None, auto=False):
         cdn_file_id=req.cdn_file_id,
         url=req.url,
         package_family_name=req.package_family_name if is_wp else "",
+        language=dist_language,
+        is_default=dist_is_default,
     )
     dist.lunabox_manifest = req.lunabox_manifest
     _copy_changelog_translations(req, dist)
@@ -343,6 +356,11 @@ def approve_dist_edit_request(req, actor=None, auto=False):
     dist.url = req.url
     dist.lunabox_manifest = req.lunabox_manifest
     dist.package_family_name = req.package_family_name if is_wp else ""
+    dist_language, dist_is_default = normalize_distribution_language_fields(
+        getattr(req, "language", "all"), getattr(req, "is_default", False)
+    )
+    dist.language = dist_language
+    dist.is_default = dist_is_default
 
     if req.cdn_file_id:
         dist.cdn_file_id = req.cdn_file_id

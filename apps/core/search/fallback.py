@@ -12,12 +12,16 @@ def _text_matches(fields, query):
     return condition
 
 
+def application_text_query(query):
+    return _text_matches(APPLICATION_SEARCHABLE, query)
+
+
 def application_matches(query, *, category_id=None, author_id=None, is_free=False, platform_id=None):
     from apps.marketplace.models import Application
 
     # Preserve the original columns as well as every explicit translation.
     queryset = Application.objects.all().rewrite(False).filter(
-        is_private=False, is_under_dmca=False,
+        is_private=False, is_under_dmca=False, parent_app__isnull=True,
     ).filter(_text_matches(APPLICATION_SEARCHABLE, query))
     if category_id is not None:
         queryset = queryset.filter(categories__id=category_id)

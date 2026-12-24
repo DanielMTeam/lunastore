@@ -1,0 +1,40 @@
+{% load i18n %}
+<div class="pref_pad">
+    <div class="pref_item_title"><label for="{{ form.language.id_for_label }}">{% trans "FORM_DIST_LANGUAGE" %}</label></div>
+    {{ form.language }}
+    <div class="pref_warn_label">{% trans "FORM_DIST_LANGUAGE_DESC" %}</div>
+</div>
+
+<div class="pref_pad" id="dist-default-pad">
+    <label style="cursor: pointer;">
+        {{ form.is_default }}
+        <span style="vertical-align: middle; margin-left: 3px;">{% trans "FORM_DIST_IS_DEFAULT" %}</span>
+    </label>
+    <div class="pref_warn_label">{% trans "FORM_DIST_IS_DEFAULT_DESC" %}</div>
+</div>
+
+<script type="text/javascript">
+    (function () {
+        var distLangSelect = document.getElementById('{{ form.language.id_for_label|escapejs }}');
+        var distDefaultPad = document.getElementById('dist-default-pad');
+        var distDefaultInput = document.getElementById('{{ form.is_default.id_for_label|escapejs }}');
+
+        function toggleDistDefaultField() {
+            if (!distLangSelect) {
+                return;
+            }
+            var showDefault = distLangSelect.value !== 'all';
+            if (distDefaultPad) {
+                distDefaultPad.style.display = showDefault ? '' : 'none';
+            }
+            if (distDefaultInput && !showDefault) {
+                distDefaultInput.checked = false;
+            }
+        }
+
+        if (distLangSelect) {
+            distLangSelect.onchange = toggleDistDefaultField;
+        }
+        toggleDistDefaultField();
+    })();
+</script>

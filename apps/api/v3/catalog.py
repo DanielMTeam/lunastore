@@ -17,15 +17,18 @@ from apps.api.media import absolute_media_url
 from apps.core.search import SearchService, SearchUnavailableError
 from apps.core.search.service import is_query_too_short
 from apps.marketplace.models import Category, Collection, CollectionItem, Platform, Review
-from apps.marketplace.services.distributions import resolve_distribution_download
+from apps.marketplace.services.distributions import (
+    filter_distributions_for_language,
+    resolve_distribution_download,
+)
 from apps.marketplace.services.visibility import public_app_filter
 from apps.user.models import User
 
 from .contract import SearchUnavailable, V3ContractMixin
 from .serializers import (
     ApplicationParams, ApplicationSerializer, CategorySerializer, CollectionParams, CollectionSerializer,
-    DistributionSerializer, HealthSerializer, PageParams, PlatformSerializer, ReviewParams, ReviewSerializer,
-    SuggestionParams, SuggestionSerializer, UserParams, UserSerializer,
+    DistributionParams, DistributionSerializer, HealthSerializer, PageParams, PlatformSerializer, ReviewParams,
+    ReviewSerializer, SuggestionParams, SuggestionSerializer, UserParams, UserSerializer,
 )
 
 
@@ -88,7 +91,11 @@ class ApplicationViewSet(CatalogViewSet):
     query_serializer = ApplicationParams
 
     def get_queryset(self):
-        queryset = application_queryset(self.request.user, include_private=self.action == "retrieve")
+        queryset = application_queryset(
+            self.request.user,
+            include_private=self.action == "retrieve",
+            include_addons=self.action in ("retrieve", "distributions", "reviews", "addons"),
+        )
         return with_application_cards(queryset, user=self.request.user).order_by("-published", "-pk")
 
     def list(self, request, *args, **kwargs):
@@ -116,15 +123,39 @@ class ApplicationViewSet(CatalogViewSet):
 
     @extend_schema(
         operation_id="v3_apps_distributions_list",
-        parameters=[PageParams],
+        parameters=[DistributionParams],
         responses=DistributionSerializer(many=True),
     )
     @action(detail=True)
     def distributions(self, request, pk=None):
-        self.validate_query(request, PageParams)
-        app = get_object_or_404(application_queryset(request.user, include_private=True), pk=pk)
+        params = self.validate_query(request, DistributionParams)
+        app = get_object_or_404(
+            application_queryset(request.user, include_private=True, include_addons=True),
+            pk=pk,
+        )
         distributions = distribution_queryset(request.user).filter(app=app).order_by("-published", "-pk")
+        lang = params.get("language")
+        if lang and lang != "all":
+            distributions = filter_distributions_for_language(distributions, active_lang=lang).distributions
         return self.serialize_page(distributions, DistributionSerializer)
+
+    @extend_schema(
+        operation_id="v3_apps_addons_list",
+        parameters=[PageParams],
+        responses=ApplicationSerializer(many=True),
+    )
+    @action(detail=True)
+    def addons(self, request, pk=None):
+        self.validate_query(request, PageParams)
+        app = get_object_or_404(
+            application_queryset(request.user, include_private=True, include_addons=True),
+            pk=pk,
+        )
+        addons = with_application_cards(
+            application_queryset(request.user, include_private=True, include_addons=True).filter(parent_app=app),
+            user=request.user,
+        ).order_by("-published", "-pk")
+        return self.serialize_page(addons, ApplicationSerializer)
 
     @extend_schema(
         operation_id="v3_apps_reviews_list",
@@ -134,7 +165,10 @@ class ApplicationViewSet(CatalogViewSet):
     @action(detail=True)
     def reviews(self, request, pk=None):
         params = self.validate_query(request, ReviewParams)
-        app = get_object_or_404(application_queryset(request.user, include_private=True), pk=pk)
+        app = get_object_or_404(
+            application_queryset(request.user, include_private=True, include_addons=True),
+            pk=pk,
+        )
         reviews = Review.objects.filter(
             application=app,
             status=Review.STATUS_APPROVED,

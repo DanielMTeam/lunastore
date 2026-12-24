@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% load i18n %}
-{% load markdown_tags %}
+{% load markdown_tags media_tags %}
 
 {% block title %}{{ title }} - LunaStore{% endblock %}
 
@@ -27,6 +27,15 @@
     <script src="{% static './js/thickbox.js' %}"></script>
 
 
+    {% if parent_app %}
+    <div class="info_splash addon_parent_banner">
+        <div class="info_icon_small"></div>
+        <div class="splash_text">
+            {% trans "PAGE_ADDONS_FOR_APP" %} <a href="{% url 'app' %}?id={{ parent_app.id }}"><b>{{ parent_app.title }}</b></a>
+            &mdash; <a href="{% url 'app_addons' %}?id={{ parent_app.id }}">{% trans "PAGE_ADDONS_ALL_BTN" %}</a>
+        </div>
+    </div>
+    {% endif %}
     {% if not is_translated_to_current_lang %}
     <div class="info_splash">
         <div class="info_icon_small"></div>
@@ -36,6 +45,38 @@
     <div class="separator_store"></div>
     <div class="section">
         {% include "includes/storepage_card.html" %}
+
+    {% if app.has_addons or addons_count %}
+    <div class="st_other_card">
+        <h2>{% trans "PAGE_ADDONS_TITLE" %}{% if addons_count %} ({{ addons_count }}){% endif %}</h2>
+        <div class="separator_store"></div>
+        <div class="addon_preview_grid">
+            {% for addon in addons_preview %}
+            <div class="card{% if forloop.counter|divisibleby:2 %} addon_card_right{% endif %}">
+                {% if addon.icon_path %}
+                <div class="card_icon"><img src="{{ addon.icon_url|spire_thumb:'icon' }}" alt="{{ addon.title }}" width="48" height="48"></div>
+                {% else %}
+                <div class="card_icon"><img src="{% static './img/noavatar_64.jpg' %}" alt="{{ addon.title }}" width="48" height="48"></div>
+                {% endif %}
+                <div class="card_text">
+                    <a href="{% url 'app' %}?id={{ addon.id }}"><h3>{{ addon.title }}</h3></a>
+                    <p>{{ addon.slogan|truncatechars:45|render_markdown }}</p>
+                </div>
+            </div>
+            {% empty %}
+            <p style="margin: 8px 0;">{% trans "PAGE_ADDONS_EMPTY" %}</p>
+            {% endfor %}
+            <div style="clear: both;"></div>
+        </div>
+        <div class="addon_preview_actions">
+            <a href="{% url 'app_addons' %}?id={{ app_id }}"><b>{% trans "PAGE_ADDONS_ALL_BTN" %}{% if addons_count %} ({{ addons_count }}){% endif %}</b></a>
+            {% if can_add_addon and is_modern_browser %}
+            &nbsp;|&nbsp;
+            <a href="{% url 'app_add' %}?parent={{ app_id }}">{% trans "PAGE_ADDONS_ADD_BTN" %}</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
 
     <div class="st_other_card">
         <h2>{% trans "PAGE_APP_SECTION_RATING" %}</h2>

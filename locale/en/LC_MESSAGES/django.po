@@ -4369,3 +4369,129 @@ msgstr "Open settings in safe mode (without custom themes)"
 
 msgid "PAGE_ADMIN_PANEL_THEMES"
 msgstr "Themes"
+
+msgid "FORM_DIST_LANGUAGE"
+msgstr "Distribution language"
+
+msgid "FORM_DIST_LANGUAGE_DESC"
+msgstr "Select the language for this build, or keep 'All languages'."
+
+msgid "FORM_DIST_LANGUAGE_ALL"
+msgstr "All languages"
+
+msgid "FORM_DIST_LANGUAGE_RU"
+msgstr "Russian (RU)"
+
+msgid "FORM_DIST_LANGUAGE_EN"
+msgstr "English (EN)"
+
+msgid "FORM_DIST_LANGUAGE_UK"
+msgstr "Ukrainian (UK)"
+
+msgid "FORM_DIST_LANGUAGE_BE"
+msgstr "Belarusian (BE)"
+
+msgid "FORM_DIST_LANGUAGE_KK"
+msgstr "Kazakh (KK)"
+
+msgid "FORM_DIST_IS_DEFAULT"
+msgstr "Default build (fallback when user language is missing)"
+
+msgid "FORM_DIST_IS_DEFAULT_SHORT"
+msgstr "default"
+
+msgid "FORM_DIST_IS_DEFAULT_DESC"
+msgstr "Shown to users when there is no distribution for their selected language."
+
+msgid "PAGE_DOWNLOAD_LANG_SHOWING_ALL"
+msgstr "Showing distributions for all languages."
+
+msgid "PAGE_DOWNLOAD_LANG_FILTER_CURRENT"
+msgstr "Current language only"
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_FALLBACK %(lang)s"
+msgstr "No dedicated builds for %(lang)s — showing default versions."
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_HIDDEN %(lang)s %(count)s"
+msgstr "Filtered for %(lang)s. Hidden builds for other languages: %(count)s."
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_FILTERED %(lang)s"
+msgstr "Showing builds for %(lang)s and universal builds."
+
+msgid "PAGE_DOWNLOAD_LANG_SHOW_ALL"
+msgstr "Show all languages"
+
+msgid "SET_APP_HAS_ADDONS"
+msgstr "This application has add-ons"
+
+msgid "SET_APP_HAS_ADDONS_TOOLTIP"
+msgstr "Enables a dedicated add-ons page (skins, plugins, wallpapers, add-ons) for this app."
+
+msgid "FORM_APP_PARENT_APP"
+msgstr "Parent application"
+
+msgid "ERROR_ADDON_SELF_PARENT"
+msgstr "An application cannot be an add-on of itself."
+
+msgid "ERROR_ADDON_NESTED_PARENT"
+msgstr "Cannot create an add-on for another add-on."
+
+msgid "PAGE_ADDONS_TITLE"
+msgstr "Add-ons"
+
+msgid "PAGE_ADDONS_FOR_APP"
+msgstr "Add-on for"
+
+msgid "PAGE_ADDONS_ALL_BTN"
+msgstr "All add-ons"
+
+msgid "PAGE_ADDONS_ADD_BTN"
+msgstr "Add add-on"
+
+msgid "PAGE_ADDONS_EMPTY"
+msgstr "No add-ons yet."
+
+msgid "PAGE_ADDONS_SEARCH_PLACEHOLDER"
+msgstr "Search add-ons..."
+
+msgid "PAGE_ADDONS_CATEGORIES_OPTIONAL"
+msgstr "optional for add-on"
+
+msgid "BASE_SIDEBAR_APP_ADDONS"
+msgstr "Add-ons"
+
+msgid "BASE_SIDEBAR_PARENT_APP_BACK"
+msgstr "Back to parent app"
+
+msgid "BASE_SIDEBAR_PARENT_APP_ADDONS"
+msgstr "All app add-ons"
+
+msgid "PAGE_CATALOG_PER_PAGE"
+msgstr "Per page"
+
+msgid "PAGE_CATALOG_PER_PAGE_ALL"
+msgstr "Show all"
+
+msgid "PAGE_CATALOG_SHOW_ALL"
+msgstr "Show all at once"
+
+msgid "PAGE_CATALOG_LOAD_MORE"
+msgstr "Load more"
+
+msgid "PAGE_CATALOG_AUTOLOAD"
+msgstr "Auto-load"
+
+msgid "PAGE_CATALOG_AUTOLOAD_LOADING"
+msgstr "Loading..."
+
+msgid "PAGE_CATALOG_AUTOLOAD_ERROR"
+msgstr "Failed to load. Click 'Load more' to retry."
+
+msgid "BASE_SIDEBAR_ADDON_TITLE"
+msgstr "Add-on"
+
+msgid "BASE_SIDEBAR_ADDON_PAGE"
+msgstr "Add-on"

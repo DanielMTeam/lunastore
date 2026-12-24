@@ -125,6 +125,17 @@ class Platform(models.Model):
         return self.name
 
 
+DISTRIBUTION_LANGUAGE_ALL = "all"
+DISTRIBUTION_LANGUAGE_CHOICES = (
+    (DISTRIBUTION_LANGUAGE_ALL, _("FORM_DIST_LANGUAGE_ALL")),
+    ("ru", _("FORM_DIST_LANGUAGE_RU")),
+    ("en", _("FORM_DIST_LANGUAGE_EN")),
+    ("uk", _("FORM_DIST_LANGUAGE_UK")),
+    ("be", _("FORM_DIST_LANGUAGE_BE")),
+    ("kk", _("FORM_DIST_LANGUAGE_KK")),
+)
+
+
 class BaseApplicationInfo(SafeDeleteModel):
     _safedelete_policy = SOFT_DELETE_CASCADE
 
@@ -171,6 +182,11 @@ class BaseApplicationInfo(SafeDeleteModel):
         default=True, verbose_name="Разрешить отзывы")
     allow_community_distributions = models.BooleanField(
         default=False, verbose_name="Разрешить сторонние дистрибуции")
+    has_addons = models.BooleanField(
+        default=False,
+        db_default=False,
+        verbose_name=_("SET_APP_HAS_ADDONS"),
+    )
 
     class Meta:
         abstract = True
@@ -217,9 +233,37 @@ class Application(BaseApplicationInfo):
     objects = ApplicationManager()
 
     community_protected = models.BooleanField(default=False, db_default=False, editable=False)
+    parent_app = models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="addons",
+        verbose_name=_("FORM_APP_PARENT_APP"),
+    )
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        super().clean()
+        if self.parent_app_id:
+            if self.pk and self.parent_app_id == self.pk:
+                raise ValidationError({"parent_app": _("ERROR_ADDON_SELF_PARENT")})
+            parent = type(self).objects.all_with_deleted().filter(pk=self.parent_app_id).first()
+            if parent is not None and parent.parent_app_id is not None:
+                raise ValidationError({"parent_app": _("ERROR_ADDON_NESTED_PARENT")})
+            self.has_addons = False
 
     @transaction.atomic
     def save(self, *args, **kwargs):
+        if self.parent_app_id:
+            self.has_addons = False
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                update_fields = set(update_fields)
+                if "parent_app" in update_fields or "parent_app_id" in update_fields or "has_addons" in update_fields:
+                    update_fields.add("has_addons")
+                kwargs["update_fields"] = update_fields
         if self.pk and not self.community_protected:
             # Retention is permanent, including saves made from a stale instance.
             self.community_protected = bool(
@@ -358,6 +402,8 @@ class BaseDistributionInfo(SafeDeleteModel):
             effective_platforms = self.display_platforms
         if is_windows_phone_platforms(effective_platforms) and not self.package_family_name:
             raise ValidationError({"package_family_name": _("ERROR_DIST_PFN_REQUIRED")})
+        if self.language == DISTRIBUTION_LANGUAGE_ALL:
+            self.is_default = False
 
     app = models.ForeignKey(
         'Application',
@@ -408,6 +454,23 @@ class BaseDistributionInfo(SafeDeleteModel):
         related_name="%(class)s_dependents",
         verbose_name=_("FORM_DIST_DEPENDENCIES"),
     )
+    language = models.CharField(
+        max_length=10,
+        choices=DISTRIBUTION_LANGUAGE_CHOICES,
+        default=DISTRIBUTION_LANGUAGE_ALL,
+        db_default=DISTRIBUTION_LANGUAGE_ALL,
+        db_index=True,
+        verbose_name=_("FORM_DIST_LANGUAGE"),
+    )
+    is_default = models.BooleanField(
+        default=False,
+        db_default=False,
+        verbose_name=_("FORM_DIST_IS_DEFAULT"),
+    )
+
+    @property
+    def is_language_specific(self) -> bool:
+        return self.language != DISTRIBUTION_LANGUAGE_ALL
 
     class Meta:
         abstract = True
@@ -515,6 +578,15 @@ class DistributionCreateRequests(BaseDistributionInfo):
 
 class AppCreateRequests(BaseApplicationInfo, SafeDeleteModel):
     _safedelete_policy = SOFT_DELETE
+
+    parent_app = models.ForeignKey(
+        Application,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="addon_create_requests",
+        verbose_name=_("FORM_APP_PARENT_APP"),
+    )
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

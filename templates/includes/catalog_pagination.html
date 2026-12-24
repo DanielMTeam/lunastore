@@ -1,0 +1,54 @@
+{% load i18n %}
+{% if page_obj.has_other_pages or page_obj.has_next %}
+<div class="catalog_autoload_bar" id="catalog-autoload-bar"
+     data-base-url="{{ autoload_base_url }}"
+     data-container-id="{{ container_id|default:'catalog-items-container' }}"
+     data-sentinel-id="{{ sentinel_id|default:'catalog-items-end' }}"
+     data-next-page="{% if page_obj.has_next %}{{ page_obj.next_page_number }}{% endif %}"
+     data-has-next="{% if page_obj.has_next %}1{% else %}0{% endif %}"
+     data-label-load-more="{% trans 'PAGE_CATALOG_LOAD_MORE'|escape %}"
+     data-label-loading="{% trans 'PAGE_CATALOG_AUTOLOAD_LOADING'|escape %}"
+     data-label-error="{% trans 'PAGE_CATALOG_AUTOLOAD_ERROR'|escape %}">
+    {% if page_obj.has_next %}
+    <button type="button" class="action_button" id="catalog-load-more-btn" style="display: none;">{% trans "PAGE_CATALOG_LOAD_MORE" %}</button>
+    {% endif %}
+    {% if per_page != 'all' and page_obj.has_other_pages %}
+    <a class="action_button action_button_secondary catalog_show_all_link" href="{{ show_all_url }}">{% trans "PAGE_CATALOG_SHOW_ALL" %}</a>
+    {% endif %}
+    <label class="catalog_autoload_toggle" id="catalog-autoload-toggle-wrap" style="display: none;">
+        <input type="checkbox" id="catalog-autoload-toggle" checked="checked">
+        <span>{% trans "PAGE_CATALOG_AUTOLOAD" %}</span>
+    </label>
+    <span class="catalog_autoload_status" id="catalog-autoload-status"></span>
+</div>
+{% endif %}
+
+{% if page_obj.has_other_pages %}
+<div class="paginator" id="catalog-paginator">
+    {% if page_obj.has_previous %}
+        <a href="{{ paginator_base_url }}{% if paginator_base_url != '?' %}&amp;{% endif %}page={{ page_obj.previous_page_number }}">&laquo;</a>
+    {% endif %}
+    {% if page_range %}
+        {% for page_num in page_range %}
+            {% if page_num == page_obj.paginator.ELLIPSIS %}
+                <span>{{ page_num }}</span>
+            {% elif page_num == page_obj.number %}
+                <a class="active" href="{{ paginator_base_url }}{% if paginator_base_url != '?' %}&amp;{% endif %}page={{ page_num }}">{{ page_num }}</a>
+            {% else %}
+                <a href="{{ paginator_base_url }}{% if paginator_base_url != '?' %}&amp;{% endif %}page={{ page_num }}">{{ page_num }}</a>
+            {% endif %}
+        {% endfor %}
+    {% else %}
+        {% for page_num in page_obj.paginator.page_range %}
+            {% if page_num == page_obj.number %}
+                <a class="active" href="#">{{ page_num }}</a>
+            {% elif page_num > page_obj.number|add:'-3' and page_num < page_obj.number|add:'3' %}
+                <a href="{{ paginator_base_url }}{% if paginator_base_url != '?' %}&amp;{% endif %}page={{ page_num }}">{{ page_num }}</a>
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+    {% if page_obj.has_next %}
+        <a href="{{ paginator_base_url }}{% if paginator_base_url != '?' %}&amp;{% endif %}page={{ page_obj.next_page_number }}">&raquo;</a>
+    {% endif %}
+</div>
+{% endif %}

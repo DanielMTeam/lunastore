@@ -122,7 +122,7 @@
                         <tbody>
                             {% for dist in distributions %}
                             <tr>
-                                <td>{{ dist.version }} — {% for platform in dist.platforms %}{{ platform }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+                                <td>{{ dist.version }} — {% for platform in dist.platforms %}{{ platform }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if dist.language and dist.language != 'all' %} <span class="dist_lang_badge">{{ dist.language|upper }}{% if dist.is_default %} ({% trans "FORM_DIST_IS_DEFAULT_SHORT" %}){% endif %}</span>{% endif %}</td>
                                 <td>{{ dist.published }}</td>
                                 <td class="dist-actions-cell">
                                     <a class="action_button dist-action-btn" href="{{ dist.edit_url }}">{% trans "PAGE_ADMIN_APP_DIST_ACTION_EDIT" %}</a>
@@ -199,6 +199,8 @@
                         </div>
 
                         {% include "includes/distribution_wp_fields.html" %}
+
+                        {% include "includes/distribution_language_fields.html" %}
 
                         <div class="pref_pad">
                             <div class="pref_item_title">{% trans "PAGE_DIST_FORM_FILE" %}</div>

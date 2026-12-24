@@ -83,6 +83,8 @@ class ApplicationSerializer(BaseApplicationSerializer):
             "rating",
             "reviews_count",
             "allow_reviews",
+            "has_addons",
+            "parent_app_id",
             "in_collection",
             "is_liked",
             "collection_ids",
@@ -179,6 +181,7 @@ class DistributionSerializer(DistributionFieldsMixin, BaseDistributionSerializer
         fields = (
             "id", "app", "version", "release_description", "download_url", "has_download", "published",
             "lunabox_manifest", "package_family_name", "dependencies", "platform", "platforms",
+            "language", "is_default",
         )
 
     @extend_schema_field(DistributionDependencySerializer(many=True))
@@ -257,6 +260,13 @@ class ReviewWriteSerializer(serializers.Serializer):
 class PageParams(serializers.Serializer):
     limit = serializers.IntegerField(required=False, min_value=1, max_value=100)
     offset = serializers.IntegerField(required=False, min_value=0)
+
+
+class DistributionParams(PageParams):
+    language = serializers.ChoiceField(
+        required=False,
+        choices=("all", "ru", "en", "uk", "be", "kk"),
+    )
 
 
 class ReviewParams(PageParams):

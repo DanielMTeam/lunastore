@@ -3801,3 +3801,129 @@ msgstr "Відкрити налаштування в безпечному реж
 
 msgid "PAGE_ADMIN_PANEL_THEMES"
 msgstr "Теми оформлення"
+
+msgid "FORM_DIST_LANGUAGE"
+msgstr "Мова дистрибутиву"
+
+msgid "FORM_DIST_LANGUAGE_DESC"
+msgstr "Оберіть мову, для якої призначена ця збірка, або залиште «Для всіх мов»."
+
+msgid "FORM_DIST_LANGUAGE_ALL"
+msgstr "Для всіх мов"
+
+msgid "FORM_DIST_LANGUAGE_RU"
+msgstr "Русский (RU)"
+
+msgid "FORM_DIST_LANGUAGE_EN"
+msgstr "English (EN)"
+
+msgid "FORM_DIST_LANGUAGE_UK"
+msgstr "Українська (UK)"
+
+msgid "FORM_DIST_LANGUAGE_BE"
+msgstr "Беларуская (BE)"
+
+msgid "FORM_DIST_LANGUAGE_KK"
+msgstr "Қазақша (KK)"
+
+msgid "FORM_DIST_IS_DEFAULT"
+msgstr "Збірка за замовчуванням (якщо немає для мови користувача)"
+
+msgid "FORM_DIST_IS_DEFAULT_SHORT"
+msgstr "за замовч."
+
+msgid "FORM_DIST_IS_DEFAULT_DESC"
+msgstr "Ця збірка буде показана користувачам, для мови яких немає окремого дистрибутиву."
+
+msgid "PAGE_DOWNLOAD_LANG_SHOWING_ALL"
+msgstr "Показано дистрибутиви для всіх мов."
+
+msgid "PAGE_DOWNLOAD_LANG_FILTER_CURRENT"
+msgstr "Лише для поточної мови"
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_FALLBACK %(lang)s"
+msgstr "Для мови %(lang)s немає окремих збірок — показано версії за замовчуванням."
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_HIDDEN %(lang)s %(count)s"
+msgstr "Фільтр за мовою %(lang)s. Приховано збірок для інших мов: %(count)s."
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_FILTERED %(lang)s"
+msgstr "Показано збірки для мови %(lang)s та універсальні."
+
+msgid "PAGE_DOWNLOAD_LANG_SHOW_ALL"
+msgstr "Показати всі мови"
+
+msgid "SET_APP_HAS_ADDONS"
+msgstr "Цей додаток має доповнення"
+
+msgid "SET_APP_HAS_ADDONS_TOOLTIP"
+msgstr "Вмикає окрему сторінку доповнень (скінів, плагінів, шпалер, аддонів) для цього додатку."
+
+msgid "FORM_APP_PARENT_APP"
+msgstr "Батьківський додаток"
+
+msgid "ERROR_ADDON_SELF_PARENT"
+msgstr "Додаток не може бути доповненням до самого себе."
+
+msgid "ERROR_ADDON_NESTED_PARENT"
+msgstr "Не можна створювати доповнення до іншого доповнення."
+
+msgid "PAGE_ADDONS_TITLE"
+msgstr "Доповнення"
+
+msgid "PAGE_ADDONS_FOR_APP"
+msgstr "Доповнення для"
+
+msgid "PAGE_ADDONS_ALL_BTN"
+msgstr "Усі доповнення"
+
+msgid "PAGE_ADDONS_ADD_BTN"
+msgstr "Додати доповнення"
+
+msgid "PAGE_ADDONS_EMPTY"
+msgstr "Доповнень поки немає."
+
+msgid "PAGE_ADDONS_SEARCH_PLACEHOLDER"
+msgstr "Пошук доповнень..."
+
+msgid "PAGE_ADDONS_CATEGORIES_OPTIONAL"
+msgstr "необов'язково для доповнення"
+
+msgid "BASE_SIDEBAR_APP_ADDONS"
+msgstr "Доповнення"
+
+msgid "BASE_SIDEBAR_PARENT_APP_BACK"
+msgstr "До основного додатку"
+
+msgid "BASE_SIDEBAR_PARENT_APP_ADDONS"
+msgstr "Усі доповнення додатку"
+
+msgid "PAGE_CATALOG_PER_PAGE"
+msgstr "На сторінці"
+
+msgid "PAGE_CATALOG_PER_PAGE_ALL"
+msgstr "Показати всі"
+
+msgid "PAGE_CATALOG_SHOW_ALL"
+msgstr "Показати одразу всі"
+
+msgid "PAGE_CATALOG_LOAD_MORE"
+msgstr "Завантажити ще"
+
+msgid "PAGE_CATALOG_AUTOLOAD"
+msgstr "Автопідвантаження"
+
+msgid "PAGE_CATALOG_AUTOLOAD_LOADING"
+msgstr "Завантаження..."
+
+msgid "PAGE_CATALOG_AUTOLOAD_ERROR"
+msgstr "Помилка завантаження. Натисніть «Завантажити ще»."
+
+msgid "BASE_SIDEBAR_ADDON_TITLE"
+msgstr "Доповнення"
+
+msgid "BASE_SIDEBAR_ADDON_PAGE"
+msgstr "Доповнення"

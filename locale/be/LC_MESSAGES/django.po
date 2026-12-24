@@ -3796,3 +3796,129 @@ msgstr "Адкрыць налады ў бяспечным рэжыме (без �
 
 msgid "PAGE_ADMIN_PANEL_THEMES"
 msgstr "Тэмы афармлення"
+
+msgid "FORM_DIST_LANGUAGE"
+msgstr "Мова дыстрыбутыву"
+
+msgid "FORM_DIST_LANGUAGE_DESC"
+msgstr "Абярыце мову, для якой прызначана гэта зборка, або пакіньце «Для ўсіх моў»."
+
+msgid "FORM_DIST_LANGUAGE_ALL"
+msgstr "Для ўсіх моў"
+
+msgid "FORM_DIST_LANGUAGE_RU"
+msgstr "Русский (RU)"
+
+msgid "FORM_DIST_LANGUAGE_EN"
+msgstr "English (EN)"
+
+msgid "FORM_DIST_LANGUAGE_UK"
+msgstr "Українська (UK)"
+
+msgid "FORM_DIST_LANGUAGE_BE"
+msgstr "Беларуская (BE)"
+
+msgid "FORM_DIST_LANGUAGE_KK"
+msgstr "Қазақша (KK)"
+
+msgid "FORM_DIST_IS_DEFAULT"
+msgstr "Зборка па змаўчанні (калі няма для мовы карыстальніка)"
+
+msgid "FORM_DIST_IS_DEFAULT_SHORT"
+msgstr "па змаўч."
+
+msgid "FORM_DIST_IS_DEFAULT_DESC"
+msgstr "Гэта зборка будзе паказана карыстальнікам, для мовы якіх няма асобнага дыстрыбутыву."
+
+msgid "PAGE_DOWNLOAD_LANG_SHOWING_ALL"
+msgstr "Паказаны дыстрыбутывы для ўсіх моў."
+
+msgid "PAGE_DOWNLOAD_LANG_FILTER_CURRENT"
+msgstr "Толькі для бягучай мовы"
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_FALLBACK %(lang)s"
+msgstr "Для мовы %(lang)s няма асобных зборак — паказаны версіі па змаўчанні."
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_HIDDEN %(lang)s %(count)s"
+msgstr "Фільтр па мове %(lang)s. Схавана зборак для іншых моў: %(count)s."
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_FILTERED %(lang)s"
+msgstr "Паказаны зборкі для мовы %(lang)s і ўніверсальныя."
+
+msgid "PAGE_DOWNLOAD_LANG_SHOW_ALL"
+msgstr "Паказаць усе мовы"
+
+msgid "SET_APP_HAS_ADDONS"
+msgstr "У гэтай праграмы ёсць дадаткі"
+
+msgid "SET_APP_HAS_ADDONS_TOOLTIP"
+msgstr "Уключае асобную старонку дадаткаў (скіноў, плагінаў, шпалер, аддонаў) для гэтай праграмы."
+
+msgid "FORM_APP_PARENT_APP"
+msgstr "Бацькоўская праграма"
+
+msgid "ERROR_ADDON_SELF_PARENT"
+msgstr "Праграма не можа быць дадаткам да самой сябе."
+
+msgid "ERROR_ADDON_NESTED_PARENT"
+msgstr "Нельга ствараць дадатак да іншага дадатку."
+
+msgid "PAGE_ADDONS_TITLE"
+msgstr "Дадаткі"
+
+msgid "PAGE_ADDONS_FOR_APP"
+msgstr "Дадатак для"
+
+msgid "PAGE_ADDONS_ALL_BTN"
+msgstr "Усе дадаткі"
+
+msgid "PAGE_ADDONS_ADD_BTN"
+msgstr "Дадаць дадатак"
+
+msgid "PAGE_ADDONS_EMPTY"
+msgstr "Дадаткаў пакуль няма."
+
+msgid "PAGE_ADDONS_SEARCH_PLACEHOLDER"
+msgstr "Пошук дадаткаў..."
+
+msgid "PAGE_ADDONS_CATEGORIES_OPTIONAL"
+msgstr "неабавязкова для дадатку"
+
+msgid "BASE_SIDEBAR_APP_ADDONS"
+msgstr "Дадаткі"
+
+msgid "BASE_SIDEBAR_PARENT_APP_BACK"
+msgstr "Да асноўнай праграмы"
+
+msgid "BASE_SIDEBAR_PARENT_APP_ADDONS"
+msgstr "Усе дадаткі праграмы"
+
+msgid "PAGE_CATALOG_PER_PAGE"
+msgstr "На старонцы"
+
+msgid "PAGE_CATALOG_PER_PAGE_ALL"
+msgstr "Паказаць усе"
+
+msgid "PAGE_CATALOG_SHOW_ALL"
+msgstr "Паказаць адразу ўсе"
+
+msgid "PAGE_CATALOG_LOAD_MORE"
+msgstr "Загрузіць яшчэ"
+
+msgid "PAGE_CATALOG_AUTOLOAD"
+msgstr "Аўтападгрузка"
+
+msgid "PAGE_CATALOG_AUTOLOAD_LOADING"
+msgstr "Загрузка..."
+
+msgid "PAGE_CATALOG_AUTOLOAD_ERROR"
+msgstr "Памылка загрузкі. Націсніце «Загрузіць яшчэ»."
+
+msgid "BASE_SIDEBAR_ADDON_TITLE"
+msgstr "Дадатак"
+
+msgid "BASE_SIDEBAR_ADDON_PAGE"
+msgstr "Дадатак"

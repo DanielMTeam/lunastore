@@ -49,6 +49,29 @@
             {% endif %}
             {% endif %}
 
+            {% if has_language_variants %}
+            <div class="info_splash dist_lang_filter_bar">
+                <div class="info_icon_small"></div>
+                <div class="splash_text">
+                    {% if show_all_languages %}
+                        {% trans "PAGE_DOWNLOAD_LANG_SHOWING_ALL" %}
+                        <a href="{{ toggle_lang_url }}"><b>[{% trans "PAGE_DOWNLOAD_LANG_FILTER_CURRENT" %}]</b></a>
+                    {% elif used_default_fallback %}
+                        {% blocktrans with lang=active_language_code %}PAGE_DOWNLOAD_LANG_FALLBACK {{ lang }}{% endblocktrans %}
+                        {% if hidden_languages_count %}
+                            <a href="{{ toggle_lang_url }}"><b>[{% trans "PAGE_DOWNLOAD_LANG_SHOW_ALL" %} (+{{ hidden_languages_count }})]</b></a>
+                        {% endif %}
+                    {% elif hidden_languages_count %}
+                        {% blocktrans with lang=active_language_code count=hidden_languages_count %}PAGE_DOWNLOAD_LANG_HIDDEN {{ lang }} {{ count }}{% endblocktrans %}
+                        <a href="{{ toggle_lang_url }}"><b>[{% trans "PAGE_DOWNLOAD_LANG_SHOW_ALL" %}]</b></a>
+                    {% else %}
+                        {% blocktrans with lang=active_language_code %}PAGE_DOWNLOAD_LANG_FILTERED {{ lang }}{% endblocktrans %}
+                        <a href="{{ toggle_lang_url }}"><b>[{% trans "PAGE_DOWNLOAD_LANG_SHOW_ALL" %}]</b></a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
             <div class="profile_block_content">
                 <table class="app_version_table download_version_table" cellpadding="0" cellspacing="0">
                     <thead>
@@ -79,7 +102,7 @@
                 {% if page_obj.has_other_pages %}
                 <div class="paginator" style="margin-top: 10px; border-top: 1px solid #cfe1ff; padding-top: 10px;">
                     {% if page_obj.has_previous %}
-                        <a href="?id={{ app_id }}&sort={{ current_sort }}&order={{ current_order }}&page={{ page_obj.previous_page_number }}">«</a>
+                        <a href="?id={{ app_id }}&sort={{ current_sort }}&order={{ current_order }}{% if show_all_languages %}&lang=all{% endif %}&page={{ page_obj.previous_page_number }}">«</a>
                     {% endif %}
 
                     {% for p in page_range %}
@@ -88,12 +111,12 @@
                         {% elif p == "…" or p == "..." %}
                             <span style="padding: 5px; color: #163b6f;">...</span>
                         {% else %}
-                            <a href="?id={{ app_id }}&sort={{ current_sort }}&order={{ current_order }}&page={{ p }}">{{ p }}</a>
+                            <a href="?id={{ app_id }}&sort={{ current_sort }}&order={{ current_order }}{% if show_all_languages %}&lang=all{% endif %}&page={{ p }}">{{ p }}</a>
                         {% endif %}
                     {% endfor %}
 
                     {% if page_obj.has_next %}
-                        <a href="?id={{ app_id }}&sort={{ current_sort }}&order={{ current_order }}&page={{ page_obj.next_page_number }}">»</a>
+                        <a href="?id={{ app_id }}&sort={{ current_sort }}&order={{ current_order }}{% if show_all_languages %}&lang=all{% endif %}&page={{ page_obj.next_page_number }}">»</a>
                     {% endif %}
                 </div>
                 {% endif %}
