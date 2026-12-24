@@ -4495,3 +4495,15 @@ msgstr "Add-on"
 
 msgid "BASE_SIDEBAR_ADDON_PAGE"
 msgstr "Add-on"
+
+msgid "PAGE_SETTINGS_CATALOG_TITLE"
+msgstr "Catalog"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD"
+msgstr "Auto-load catalog pages while scrolling"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD_DESC"
+msgstr "When disabled, additional catalog pages can still be loaded manually via 'Load more' or page numbers."
+
+msgid "INFO_CATALOG_SETTINGS_UPDATED"
+msgstr "Catalog settings updated."

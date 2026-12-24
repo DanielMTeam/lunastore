@@ -31,7 +31,6 @@
     }
   }
 
-  var COOKIE_NAME = "catalog_autoload";
   var SCROLL_THRESHOLD = 350;
   var SCROLL_THROTTLE_MS = 180;
 
@@ -44,31 +43,6 @@
     } catch (e) {
       return null;
     }
-  }
-
-  function readCookie(name) {
-    var parts = (document.cookie || "").split(";");
-    var prefix = name + "=";
-    var i;
-    for (i = 0; i < parts.length; i++) {
-      var item = parts[i].replace(/^\s+|\s+$/g, "");
-      if (item.indexOf(prefix) === 0) {
-        return decodeURIComponent(item.substring(prefix.length));
-      }
-    }
-    return null;
-  }
-
-  function writeCookie(name, value) {
-    var expires = new Date();
-    expires.setTime(expires.getTime() + 365 * 24 * 60 * 60 * 1000);
-    document.cookie =
-      name +
-      "=" +
-      encodeURIComponent(value) +
-      "; expires=" +
-      expires.toGMTString() +
-      "; path=/";
   }
 
   function addEvent(target, type, handler) {
@@ -148,8 +122,6 @@
     }
 
     var btn = document.getElementById("catalog-load-more-btn");
-    var toggleWrap = document.getElementById("catalog-autoload-toggle-wrap");
-    var toggle = document.getElementById("catalog-autoload-toggle");
     var status = document.getElementById("catalog-autoload-status");
     var labelLoadMore = bar.getAttribute("data-label-load-more") || "Load more";
     var labelLoading = bar.getAttribute("data-label-loading") || "Loading...";
@@ -160,21 +132,7 @@
     var loading = false;
     var scrollTimer = null;
 
-    var pref = readCookie(COOKIE_NAME);
-    var autoEnabled = pref !== "0";
-    if (toggle) {
-      toggle.checked = autoEnabled;
-      addEvent(toggle, "click", function () {
-        autoEnabled = !!toggle.checked;
-        writeCookie(COOKIE_NAME, autoEnabled ? "1" : "0");
-        if (autoEnabled) {
-          checkScroll();
-        }
-      });
-    }
-    if (toggleWrap) {
-      toggleWrap.style.display = "inline";
-    }
+    var autoEnabled = bar.getAttribute("data-autoload-enabled") !== "0";
     if (btn) {
       btn.style.display = hasNext ? "inline" : "none";
       addEvent(btn, "click", function () {

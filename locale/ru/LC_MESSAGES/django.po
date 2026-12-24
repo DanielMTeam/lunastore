@@ -4503,3 +4503,15 @@ msgstr "Дополнение"
 
 msgid "BASE_SIDEBAR_ADDON_PAGE"
 msgstr "Дополнение"
+
+msgid "PAGE_SETTINGS_CATALOG_TITLE"
+msgstr "Каталог"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD"
+msgstr "Автоподгрузка страниц каталога при прокрутке"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD_DESC"
+msgstr "При отключении новые страницы каталога можно загружать вручную кнопкой «Загрузить ещё» или через номера страниц."
+
+msgid "INFO_CATALOG_SETTINGS_UPDATED"
+msgstr "Настройки каталога сохранены."

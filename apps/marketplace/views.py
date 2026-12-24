@@ -168,12 +168,18 @@ def _catalog_pagination_context(request, page_obj, per_page, *, extra_params=Non
     show_all_params = no_per_page.copy()
     show_all_params["per_page"] = "all"
 
+    if request.user.is_authenticated:
+        catalog_autoload_enabled = bool(getattr(request.user, "catalog_autoload", True))
+    else:
+        catalog_autoload_enabled = True
+
     autoload_qs = paginator_qs
     return {
         "per_page": per_page,
         "paginator_base_url": f"?{paginator_qs}" if paginator_qs else "?",
         "autoload_base_url": f"?{autoload_qs}&partial=1" if autoload_qs else "?partial=1",
         "show_all_url": f"?{show_all_params.urlencode()}",
+        "catalog_autoload_enabled": catalog_autoload_enabled,
     }
 
 

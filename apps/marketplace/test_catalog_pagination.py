@@ -153,3 +153,32 @@ class CatalogPaginationAndAutoloadTests(TestCase):
         self.assertNotContains(resp, "catalog-autoload-bar")
         self.assertNotContains(resp, "catalog-paginator")
         self.assertNotIn('<div class="section">\n  \n\n\n</div>', resp.content.decode("utf-8"))
+
+    def test_catalog_autoload_setting_in_settings_ui(self):
+        self.client.force_login(self.user)
+        settings_url = reverse("settings_ui")
+        category_url = f"{reverse('category')}?id={self.category.pk}"
+
+        get_resp = self.client.get(settings_url)
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertContains(get_resp, 'id="id_catalog_autoload"')
+        self.assertContains(get_resp, 'name="catalog_autoload" id="id_catalog_autoload" value="1" checked')
+
+        off_resp = self.client.post(settings_url, {"action": "catalog"})
+        self.assertEqual(off_resp.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.catalog_autoload)
+
+        cat_off = self.client.get(category_url)
+        self.assertEqual(cat_off.status_code, 200)
+        self.assertContains(cat_off, 'data-autoload-enabled="0"')
+        self.assertNotContains(cat_off, "catalog-autoload-toggle")
+
+        on_resp = self.client.post(settings_url, {"action": "catalog", "catalog_autoload": "1"})
+        self.assertEqual(on_resp.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.catalog_autoload)
+
+        cat_on = self.client.get(category_url)
+        self.assertContains(cat_on, 'data-autoload-enabled="1"')
+        self.assertNotContains(cat_on, "catalog-autoload-toggle")

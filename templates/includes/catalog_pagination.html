@@ -8,17 +8,14 @@
      data-has-next="{% if page_obj.has_next %}1{% else %}0{% endif %}"
      data-label-load-more="{% trans 'PAGE_CATALOG_LOAD_MORE'|escape %}"
      data-label-loading="{% trans 'PAGE_CATALOG_AUTOLOAD_LOADING'|escape %}"
-     data-label-error="{% trans 'PAGE_CATALOG_AUTOLOAD_ERROR'|escape %}">
+     data-label-error="{% trans 'PAGE_CATALOG_AUTOLOAD_ERROR'|escape %}"
+     data-autoload-enabled="{% if catalog_autoload_enabled %}1{% else %}0{% endif %}">
     {% if page_obj.has_next %}
     <button type="button" class="action_button" id="catalog-load-more-btn" style="display: none;">{% trans "PAGE_CATALOG_LOAD_MORE" %}</button>
     {% endif %}
     {% if per_page != 'all' and page_obj.has_other_pages %}
     <a class="action_button action_button_secondary catalog_show_all_link" href="{{ show_all_url }}">{% trans "PAGE_CATALOG_SHOW_ALL" %}</a>
     {% endif %}
-    <label class="catalog_autoload_toggle" id="catalog-autoload-toggle-wrap" style="display: none;">
-        <input type="checkbox" id="catalog-autoload-toggle" checked="checked">
-        <span>{% trans "PAGE_CATALOG_AUTOLOAD" %}</span>
-    </label>
     <span class="catalog_autoload_status" id="catalog-autoload-status"></span>
 </div>
 {% endif %}

@@ -3927,3 +3927,15 @@ msgstr "Доповнення"
 
 msgid "BASE_SIDEBAR_ADDON_PAGE"
 msgstr "Доповнення"
+
+msgid "PAGE_SETTINGS_CATALOG_TITLE"
+msgstr "Каталог"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD"
+msgstr "Автопідвантаження сторінок каталогу під час прокручування"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD_DESC"
+msgstr "Якщо вимкнено, наступні сторінки каталогу можна завантажувати вручну кнопкою «Завантажити ще» або через номери сторінок."
+
+msgid "INFO_CATALOG_SETTINGS_UPDATED"
+msgstr "Налаштування каталогу збережено."

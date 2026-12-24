@@ -155,6 +155,23 @@
                     <input type="submit" class="action_button" value="{% trans 'PAGE_SETTINGS_BTN_SAVE' %}">
                 </div>
             </form>
+            <br>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="catalog">
+                <div class="profile_block">{% trans "PAGE_SETTINGS_CATALOG_TITLE" %}</div>
+                <div class="profile_block_content">
+                    <div class="custom_theme_options">
+                        <label for="id_catalog_autoload">
+                            <input type="checkbox" class="checkbox-element" name="catalog_autoload" id="id_catalog_autoload" value="1"{% if catalog_autoload %} checked{% endif %}>
+                            <span class="checkbox-element__label">{% trans "PAGE_SETTINGS_CATALOG_AUTOLOAD" %}</span>
+                        </label>
+                        <p style="margin: 6px 0 0; font-size: 11px;">{% trans "PAGE_SETTINGS_CATALOG_AUTOLOAD_DESC" %}</p>
+                    </div>
+                    <br>
+                    <input type="submit" class="action_button" value="{% trans 'PAGE_SETTINGS_BTN_SAVE' %}">
+                </div>
+            </form>
         </div>
     </div>
 </div>

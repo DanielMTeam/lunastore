@@ -2304,3 +2304,15 @@ msgstr "アドオン"
 
 msgid "BASE_SIDEBAR_ADDON_PAGE"
 msgstr "アドオン"
+
+msgid "PAGE_SETTINGS_CATALOG_TITLE"
+msgstr "カタログ"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD"
+msgstr "スクロール時にカタログページを自動読み込み"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD_DESC"
+msgstr "オフの場合でも、「さらに読み込む」ボタンやページ番号で手動読み込みできます。"
+
+msgid "INFO_CATALOG_SETTINGS_UPDATED"
+msgstr "カタログ設定を保存しました。"

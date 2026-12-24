@@ -3922,3 +3922,15 @@ msgstr "Дадатак"
 
 msgid "BASE_SIDEBAR_ADDON_PAGE"
 msgstr "Дадатак"
+
+msgid "PAGE_SETTINGS_CATALOG_TITLE"
+msgstr "Каталог"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD"
+msgstr "Аўтападгрузка старонак каталога пры пракручванні"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD_DESC"
+msgstr "Пры адключэнні новыя старонкі каталога можна загружаць уручную кнопкай «Загрузіць яшчэ» або праз нумары старонак."
+
+msgid "INFO_CATALOG_SETTINGS_UPDATED"
+msgstr "Налады каталога захаваны."

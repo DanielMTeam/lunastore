@@ -1225,17 +1225,6 @@ li.web {
     text-decoration: none;
 }
 
-.catalog_autoload_toggle {
-    margin-right: 8px;
-    vertical-align: middle;
-    cursor: pointer;
-}
-
-.catalog_autoload_toggle input {
-    vertical-align: middle;
-    margin: 0 3px 0 0;
-}
-
 .catalog_autoload_status {
     color: #555;
     vertical-align: middle;

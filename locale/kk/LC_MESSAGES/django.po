@@ -3901,3 +3901,15 @@ msgstr "Қосымша"
 
 msgid "BASE_SIDEBAR_ADDON_PAGE"
 msgstr "Қосымша"
+
+msgid "PAGE_SETTINGS_CATALOG_TITLE"
+msgstr "Каталог"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD"
+msgstr "Айналдыру кезінде каталог беттерін автожүктеу"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD_DESC"
+msgstr "Өшірілген кезде каталогтың келесі беттерін «Тағы жүктеу» түймесі немесе бет нөмірлері арқылы қолмен жүктеуге болады."
+
+msgid "INFO_CATALOG_SETTINGS_UPDATED"
+msgstr "Каталог баптаулары сақталды."
