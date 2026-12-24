@@ -1293,6 +1293,28 @@ li.web {
     text-decoration: underline;
 }
 
+.addon_preview_bar {
+    margin-top: 10px;
+    overflow: hidden;
+    zoom: 1;
+}
+
+.addon_preview_add_link {
+    float: right;
+    line-height: 28px;
+    font-size: 11px;
+}
+
+.addon_preview_add_link a,
+.addon_preview_add_link a:visited {
+    color: #163b6f;
+    text-decoration: none;
+}
+
+.addon_preview_add_link a:hover {
+    text-decoration: underline;
+}
+
 .selector select {
     width: 100%;
     border: 1px solid #7f9db9;

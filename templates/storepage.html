@@ -68,12 +68,21 @@
             {% endfor %}
             <div style="clear: both;"></div>
         </div>
-        <div class="addon_preview_actions">
-            <a href="{% url 'app_addons' %}?id={{ app_id }}"><b>{% trans "PAGE_ADDONS_ALL_BTN" %}{% if addons_count %} ({{ addons_count }}){% endif %}</b></a>
+        <div class="addon_preview_bar">
+            <div class="setup" style="float: left;">
+                <a href="{% url 'app_addons' %}?id={{ app_id }}" style="display: block; text-decoration: none; height: 28px;">
+                    <div class="setup_button_img" style="float: left; margin: 0;"></div>
+                    <div class="st_inst_button" style="float: left; margin: 0 0 0 8px; line-height: 28px;">
+                        {% trans "PAGE_ADDONS_ALL_BTN" %}
+                    </div>
+                </a>
+            </div>
             {% if can_add_addon and is_modern_browser %}
-            &nbsp;|&nbsp;
-            <a href="{% url 'app_add' %}?parent={{ app_id }}">{% trans "PAGE_ADDONS_ADD_BTN" %}</a>
+            <div class="addon_preview_add_link">
+                <a href="{% url 'app_add' %}?parent={{ app_id }}">{% trans "PAGE_ADDONS_ADD_BTN" %}</a>
+            </div>
             {% endif %}
+            <div style="clear: both;"></div>
         </div>
     </div>
     {% endif %}

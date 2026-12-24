@@ -1122,6 +1122,17 @@ textarea:focus {
     text-decoration: underline !important;
 }
 
+.addon_preview_add_link a,
+.addon_preview_add_link a:visited {
+    color: #9ec1ff !important;
+    text-decoration: none !important;
+}
+
+.addon_preview_add_link a:hover {
+    color: #fff !important;
+    text-decoration: underline !important;
+}
+
 .addon_parent_banner a,
 .addon_parent_banner a:visited,
 .dist_lang_filter_bar a,
