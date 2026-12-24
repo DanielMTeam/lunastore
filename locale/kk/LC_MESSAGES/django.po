@@ -3913,3 +3913,6 @@ msgstr "Өшірілген кезде каталогтың келесі бетт
 
 msgid "INFO_CATALOG_SETTINGS_UPDATED"
 msgstr "Каталог баптаулары сақталды."
+
+msgid "PAGE_CATALOG_AUTOLOAD_RATELIMIT"
+msgstr "Сұраулар тым көп. Сәл күтіп, «Тағы жүктеу» түймесін басыңыз."

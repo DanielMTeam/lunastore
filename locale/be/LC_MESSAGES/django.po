@@ -3934,3 +3934,6 @@ msgstr "Пры адключэнні новыя старонкі каталога
 
 msgid "INFO_CATALOG_SETTINGS_UPDATED"
 msgstr "Налады каталога захаваны."
+
+msgid "PAGE_CATALOG_AUTOLOAD_RATELIMIT"
+msgstr "Занадта шмат запытаў. Пачакайце крыху і націсніце «Загрузіць яшчэ»."

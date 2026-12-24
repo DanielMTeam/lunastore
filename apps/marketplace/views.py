@@ -150,7 +150,7 @@ def _build_query_string(params, exclude=()):
     return copy.urlencode()
 
 
-def _catalog_pagination_context(request, page_obj, per_page, *, extra_params=None):
+def _catalog_pagination_context(request, page_obj, per_page, *, extra_params=None, allow_show_all=True):
     base_params = request.GET.copy()
     for key in ("page", "partial"):
         if key in base_params:
@@ -176,9 +176,10 @@ def _catalog_pagination_context(request, page_obj, per_page, *, extra_params=Non
     autoload_qs = paginator_qs
     return {
         "per_page": per_page,
+        "allow_show_all": allow_show_all,
         "paginator_base_url": f"?{paginator_qs}" if paginator_qs else "?",
         "autoload_base_url": f"?{autoload_qs}&partial=1" if autoload_qs else "?partial=1",
-        "show_all_url": f"?{show_all_params.urlencode()}",
+        "show_all_url": f"?{show_all_params.urlencode()}" if allow_show_all else "",
         "catalog_autoload_enabled": catalog_autoload_enabled,
     }
 
@@ -937,7 +938,7 @@ def _search_suggest_response(request):
     return JsonResponse(data)
 
 
-@ratelimit(key=get_ip_limit_key, rate='30/1m', block=True)
+@ratelimit(key=get_ip_limit_key, rate='60/1m', block=True)
 def search(request):
     from .models import Platform
     if request.GET.get("mode") == "suggest":
@@ -965,7 +966,7 @@ def search(request):
         page_number = max(1, int(request.GET.get("page", 1)))
     except (TypeError, ValueError):
         page_number = 1
-    per_page, page_size = parse_catalog_per_page(request.GET.get("per_page"))
+    per_page, page_size = parse_catalog_per_page(request.GET.get("per_page"), allow_all=False)
     offset = (page_number - 1) * page_size
 
     if search_type == "users":
@@ -1064,7 +1065,7 @@ def search(request):
         "categories": categories,
         "platforms": Platform.objects.all(),
         "selected_platform": platform_code,
-        **_catalog_pagination_context(request, page_obj, per_page),
+        **_catalog_pagination_context(request, page_obj, per_page, allow_show_all=False),
     }
     return render(request, "search.html", context)
 

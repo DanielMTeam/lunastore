@@ -4507,3 +4507,6 @@ msgstr "When disabled, additional catalog pages can still be loaded manually via
 
 msgid "INFO_CATALOG_SETTINGS_UPDATED"
 msgstr "Catalog settings updated."
+
+msgid "PAGE_CATALOG_AUTOLOAD_RATELIMIT"
+msgstr "Too many requests. Please wait a moment and click 'Load more'."

@@ -32,7 +32,9 @@
   }
 
   var SCROLL_THRESHOLD = 350;
-  var SCROLL_THROTTLE_MS = 180;
+  var SCROLL_THROTTLE_MS = 250;
+  var MIN_AUTO_INTERVAL_MS = 1000;
+  var MAX_INITIAL_AUTO_LOADS = 1;
 
   function createXHR() {
     if (window.XMLHttpRequest) {
@@ -126,17 +128,23 @@
     var labelLoadMore = bar.getAttribute("data-label-load-more") || "Load more";
     var labelLoading = bar.getAttribute("data-label-loading") || "Loading...";
     var labelError = bar.getAttribute("data-label-error") || "Error";
+    var labelRateLimit = bar.getAttribute("data-label-ratelimit") || labelError;
 
     var hasNext = bar.getAttribute("data-has-next") === "1";
     var nextPage = parseInt(bar.getAttribute("data-next-page") || "0", 10);
     var loading = false;
+    var autoPaused = false;
+    var lastAutoLoadAt = 0;
+    var cooldownTimer = null;
+    var initialAutoLoads = 0;
+    var userScrolled = false;
     var scrollTimer = null;
 
     var autoEnabled = bar.getAttribute("data-autoload-enabled") !== "0";
     if (btn) {
       btn.style.display = hasNext ? "" : "none";
       addEvent(btn, "click", function () {
-        loadNextPage();
+        loadNextPage(false);
       });
     }
 
@@ -162,13 +170,28 @@
       }
     }
 
-    function loadNextPage() {
+    function pauseAutoLoad(message) {
+      autoPaused = true;
+      setStatus(message);
+      if (btn) {
+        setText(btn, labelLoadMore);
+        btn.style.display = "";
+      }
+    }
+
+    function loadNextPage(isAuto) {
       if (loading || !hasNext || !nextPage) {
         return;
       }
       var xhr = createXHR();
       if (!xhr) {
         return;
+      }
+      if (isAuto) {
+        lastAutoLoadAt = new Date().getTime();
+        if (!userScrolled) {
+          initialAutoLoads += 1;
+        }
       }
       loading = true;
       setStatus(labelLoading);
@@ -188,21 +211,22 @@
         if (btn) {
           btn.disabled = false;
         }
+        if (xhr.status === 429) {
+          pauseAutoLoad(labelRateLimit);
+          return;
+        }
         if (xhr.status !== 200) {
-          setStatus(labelError);
-          if (btn) {
-            setText(btn, labelLoadMore);
-            btn.style.display = "";
-          }
+          pauseAutoLoad(labelError);
           return;
         }
         var data;
         try {
           data = parseJson(xhr.responseText);
         } catch (e) {
-          setStatus(labelError);
+          pauseAutoLoad(labelError);
           return;
         }
+        autoPaused = false;
         if (data && data.html) {
           appendHtml(data.html);
         }
@@ -214,26 +238,51 @@
         if (!hasNext && btn) {
           btn.style.display = "none";
         }
-        if (hasNext && autoEnabled && data && data.html) {
-          setTimeout(checkScroll, 80);
+        if (hasNext && autoEnabled && !userScrolled && initialAutoLoads < MAX_INITIAL_AUTO_LOADS) {
+          setTimeout(checkScroll, MIN_AUTO_INTERVAL_MS);
         }
       };
       xhr.send(null);
     }
 
     function checkScroll() {
-      if (!autoEnabled || loading || !hasNext) {
+      if (!autoEnabled || autoPaused || loading || !hasNext) {
+        return;
+      }
+      if (!userScrolled && initialAutoLoads >= MAX_INITIAL_AUTO_LOADS) {
         return;
       }
       var viewportBottom = getScrollTop() + getViewportHeight();
       var barNear = getElementTop(bar) <= viewportBottom + SCROLL_THRESHOLD;
       var pageBottomNear = getDocumentHeight() - viewportBottom <= SCROLL_THRESHOLD;
       if (barNear || pageBottomNear) {
-        loadNextPage();
+        var now = new Date().getTime();
+        var elapsed = now - lastAutoLoadAt;
+        if (lastAutoLoadAt && elapsed < MIN_AUTO_INTERVAL_MS) {
+          if (!cooldownTimer) {
+            cooldownTimer = setTimeout(function () {
+              cooldownTimer = null;
+              checkScroll();
+            }, MIN_AUTO_INTERVAL_MS - elapsed);
+          }
+          return;
+        }
+        loadNextPage(true);
       }
     }
 
     function onScroll() {
+      userScrolled = true;
+      if (scrollTimer) {
+        return;
+      }
+      scrollTimer = setTimeout(function () {
+        scrollTimer = null;
+        checkScroll();
+      }, SCROLL_THROTTLE_MS);
+    }
+
+    function onResize() {
       if (scrollTimer) {
         return;
       }
@@ -244,7 +293,7 @@
     }
 
     addEvent(window, "scroll", onScroll);
-    addEvent(window, "resize", onScroll);
+    addEvent(window, "resize", onResize);
     if (autoEnabled && hasNext) {
       setTimeout(checkScroll, 50);
     }
