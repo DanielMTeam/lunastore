@@ -62,13 +62,11 @@
             </div>
         </div>
         <h2 class="addons_heading">{% trans "PAGE_ADDONS_TITLE" %} ({{ count }})</h2>
+        {% if can_add_addon and is_modern_browser %}
         <div class="addon_preview_actions">
-            <a href="{% url 'app' %}?id={{ parent_app.id }}">&larr; {% trans "BASE_SIDEBAR_PARENT_APP_BACK" %}</a>
-            {% if can_add_addon and is_modern_browser %}
-            &nbsp;|&nbsp;
             <a href="{% url 'app_add' %}?parent={{ parent_app.id }}" class="distribution_nav_link"><b>[{% trans "PAGE_ADDONS_ADD_BTN" %}]</b></a>
-            {% endif %}
         </div>
+        {% endif %}
         <div style="clear: both;"></div>
     </div>
 

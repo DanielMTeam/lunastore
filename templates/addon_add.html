@@ -145,10 +145,6 @@
         text-decoration: none;
     }
 
-    .addon_add_editor .addon_top_links {
-        margin-bottom: 10px;
-    }
-
     .addon_add_editor .st_scr img {
         border: 1px solid #ccc;
         padding: 2px;
@@ -173,12 +169,6 @@
                     &mdash;
                     <a href="{% url 'app_addons' %}?id={{ parent_app.id }}">{% trans "PAGE_ADDONS_ALL_BTN" %}</a>
                 </div>
-            </div>
-
-            <div class="addon_preview_actions addon_top_links">
-                <a href="{% url 'app_addons' %}?id={{ parent_app.id }}">&larr; {% trans "PAGE_ADDONS_ALL_BTN" %}</a>
-                &nbsp;|&nbsp;
-                <a href="{% url 'app' %}?id={{ parent_app.id }}">{% trans "BASE_SIDEBAR_PARENT_APP_BACK" %}</a>
             </div>
 
             <form method="post" enctype="multipart/form-data" id="app-upload-form">
