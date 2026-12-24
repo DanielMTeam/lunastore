@@ -2178,3 +2178,141 @@ msgstr "追加するディストリビューションを選択:"
 
 msgid "PAGE_DIST_FORM_DEP_NETWORK_ERR"
 msgstr "ネットワークエラーによりリンクを検証できませんでした。"
+
+msgid "FORM_DIST_LANGUAGE"
+msgstr "ディストリビューションの言語"
+
+msgid "FORM_DIST_LANGUAGE_DESC"
+msgstr "このビルドの言語を選択するか、「すべての言語」のままにしてください。"
+
+msgid "FORM_DIST_LANGUAGE_ALL"
+msgstr "すべての言語"
+
+msgid "FORM_DIST_LANGUAGE_RU"
+msgstr "Russian (RU)"
+
+msgid "FORM_DIST_LANGUAGE_EN"
+msgstr "English (EN)"
+
+msgid "FORM_DIST_LANGUAGE_UK"
+msgstr "Ukrainian (UK)"
+
+msgid "FORM_DIST_LANGUAGE_BE"
+msgstr "Belarusian (BE)"
+
+msgid "FORM_DIST_LANGUAGE_KK"
+msgstr "Kazakh (KK)"
+
+msgid "FORM_DIST_IS_DEFAULT"
+msgstr "デフォルトビルド（ユーザーの言語がない場合に表示）"
+
+msgid "FORM_DIST_IS_DEFAULT_SHORT"
+msgstr "既定"
+
+msgid "FORM_DIST_IS_DEFAULT_DESC"
+msgstr "選択された言語のディストリビューションがない場合に表示されます。"
+
+msgid "PAGE_DOWNLOAD_LANG_SHOWING_ALL"
+msgstr "すべての言語のディストリビューションを表示しています。"
+
+msgid "PAGE_DOWNLOAD_LANG_FILTER_CURRENT"
+msgstr "現在の言語のみ"
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_FALLBACK %(lang)s"
+msgstr "%(lang)s 向けのビルドがないため、デフォルト版を表示しています。"
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_HIDDEN %(lang)s %(count)s"
+msgstr "%(lang)s で絞り込み中。他の言語の非表示ビルド: %(count)s"
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_FILTERED %(lang)s"
+msgstr "%(lang)s 向けおよびユニバーサルビルドを表示しています。"
+
+msgid "PAGE_DOWNLOAD_LANG_SHOW_ALL"
+msgstr "すべての言語を表示"
+
+msgid "SET_APP_HAS_ADDONS"
+msgstr "このアプリにはアドオンがあります"
+
+msgid "SET_APP_HAS_ADDONS_TOOLTIP"
+msgstr "このアプリ専用のアドオンページ（スキン、プラグイン、壁紙など）を有効にします。"
+
+msgid "FORM_APP_PARENT_APP"
+msgstr "親アプリ"
+
+msgid "ERROR_ADDON_SELF_PARENT"
+msgstr "アプリ自身をアドオンにすることはできません。"
+
+msgid "ERROR_ADDON_NESTED_PARENT"
+msgstr "別のアドオンにアドオンを作成することはできません。"
+
+msgid "PAGE_ADDONS_TITLE"
+msgstr "アドオン"
+
+msgid "PAGE_ADDONS_FOR_APP"
+msgstr "対象アプリ:"
+
+msgid "PAGE_ADDONS_ALL_BTN"
+msgstr "すべてのアドオン"
+
+msgid "PAGE_ADDONS_ADD_BTN"
+msgstr "アドオンを追加"
+
+msgid "PAGE_ADDONS_EMPTY"
+msgstr "アドオンはまだありません。"
+
+msgid "PAGE_ADDONS_SEARCH_PLACEHOLDER"
+msgstr "アドオンを検索..."
+
+msgid "PAGE_ADDONS_CATEGORIES_OPTIONAL"
+msgstr "アドオンでは任意"
+
+msgid "BASE_SIDEBAR_APP_ADDONS"
+msgstr "アドオン"
+
+msgid "BASE_SIDEBAR_PARENT_APP_BACK"
+msgstr "親アプリに戻る"
+
+msgid "BASE_SIDEBAR_PARENT_APP_ADDONS"
+msgstr "アプリのすべてのアドオン"
+
+msgid "PAGE_CATALOG_PER_PAGE"
+msgstr "表示件数"
+
+msgid "PAGE_CATALOG_PER_PAGE_ALL"
+msgstr "すべて表示"
+
+msgid "PAGE_CATALOG_SHOW_ALL"
+msgstr "一度にすべて表示"
+
+msgid "PAGE_CATALOG_LOAD_MORE"
+msgstr "さらに読み込む"
+
+msgid "PAGE_CATALOG_AUTOLOAD"
+msgstr "自動読み込み"
+
+msgid "PAGE_CATALOG_AUTOLOAD_LOADING"
+msgstr "読み込み中..."
+
+msgid "PAGE_CATALOG_AUTOLOAD_ERROR"
+msgstr "読み込みに失敗しました。「さらに読み込む」を押してください。"
+
+msgid "BASE_SIDEBAR_ADDON_TITLE"
+msgstr "アドオン"
+
+msgid "BASE_SIDEBAR_ADDON_PAGE"
+msgstr "アドオン"
+
+msgid "PAGE_SETTINGS_CATALOG_TITLE"
+msgstr "カタログ"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD"
+msgstr "スクロール時にカタログページを自動読み込み"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD_DESC"
+msgstr "オフの場合でも、「さらに読み込む」ボタンやページ番号で手動読み込みできます。"
+
+msgid "INFO_CATALOG_SETTINGS_UPDATED"
+msgstr "カタログ設定を保存しました。"

@@ -8,6 +8,7 @@ from apps.marketplace.models import Application, CollectionItem, Distribution
 from apps.marketplace.serializers import annotate_app_last_version
 from apps.marketplace.services.access import accessible_app_ids, is_staff_or_moderator
 from apps.marketplace.services.distribution_metadata import eligible_dependency_distributions_qs
+from apps.marketplace.services.visibility import parent_app_visible_filter
 
 
 class APILimitOffsetPagination(LimitOffsetPagination):
@@ -21,8 +22,12 @@ class APILimitOffsetPagination(LimitOffsetPagination):
         return public_api_url(super().get_previous_link())
 
 
-def application_queryset(user, *, include_private=False):
+def application_queryset(user, *, include_private=False, include_addons=False):
     queryset = Application.objects.filter(is_under_dmca=False)
+    if include_addons:
+        queryset = queryset.filter(parent_app_visible_filter(user, include_private=include_private))
+    else:
+        queryset = queryset.filter(parent_app__isnull=True)
     if include_private:
         if is_staff_or_moderator(user):
             return queryset
@@ -39,7 +44,9 @@ def distribution_queryset(user, *, include_private=True):
             to_attr="visible_dependencies",
         ),
     ).filter(
-        app__deleted__isnull=True, app__is_under_dmca=False,
+        parent_app_visible_filter(user, include_private=include_private, prefix="app__"),
+        app__deleted__isnull=True,
+        app__is_under_dmca=False,
     )
     if include_private:
         if is_staff_or_moderator(user):

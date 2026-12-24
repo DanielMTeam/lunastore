@@ -8,12 +8,81 @@ import jwt
 from django.conf import settings
 from django.http import Http404
 from django.urls import reverse
+from django.utils.translation import get_language
 
 from apps.analytics.services import track_app_download
 
 logger = logging.getLogger(__name__)
 
 RETRO_IE_SIGNATURES = ("MSIE 5", "MSIE 6", "MSIE 7", "MSIE 8")
+
+
+class DistributionLanguageFilterResult(NamedTuple):
+    distributions: list
+    hidden_count: int
+    used_default_fallback: bool
+    has_language_variants: bool
+    active_language: str
+
+
+def normalize_distribution_language_fields(language: str | None, is_default: bool) -> tuple[str, bool]:
+    lang = language or "all"
+    return lang, False if lang == "all" else bool(is_default)
+
+
+def normalize_distribution_language(lang_code: str | None = None) -> str:
+    raw = (lang_code or get_language() or settings.LANGUAGE_CODE or "ru").split("-")[0].lower()
+    supported = {code.split("-")[0].lower() for code, _label in settings.LANGUAGES}
+    if raw in supported:
+        return raw
+    fallback = (settings.LANGUAGE_CODE or "ru").split("-")[0].lower()
+    return fallback if fallback in supported else "ru"
+
+
+def filter_distributions_for_language(
+    distributions,
+    active_lang: str | None = None,
+    *,
+    show_all: bool = False,
+) -> DistributionLanguageFilterResult:
+    all_dists = list(distributions)
+    has_language_variants = any(getattr(d, "language", "all") != "all" for d in all_dists)
+    lang = normalize_distribution_language(active_lang)
+
+    if show_all or not has_language_variants:
+        return DistributionLanguageFilterResult(
+            distributions=all_dists,
+            hidden_count=0,
+            used_default_fallback=False,
+            has_language_variants=has_language_variants,
+            active_language=lang,
+        )
+
+    has_exact_match = any(getattr(d, "language", "all") == lang for d in all_dists)
+    if has_exact_match:
+        filtered = [d for d in all_dists if getattr(d, "language", "all") in ("all", lang)]
+        used_default_fallback = False
+    else:
+        filtered = [
+            d for d in all_dists
+            if getattr(d, "language", "all") == "all" or getattr(d, "is_default", False)
+        ]
+        if filtered:
+            used_default_fallback = any(
+                getattr(d, "is_default", False) and getattr(d, "language", "all") != "all"
+                for d in filtered
+            )
+        else:
+            filtered = all_dists
+            used_default_fallback = False
+
+    return DistributionLanguageFilterResult(
+        distributions=filtered,
+        hidden_count=len(all_dists) - len(filtered),
+        used_default_fallback=used_default_fallback,
+        has_language_variants=has_language_variants,
+        active_language=lang,
+    )
 
 
 class DownloadTarget(NamedTuple):
@@ -64,10 +133,10 @@ def resolve_distribution_download(request, dist, *, allow_http_cdn=False) -> Dow
 
 def can_submit_community_distribution(app, user):
     from .access import application_role, user_can_access
+    from .visibility import can_view_app
     return (
         user_can_access(user)
-        and not app.is_private
-        and not app.is_under_dmca
+        and can_view_app(app, user)
         and app.allow_community_distributions
         and application_role(app, user) != "editor"
         and (user.is_superuser or user.groups.filter(name="Разработчики").exists())

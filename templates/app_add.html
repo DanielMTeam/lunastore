@@ -411,6 +411,19 @@
                                 <span>{% trans "SET_APP_ALLOW_REVIEWS" %}</span>
                             </span>
                         </label>
+                        {% if form.has_addons %}
+                        <br>
+                        <label>
+                            {{ form.has_addons }}
+                            <span class="checkbox-element__label">
+                                <span>{% trans "SET_APP_HAS_ADDONS" %}</span>
+                                {% trans "SET_APP_HAS_ADDONS_TOOLTIP" as addons_tooltip %}
+                                <img src="{% static './img/info_micro.png' %}"
+                                     class="checkbox-element__info-icon"
+                                     title="{{ addons_tooltip }}" />
+                            </span>
+                        </label>
+                        {% endif %}
 
                         <br><br>
                         <div style="display: flex; gap: 10px;">

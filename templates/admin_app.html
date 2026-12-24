@@ -309,6 +309,19 @@
                     </label>
                 </div>
                 {% endif %}
+                {% if form.has_addons %}
+                <div style="margin-bottom: 8px;max-width: fit-content;">
+                    <label>
+                        {{ form.has_addons }}
+                        <span class="checkbox-element__label">
+                            <span>{% trans "SET_APP_HAS_ADDONS" %}</span>
+                            <img src="{% static './img/info_micro.png' %}"
+                                 class="checkbox-element__info-icon"
+                                 title="{% trans 'SET_APP_HAS_ADDONS_TOOLTIP' %}" />
+                        </span>
+                    </label>
+                </div>
+                {% endif %}
                 {% endif %}
               <input type="submit" class="action_button" value="{% trans 'PAGE_ADMIN_APP_DIST_SAVE' %}">
           </form>

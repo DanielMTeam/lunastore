@@ -281,6 +281,16 @@ html.theme-windows7 .action_button,
 html.theme-windows7 input[type="submit"],
 html.theme-windows7 input[type="button"],
 html.theme-windows7 button { background: #e6edf4; color: #172e43; border: 1px solid #83adca; }
+html.theme-windows7 button.md-sw-mode {
+    width: 20px;
+    height: 18px;
+    padding: 0;
+    background: url("../img/mdedswitch.jpg");
+    background-position: 0px 0px;
+    border: 0;
+    cursor: pointer;
+}
+html.theme-windows7 button.md-sw-mode#view { background-position: 0px 18px; }
 html.theme-windows7 input[type="text"],
 html.theme-windows7 input[type="password"],
 html.theme-windows7 input[type="email"],
@@ -321,6 +331,12 @@ html.theme-windows7 .content .card {
 
 html.theme-windows7 .content .card.listview {
     width: 98%;
+    margin: 5px 1%;
+}
+
+html.theme-windows7 .content .addon_preview_grid .card {
+    min-height: 64px;
+    padding-bottom: 5px;
     margin: 5px 1%;
 }
 

@@ -205,15 +205,30 @@
 
 
                 {% if app_id %}
-                <div class="boxhead_primary"><b>{% trans "BASE_SIDEBAR_APP_TITLE" %}</b></div>
+                <div class="boxhead_primary"><b>{% if app.parent_app_id %}{% trans "BASE_SIDEBAR_ADDON_TITLE" %}{% else %}{% trans "BASE_SIDEBAR_APP_TITLE" %}{% endif %}</b></div>
                 <div class="box">
                     <ul class="sidebar_menu">
                         <li><a class="updates" {% if is_app_page %}id="active" {% endif %} href="/app.php?id={{ app_id }}">
-                            {% trans "BASE_SIDEBAR_APP_PAGE" %}
+                            {% if app.parent_app_id %}{% trans "BASE_SIDEBAR_ADDON_PAGE" %}{% else %}{% trans "BASE_SIDEBAR_APP_PAGE" %}{% endif %}
                         </a></li>
                         <li><a class="setup" {% if is_download_page %}id="active" {% endif %} href="/download.php?id={{ app_id }}">
                             <b>{% trans "BASE_SIDEBAR_APP_INSTALL" %}</b>
                         </a></li>
+                        {% if app.has_addons or app_addons_count %}
+                        <li><a class="themes" {% if is_addons_page %}id="active" {% endif %} href="{% url 'app_addons' %}?id={{ app_id }}">
+                            {% trans "BASE_SIDEBAR_APP_ADDONS" %}{% if app_addons_count %} ({{ app_addons_count }}){% endif %}
+                        </a></li>
+                        {% endif %}
+                        {% if app.parent_app_id %}
+                        {% with p_app=app.parent_app %}
+                        <li><a class="updates" href="{% url 'app' %}?id={{ p_app.id }}">
+                            {% trans "BASE_SIDEBAR_PARENT_APP_BACK" %}
+                        </a></li>
+                        <li><a class="themes" href="{% url 'app_addons' %}?id={{ p_app.id }}">
+                            {% trans "BASE_SIDEBAR_PARENT_APP_ADDONS" %}
+                        </a></li>
+                        {% endwith %}
+                        {% endif %}
 
                         {% if developer_site %}
                         <li><a class="web" href="{{ developer_site }}" target="_blank">{% trans "BASE_SIDEBAR_APP_DEV_SITE" %}</a></li>

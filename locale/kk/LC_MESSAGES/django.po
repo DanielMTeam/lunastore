@@ -3775,3 +3775,141 @@ msgstr "Баптауларды қауіпсіз режимде ашу (теңш�
 
 msgid "PAGE_ADMIN_PANEL_THEMES"
 msgstr "Безендіру тақырыптары"
+
+msgid "FORM_DIST_LANGUAGE"
+msgstr "Дистрибутив тілі"
+
+msgid "FORM_DIST_LANGUAGE_DESC"
+msgstr "Бұл жинаққа арналған тілді таңдаңыз немесе «Барлық тілдер үшін» қалдырыңыз."
+
+msgid "FORM_DIST_LANGUAGE_ALL"
+msgstr "Барлық тілдер үшін"
+
+msgid "FORM_DIST_LANGUAGE_RU"
+msgstr "Русский (RU)"
+
+msgid "FORM_DIST_LANGUAGE_EN"
+msgstr "English (EN)"
+
+msgid "FORM_DIST_LANGUAGE_UK"
+msgstr "Українська (UK)"
+
+msgid "FORM_DIST_LANGUAGE_BE"
+msgstr "Беларуская (BE)"
+
+msgid "FORM_DIST_LANGUAGE_KK"
+msgstr "Қазақша (KK)"
+
+msgid "FORM_DIST_IS_DEFAULT"
+msgstr "Әдепкі жинақ (пайдаланушы тіліне арналған жинақ болмаса)"
+
+msgid "FORM_DIST_IS_DEFAULT_SHORT"
+msgstr "әдепкі"
+
+msgid "FORM_DIST_IS_DEFAULT_DESC"
+msgstr "Пайдаланушы тіліне арналған жеке дистрибутив болмаған жағдайда көрсетіледі."
+
+msgid "PAGE_DOWNLOAD_LANG_SHOWING_ALL"
+msgstr "Барлық тілдерге арналған дистрибутивтер көрсетілген."
+
+msgid "PAGE_DOWNLOAD_LANG_FILTER_CURRENT"
+msgstr "Тек ағымдағы тіл үшін"
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_FALLBACK %(lang)s"
+msgstr "%(lang)s тіліне жеке жинақтар жоқ — әдепкі нұсқалар көрсетілген."
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_HIDDEN %(lang)s %(count)s"
+msgstr "%(lang)s тілі бойынша сүзгі. Басқа тілдердің жасырылған жинақтары: %(count)s."
+
+#, python-format
+msgid "PAGE_DOWNLOAD_LANG_FILTERED %(lang)s"
+msgstr "%(lang)s тіліне арналған және әмбебап жинақтар көрсетілген."
+
+msgid "PAGE_DOWNLOAD_LANG_SHOW_ALL"
+msgstr "Барлық тілдерді көрсету"
+
+msgid "SET_APP_HAS_ADDONS"
+msgstr "Бұл қолданбада қосымшалар бар"
+
+msgid "SET_APP_HAS_ADDONS_TOOLTIP"
+msgstr "Бұл қолданба үшін жеке қосымшалар бетін (скиндер, плагиндер, тұсқағаздар, аддондар) қосады."
+
+msgid "FORM_APP_PARENT_APP"
+msgstr "Негізгі қолданба"
+
+msgid "ERROR_ADDON_SELF_PARENT"
+msgstr "Қолданба өзіне қосымша бола алмайды."
+
+msgid "ERROR_ADDON_NESTED_PARENT"
+msgstr "Басқа қосымшаға қосымша жасауға болмайды."
+
+msgid "PAGE_ADDONS_TITLE"
+msgstr "Қосымшалар"
+
+msgid "PAGE_ADDONS_FOR_APP"
+msgstr "Арналған қосымша"
+
+msgid "PAGE_ADDONS_ALL_BTN"
+msgstr "Барлық қосымшалар"
+
+msgid "PAGE_ADDONS_ADD_BTN"
+msgstr "Қосымша қосу"
+
+msgid "PAGE_ADDONS_EMPTY"
+msgstr "Қосымшалар әлі жоқ."
+
+msgid "PAGE_ADDONS_SEARCH_PLACEHOLDER"
+msgstr "Қосымшаларды іздеу..."
+
+msgid "PAGE_ADDONS_CATEGORIES_OPTIONAL"
+msgstr "қосымша үшін міндетті емес"
+
+msgid "BASE_SIDEBAR_APP_ADDONS"
+msgstr "Қосымшалар"
+
+msgid "BASE_SIDEBAR_PARENT_APP_BACK"
+msgstr "Негізгі қолданбаға"
+
+msgid "BASE_SIDEBAR_PARENT_APP_ADDONS"
+msgstr "Қолданбаның барлық қосымшалары"
+
+msgid "PAGE_CATALOG_PER_PAGE"
+msgstr "Бетте"
+
+msgid "PAGE_CATALOG_PER_PAGE_ALL"
+msgstr "Барлығын көрсету"
+
+msgid "PAGE_CATALOG_SHOW_ALL"
+msgstr "Бірден барлығын көрсету"
+
+msgid "PAGE_CATALOG_LOAD_MORE"
+msgstr "Тағы жүктеу"
+
+msgid "PAGE_CATALOG_AUTOLOAD"
+msgstr "Автожүктеу"
+
+msgid "PAGE_CATALOG_AUTOLOAD_LOADING"
+msgstr "Жүктелуде..."
+
+msgid "PAGE_CATALOG_AUTOLOAD_ERROR"
+msgstr "Жүктеу қатесі. «Тағы жүктеу» түймесін басыңыз."
+
+msgid "BASE_SIDEBAR_ADDON_TITLE"
+msgstr "Қосымша"
+
+msgid "BASE_SIDEBAR_ADDON_PAGE"
+msgstr "Қосымша"
+
+msgid "PAGE_SETTINGS_CATALOG_TITLE"
+msgstr "Каталог"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD"
+msgstr "Айналдыру кезінде каталог беттерін автожүктеу"
+
+msgid "PAGE_SETTINGS_CATALOG_AUTOLOAD_DESC"
+msgstr "Өшірілген кезде каталогтың келесі беттерін «Тағы жүктеу» түймесі немесе бет нөмірлері арқылы қолмен жүктеуге болады."
+
+msgid "INFO_CATALOG_SETTINGS_UPDATED"
+msgstr "Каталог баптаулары сақталды."

@@ -1,0 +1,79 @@
+{% load i18n static markdown_tags media_tags %}
+{% for app in items %}
+<div class="card {% if view_mode == 'list' %}listview{% endif %}">
+  {% if button_style == 'search' %}
+    {% if app.is_demo %}
+      {% if app.price > 0 %}
+        <div class="badge demo">{% blocktranslate with price=app.price %}PAGE_SEARCH_BADGE_DEMO_PRICE {{ price }}{% endblocktranslate %}</div>
+      {% else %}
+        <div class="badge demo">{% trans "PAGE_SEARCH_BADGE_DEMO" %}</div>
+      {% endif %}
+    {% elif not app.is_demo %}
+      {% if app.price > 0 %}
+        <div class="badge paid">${{ app.price }}</div>
+      {% else %}
+        <div class="badge free">{% trans "PAGE_SEARCH_BADGE_FREE" %}</div>
+      {% endif %}
+    {% endif %}
+    {% if not app.is_under_dmca %}
+      <div class="action">
+        <a href="./app.php?id={{ app.id }}">{% trans "PAGE_SEARCH_BTN_DETAILS" %}</a>
+      </div>
+    {% endif %}
+  {% else %}
+    {% if app.is_demo %}
+      {% if app.price > 0 %}
+        <div class="badge demo">{% trans "INFO_APP_DEMOWITHPRICE" %} ${{ app.price }}</div>
+      {% else %}
+        <div class="badge demo">{% trans "INFO_APP_DEMO" %}</div>
+      {% endif %}
+    {% elif not app.is_demo %}
+      {% if app.price > 0 %}
+        <div class="badge paid">${{ app.price }}</div>
+      {% else %}
+        <div class="badge free">{% trans "INFO_APP_FREE" %}</div>
+      {% endif %}
+    {% endif %}
+    {% if not app.is_under_dmca %}
+      {% if app.is_demo %}
+        <div class="action"><a href="./app.php?id={{ app.id }}">{% trans "PAGE_CATEGORY_DEMOBTN" %}</a></div>
+      {% elif not app.is_demo and app.price > 0 %}
+        <div class="action"><a href="./app.php?id={{ app.id }}">{% trans "PAGE_CATEGORY_BUYBTN" %}</a></div>
+      {% elif not app.is_demo and app.price == 0 %}
+        <div class="action"><a href="./app.php?id={{ app.id }}">{% trans "PAGE_CATEGORY_INSTALLBTN" %}</a></div>
+      {% endif %}
+    {% endif %}
+  {% endif %}
+
+  {% if app.icon_path %}
+    <div class="card_icon"><img src="{{ app.icon_url|spire_thumb:'icon' }}" alt="{{ app.title }}" width="48" height="48"></div>
+  {% else %}
+    <div class="card_icon"><img src="{% static './img/noavatar_64.jpg' %}" alt="{{ app.title }}" width="48" height="48"></div>
+  {% endif %}
+  <div class="card_text">
+    <a href="/app.php?id={{ app.id }}"><h3>{{ app.title }}</h3></a>
+    {% if view_mode == 'list' %}
+      {% if app.slogan|length >= 85 %}
+      <p title="{{ app.slogan }}">
+        {{ app.slogan|truncatechars:85|render_markdown }}
+      </p>
+      {% else %}
+      <p>
+        {{ app.slogan|render_markdown }}
+      </p>
+      {% endif %}
+    {% else %}
+      {% if app.slogan|length >= 45 %}
+      <p title="{{ app.slogan }}">
+        {{ app.slogan|truncatechars:45|render_markdown }}
+      </p>
+      {% else %}
+      <p>
+        {{ app.slogan|render_markdown }}
+      </p>
+      {% endif %}
+    {% endif %}
+    <div class="rating {{ app.star_class }}" style="position: absolute; right: 5px; bottom: 20px;"></div>
+  </div>
+</div>
+{% endfor %}

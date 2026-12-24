@@ -51,6 +51,9 @@
                             {% endif %}
 
                             <a href="/app.php?id={{ app.pk }}"><h3>{{ app.title }}</h3></a>
+                            {% if app.parent_app %}
+                            <p style="font-size: 11px; color: #555;">{% trans "PAGE_ADDONS_FOR_APP" %} <a href="/app.php?id={{ app.parent_app.pk }}">{{ app.parent_app.title }}</a></p>
+                            {% endif %}
                             <p><b>{% if app.management_role == "owner" %}{% trans "PAGE_ADMIN_APP_RIGHTS_ROLE_OWNER" %}{% elif app.management_role == "admin" %}{% trans "PAGE_ADMIN_APP_RIGHTS_ROLE_ADMIN" %}{% else %}{% trans "PAGE_ADMIN_APP_RIGHTS_ROLE_EDITOR" %}{% endif %}</b></p>
                             {% if is_modern_browser %}
                             <a href="{% url 'edit_app_info' pk=app.pk %}">{% trans "PAGE_MANAGE_APPS_BTN_EDIT" %}</a>
@@ -69,6 +72,9 @@
 
                             <div class="tile-info-wrapper">
                                 <h3>{{ req.title }}</h3>
+                                {% if req.parent_app %}
+                                <p style="font-size: 11px; color: #555;">{% trans "PAGE_ADDONS_FOR_APP" %} <a href="/app.php?id={{ req.parent_app.pk }}">{{ req.parent_app.title }}</a></p>
+                                {% endif %}
                                 <p><b>{% trans "PAGE_MANAGE_APPS_ROLE_OWNER" %}</b></p>
 
                                 <div class="status-text {{ req.status }}">

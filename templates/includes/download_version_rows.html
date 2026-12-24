@@ -1,7 +1,7 @@
 {% load i18n markdown_tags %}
 {% for dist in distributions %}
 <tr{% if dist.id %} id="dist-{{ dist.id }}"{% endif %}>
-    <td>{% if dist.is_latest %}<b>{{ dist.version }}</b>{% else %}{{ dist.version }}{% endif %} — {% for platform in dist.platforms %}{{ platform }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if dist.id and not is_preview %} <a href="#dist-{{ dist.id }}" title="#{{ dist.id }}" style="font-size: 0.85em; color: #666;">#{{ dist.id }}</a>{% endif %}</td>
+    <td>{% if dist.is_latest %}<b>{{ dist.version }}</b>{% else %}{{ dist.version }}{% endif %} — {% for platform in dist.platforms %}{{ platform }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if dist.language and dist.language != 'all' %} <span class="dist_lang_badge">{{ dist.language|upper }}{% if dist.is_default %}*{% endif %}</span>{% endif %}{% if dist.id and not is_preview %} <a href="#dist-{{ dist.id }}" title="#{{ dist.id }}" style="font-size: 0.85em; color: #666;">#{{ dist.id }}</a>{% endif %}</td>
     <td>{{ dist.published }}</td>
     <td>
         {% if dist.has_download %}

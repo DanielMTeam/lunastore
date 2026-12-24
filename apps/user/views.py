@@ -562,6 +562,12 @@ def settings_ui(request):
                     messages.error(request, error)
         return redirect("settings_ui")
 
+    if request.method == "POST" and request.POST.get("action") == "catalog":
+        user.catalog_autoload = request.POST.get("catalog_autoload") == "1"
+        user.save(update_fields=["catalog_autoload"])
+        messages.success(request, _("INFO_CATALOG_SETTINGS_UPDATED"))
+        return redirect("settings_ui")
+
     if request.method == "POST":
         layout = request.POST.get("home_view", "")
         if layout in VALID_HOME_LAYOUTS:
@@ -602,6 +608,7 @@ def settings_ui(request):
             "custom_themes": custom_themes,
             "custom_theme_rows": custom_theme_rows,
             "show_app_themes": getattr(user, "show_app_themes", True),
+            "catalog_autoload": getattr(user, "catalog_autoload", True),
             "supports_modern_custom_theme": modern_custom_ok,
         },
     )

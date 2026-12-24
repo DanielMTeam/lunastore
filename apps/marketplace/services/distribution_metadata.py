@@ -243,11 +243,13 @@ def parse_distribution_reference(
 # base queryset of public, active, non-dmca distributions allowed as dependencies
 def eligible_dependency_distributions_qs():
     from apps.marketplace.models import Distribution
+    from apps.marketplace.services.visibility import parent_app_visible_filter
 
     return (
         Distribution.objects.select_related("app", "platform")
         .prefetch_related("platforms")
         .filter(
+            parent_app_visible_filter(include_private=False, prefix="app__"),
             deleted__isnull=True,
             app__deleted__isnull=True,
             app__is_under_dmca=False,

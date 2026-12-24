@@ -30,6 +30,7 @@ from .forms import (
 )
 from .widgets import LunaMarkdownTextareaWidget
 from .models import *
+from .services.distributions import normalize_distribution_language_fields
 from .services.moderation import (
     approve_app_create_request,
     approve_app_edit_request,
@@ -564,6 +565,11 @@ class DistributionInlineForm(forms.ModelForm):
             lunabox_path = ""
         cleaned_data["lunabox_manifest"] = build_lunabox_manifest(
             lunabox_type or "file", lunabox_path)
+        language, is_default = normalize_distribution_language_fields(
+            cleaned_data.get("language"), cleaned_data.get("is_default", False)
+        )
+        cleaned_data["language"] = language
+        cleaned_data["is_default"] = is_default
         return cleaned_data
 
     def save(self, commit=True):
@@ -583,6 +589,8 @@ class DistributionInline(TranslationStackedInline):
     fields = (
         "version",
         "platforms",
+        "language",
+        "is_default",
         "package_family_name",
         "dist_file",
         "cdn_confirm_token",
@@ -603,8 +611,8 @@ class DistributionInline(TranslationStackedInline):
 @admin.register(Distribution)
 class DistributionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
     form = DistributionAdminForm
-    list_display = ("app", "version", "published_display", "download_preview")
-    list_filter = SafeDeleteAdmin.list_filter + ["app"]
+    list_display = ("app", "version", "language", "is_default", "published_display", "download_preview")
+    list_filter = SafeDeleteAdmin.list_filter + ["language", "is_default", "app"]
     search_fields = ("app__title", "version", "package_family_name")
     autocomplete_fields = ("dependencies",)
     readonly_fields = ("published_display", "download_preview")
@@ -618,6 +626,8 @@ class DistributionAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                     "app",
                     "platforms",
                     "version",
+                    "language",
+                    "is_default",
                     "package_family_name",
                     "dependencies",
                     "dist_file",
@@ -712,6 +722,7 @@ class DistributionCreateAdmin(
         "user",
         "status",
         "version", "platforms_display",
+        "language", "is_default",
         "package_family_name",
         "dependencies_display",
         "cdn_file_id",
@@ -723,7 +734,7 @@ class DistributionCreateAdmin(
     fieldsets = (
         ("Информация о дистрибуции", {
             "fields": (
-                "app", "platforms_display", "version", "package_family_name",
+                "app", "platforms_display", "version", "language", "is_default", "package_family_name",
                 "dependencies_display", "changelog", "url", "cdn_file_id", "lunabox_manifest_display",
             )
         }),
@@ -797,6 +808,8 @@ class DistributionEditRequestAdmin(
         "status",
         "version",
         "platforms_display",
+        "language",
+        "is_default",
         "package_family_name",
         "dependencies_display",
         "cdn_file_id",
@@ -808,8 +821,9 @@ class DistributionEditRequestAdmin(
     fieldsets = (
         ("Информация об изменениях", {
             "fields": (
-                "target_distribution", "platforms_display", "version", "package_family_name",
-                "dependencies_display", "changelog", "url", "cdn_file_id", "lunabox_manifest_display",
+                "target_distribution", "platforms_display", "version", "language", "is_default",
+                "package_family_name", "dependencies_display", "changelog", "url", "cdn_file_id",
+                "lunabox_manifest_display",
             )
         }),
         ("Безопасность", {
@@ -934,7 +948,9 @@ class ApplicationAdmin(SafeDeleteAdmin, TabbedTranslationAdmin):
                     "is_demo",
                     "is_under_dmca",
                     "is_private",
-                    "allow_community_distributions"
+                    "allow_community_distributions",
+                    "has_addons",
+                    "parent_app",
                 )
             },
         ),
@@ -1089,6 +1105,8 @@ class AppCreateRequestsAdmin(
         "is_demo",
         "is_private",
         "allow_community_distributions",
+        "has_addons",
+        "parent_app",
         "screenshots",
         "developer_site",
     )
@@ -1170,6 +1188,8 @@ class AppCreateRequestsAdmin(
                               "is_demo",
                               "is_private",
                               "allow_community_distributions",
+                              "has_addons",
+                              "parent_app",
                               "icon_path",
                               "screenshots",
                               "developer_site",
@@ -1218,6 +1238,7 @@ class AppEditRequestsAdmin(
         "is_demo",
         "is_private",
         "allow_community_distributions",
+        "has_addons",
         "display_screenshots",
         "developer_site",
     )
@@ -1313,6 +1334,7 @@ class AppEditRequestsAdmin(
                               "is_demo",
                               "is_private",
                               "allow_community_distributions",
+                              "has_addons",
                               "icon_path",
                               "screenshots",
                               "developer_site",

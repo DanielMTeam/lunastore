@@ -37,7 +37,7 @@ def resolve_home_layout(request: HttpRequest) -> str:
 
 def public_apps_qs() -> QuerySet:
     return (
-        Application.objects.filter(is_private=False, is_under_dmca=False)
+        Application.objects.filter(is_private=False, is_under_dmca=False, parent_app__isnull=True)
         .select_related("user")
         .prefetch_related("categories", "badges")
         .annotate(cached_avg_rating=Avg("reviews__rating"))
@@ -224,6 +224,7 @@ def get_category_blocks(
         total_count = Application.objects.filter(
             is_private=False,
             is_under_dmca=False,
+            parent_app__isnull=True,
             categories=category,
         ).count()
         result.append(

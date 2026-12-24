@@ -1,0 +1,23 @@
+{% load i18n media_tags %}
+{% for user in items %}
+<div class="search_user_row">
+    <div class="search_user_avatar">
+        <a href="/profile.php?id={{ user.pk }}">
+            <img src="{{ user.avatar_url|spire_thumb:'avatar' }}" alt="{{ user.username }}" width="48" height="48">
+        </a>
+    </div>
+    <div class="search_user_body">
+        <div class="search_user_name">
+            <a href="/profile.php?id={{ user.pk }}">{{ user.username }}</a>
+        </div>
+        <div class="search_user_desc">
+            {% if user.description %}
+                {{ user.description }}
+            {% else %}
+                {% trans "CARD_USER_NO_DESC" %}
+            {% endif %}
+        </div>
+    </div>
+    <div style="clear: both;"></div>
+</div>
+{% endfor %}

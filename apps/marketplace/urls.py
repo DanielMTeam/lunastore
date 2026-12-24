@@ -12,6 +12,7 @@ urlpatterns = [
     path("index.php", views.marketplace, name="index"),
     path("store.php", views.store_listing, name="store_listing"),
     path("category.php", views.category, name="category"),
+    path("addons.php", views.app_addons, name="app_addons"),
     path("app.php", views.app, name="app"),
     path("app_add.php", views.app_add, name="app_add"),
     path("settings_apps.php", views.settings_apps, name="settings_apps"),

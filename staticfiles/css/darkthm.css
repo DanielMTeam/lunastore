@@ -187,8 +187,9 @@ body {
     color: #fff !important;
 }
 
-a.distribution_nav_link {
-    color: #a9ceff;
+a.distribution_nav_link,
+a.distribution_nav_link:visited {
+    color: #a9ceff !important;
     text-decoration: underline;
 }
 
@@ -1072,6 +1073,129 @@ textarea:focus {
     color: #ff8080 !important;
 }
 
-.custom_theme_options label {
+.custom_theme_options label,
+.catalog_settings_options label {
     color: #eee !important;
+}
+
+.catalog_autoload_status {
+    color: #ccc !important;
+}
+
+.dist_lang_badge {
+    color: #fff !important;
+    background: #3d5a80 !important;
+    border-color: #7aa0e6 !important;
+}
+
+.addon_preview_grid .card {
+    background: #242424 !important;
+    border: 1px solid #484848 !important;
+}
+
+.addon_preview_grid .card:hover {
+    background: #2c2c2c !important;
+    border-color: #666 !important;
+}
+
+.addon_preview_grid .card_text a,
+.card .card_text a {
+    color: #fff !important;
+    text-decoration: none !important;
+}
+
+.addon_preview_grid .card p {
+    color: #ccc !important;
+}
+
+.addon_preview_actions {
+    color: #aaa !important;
+}
+
+.addon_preview_actions a,
+.addon_preview_actions a:visited {
+    color: #9ec1ff !important;
+    text-decoration: none !important;
+}
+
+.addon_preview_actions a:hover {
+    color: #fff !important;
+    text-decoration: underline !important;
+}
+
+.addon_preview_add_link a,
+.addon_preview_add_link a:visited {
+    color: #9ec1ff !important;
+    text-decoration: none !important;
+}
+
+.addon_preview_add_link a:hover {
+    color: #fff !important;
+    text-decoration: underline !important;
+}
+
+.addon_parent_banner a,
+.addon_parent_banner a:visited,
+.dist_lang_filter_bar a,
+.dist_lang_filter_bar a:visited {
+    color: #e6f2ff !important;
+    text-decoration: underline !important;
+}
+
+.addon_add_editor .addon_captcha_box {
+    background: #242424 !important;
+    border: 1px solid #555 !important;
+    color: #eee !important;
+}
+
+.addon_add_editor .addon_captcha_box input[type="text"] {
+    background: #5a5a5a !important;
+    border: 1px solid #777 !important;
+    color: #fff !important;
+}
+
+.addon_add_editor .field-tabs {
+    border-color: #666 !important;
+    background: #2a2a2a !important;
+}
+
+.addon_add_editor .field-tabs .tab-bar {
+    background: #3d3d3d !important;
+}
+
+.addon_add_editor .field-tabs .tab-content {
+    background: #2a2a2a !important;
+    border-top-color: #666 !important;
+}
+
+.addon_add_editor .addon_file_box {
+    background: #242424 !important;
+    border-color: #555 !important;
+    color: #eee !important;
+}
+
+.addon_add_editor .addon_err_box {
+    background: #4a1e1e !important;
+    border-color: #a33 !important;
+    color: #ffd0d0 !important;
+}
+
+.addon_add_editor select {
+    color-scheme: dark;
+    background: #5a5a5a !important;
+    border-color: #777 !important;
+    color: #fff !important;
+}
+
+.addon_add_editor .pref_item_title,
+.addon_add_editor .addon_check_label {
+    color: #eee !important;
+}
+
+.addon_add_editor .pref_warn_label {
+    color: #bbb !important;
+}
+
+.addon_add_editor .addon_actions_bar {
+    border-top-color: #4a4a4a !important;
 }

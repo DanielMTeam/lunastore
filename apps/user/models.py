@@ -120,6 +120,11 @@ class User(AbstractUser, SafeDeleteModel):
         db_default=True,
         verbose_name="Показывать уникальные темы приложений",
     )
+    catalog_autoload = models.BooleanField(
+        default=True,
+        db_default=True,
+        verbose_name="Автоподгрузка каталога",
+    )
 
     HOME_LAYOUT_RICH = "rich"
     HOME_LAYOUT_COMPACT = "compact"

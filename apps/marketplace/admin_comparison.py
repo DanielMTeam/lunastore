@@ -43,7 +43,10 @@ def comparison_rows(obj):
     fields = (("original_author", _("PAGE_ADMIN_PANEL_APPLICATION_AUTHOR")), ("price", _("PAGE_ADMIN_PANEL_PRICE")),
               ("is_demo", _("PAGE_ADMIN_PANEL_DEMO_VERSION")), ("is_private", _("PAGE_ADMIN_PANEL_PRIVATE_APPLICATION")),
               ("developer_site", _("PAGE_ADMIN_PANEL_DEVELOPER_WEBSITE"))) if is_app else (
-                  ("version", _("PAGE_ADMIN_PANEL_VERSION")), ("url", _("PAGE_ADMIN_PANEL_DOWNLOAD_LINK")),
+                  ("version", _("PAGE_ADMIN_PANEL_VERSION")),
+                  ("language", _("FORM_DIST_LANGUAGE")),
+                  ("is_default", _("FORM_DIST_IS_DEFAULT")),
+                  ("url", _("PAGE_ADMIN_PANEL_DOWNLOAD_LINK")),
                   ("lunabox_manifest", _("PAGE_ADMIN_PANEL_LUNABOX_MANIFEST")),
                   ("package_family_name", _("PAGE_ADMIN_PANEL_PACKAGE_FAMILY_NAME")))
     for field, label in fields:

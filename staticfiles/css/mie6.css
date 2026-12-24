@@ -321,3 +321,24 @@
     width: 320px !important;
     max-width: 320px !important;
 }
+
+.list_settings {
+    display: inline;
+}
+
+.list_settings .selector {
+    display: block;
+    width: 200px;
+}
+
+.catalog_autoload_bar .action_button,
+.catalog_autoload_bar .catalog_show_all_link,
+.dist_lang_badge {
+    display: inline;
+    zoom: 1;
+}
+
+.addon_preview_grid .card {
+    display: inline;
+    width: 200px;
+}

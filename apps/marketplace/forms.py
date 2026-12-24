@@ -20,6 +20,8 @@ from .models import (
     AppEditRequests,
     Application,
     AppReportRequests,
+    DISTRIBUTION_LANGUAGE_ALL,
+    DISTRIBUTION_LANGUAGE_CHOICES,
     Distribution,
     DistributionCreateRequests,
     DistributionEditRequests,
@@ -38,6 +40,7 @@ from apps.marketplace.services.distribution_metadata import (
     validate_distribution_dependencies,
     validate_package_family_name,
 )
+from apps.marketplace.services.distributions import normalize_distribution_language_fields
 from apps.marketplace.widgets import LunaMarkdownTextareaWidget
 from apps.user.forms import PasswordConfirmationForm
 
@@ -308,7 +311,8 @@ class AppCreateForm(forms.ModelForm, CDNTokenValidationMixin):
             "is_demo",
             "price",
             "is_private",
-            "allow_reviews"]
+            "allow_reviews",
+            "has_addons"]
         fields = get_translated_fields_list(_base_names)
         widgets = get_translated_widgets_dict(
             {
@@ -352,6 +356,9 @@ class AppCreateForm(forms.ModelForm, CDNTokenValidationMixin):
                     attrs={
                         "class": "checkbox-element"}),
                 "allow_reviews": forms.CheckboxInput(
+                    attrs={
+                        "class": "checkbox-element"}),
+                "has_addons": forms.CheckboxInput(
                     attrs={
                         "class": "checkbox-element"})})
 
@@ -399,6 +406,9 @@ class AppCreateForm(forms.ModelForm, CDNTokenValidationMixin):
         app_instance = super().save(commit=False)
         app_instance.user = self.user
         app_instance.icon_path = self.cleaned_data.get("cdn_icon_path")
+        if self.parent_app is not None:
+            app_instance.parent_app = self.parent_app
+            app_instance.has_addons = False
 
         # take screenshots data and convert it back to a list
         scr_data = self.cleaned_data.get("cdn_screenshots_data")
@@ -439,7 +449,19 @@ class AppCreateForm(forms.ModelForm, CDNTokenValidationMixin):
 
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop('user', None)
+        self.parent_app = kwargs.pop('parent_app', None)
         super().__init__(*args, **kwargs)
+
+        if self.parent_app is not None:
+            self.fields.pop("has_addons", None)
+            if "categories" in self.fields:
+                self.fields["categories"].required = False
+            if not self.is_bound:
+                if not self.initial.get("platforms"):
+                    self.initial["platforms"] = list(self.parent_app.platforms.values_list("pk", flat=True))
+                for req_field in ("requirements_ru", "requirements_en"):
+                    if req_field in self.fields and not self.initial.get(req_field):
+                        self.initial[req_field] = self.parent_app.title
 
         if not self.is_bound and not self.initial.get("platforms"):
             from .models import Platform
@@ -573,9 +595,11 @@ class DelegatedAppEditForm(AppEditForm):
         self.access_role = application_role(self.target_app, self.user)
         self.fields.pop("allow_community_distributions", None)
         if self.access_role == "editor":
-            for name in ("is_private", "allow_reviews", "upload_screenshots", "cdn_screenshots_tokens",
+            for name in ("is_private", "allow_reviews", "has_addons", "upload_screenshots", "cdn_screenshots_tokens",
                          "cdn_screenshots_data", "screenshots_data", "screenshots"):
                 self.fields.pop(name, None)
+        elif self.target_app.parent_app_id:
+            self.fields.pop("has_addons", None)
 
     def save(self, commit=True):
         submission = super().save(commit=False)
@@ -583,6 +607,9 @@ class DelegatedAppEditForm(AppEditForm):
             submission.screenshots = self.target_app.screenshots
             submission.is_private = self.target_app.is_private
             submission.allow_reviews = self.target_app.allow_reviews
+            submission.has_addons = self.target_app.has_addons
+        elif self.target_app.parent_app_id:
+            submission.has_addons = False
         submission.allow_community_distributions = self.target_app.allow_community_distributions
         if commit:
             submission.save()
@@ -630,13 +657,14 @@ class CommunityAppEditForm(AppEditForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for field in ("is_private", "allow_reviews", "allow_community_distributions"):
+        for field in ("is_private", "allow_reviews", "has_addons", "allow_community_distributions"):
             self.fields.pop(field, None)
 
     def save(self, commit=True):
         submission = super().save(commit=False)
         submission.is_private = self.target_app.is_private
         submission.allow_reviews = self.target_app.allow_reviews
+        submission.has_addons = self.target_app.has_addons
         submission.allow_community_distributions = self.target_app.allow_community_distributions
         if commit:
             submission.save()
@@ -917,6 +945,11 @@ class DistributionAdminForm(forms.ModelForm):
             lunabox_path = ""
         cleaned_data["lunabox_manifest"] = build_lunabox_manifest(
             lunabox_type or "file", lunabox_path)
+        language, is_default = normalize_distribution_language_fields(
+            cleaned_data.get("language"), cleaned_data.get("is_default", False)
+        )
+        cleaned_data["language"] = language
+        cleaned_data["is_default"] = is_default
         return cleaned_data
 
     def save(self, commit=True):
@@ -983,6 +1016,20 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
         label=_("FORM_DIST_DEPENDENCIES"),
     )
 
+    language = forms.ChoiceField(
+        choices=DISTRIBUTION_LANGUAGE_CHOICES,
+        required=False,
+        initial=DISTRIBUTION_LANGUAGE_ALL,
+        label=_("FORM_DIST_LANGUAGE"),
+        widget=forms.Select(attrs={"class": "input-text"}),
+    )
+
+    is_default = forms.BooleanField(
+        required=False,
+        label=_("FORM_DIST_IS_DEFAULT"),
+        widget=forms.CheckboxInput(attrs={"class": "checkbox-element"}),
+    )
+
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop('user', None)
         self.app = kwargs.pop('app', None)
@@ -1016,6 +1063,8 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
                 "dependencies",
                 list(self.target_dist.dependencies.values_list("pk", flat=True)),
             )
+            self.initial.setdefault("language", self.target_dist.language or DISTRIBUTION_LANGUAGE_ALL)
+            self.initial.setdefault("is_default", bool(self.target_dist.is_default))
 
     @property
     def is_wp_initially_selected(self) -> bool:
@@ -1082,6 +1131,11 @@ class BaseDistributionForm(forms.ModelForm, CDNTokenValidationMixin):
 
         cleaned_data["lunabox_manifest"] = build_lunabox_manifest(
             lunabox_type or "file", lunabox_path)
+        language, is_default = normalize_distribution_language_fields(
+            cleaned_data.get("language"), cleaned_data.get("is_default", False)
+        )
+        cleaned_data["language"] = language
+        cleaned_data["is_default"] = is_default
 
         cdn_token = cleaned_data.get("cdn_confirm_token")
         url = cleaned_data.get("url")
@@ -1157,7 +1211,8 @@ class DistributionCreateForm(BaseDistributionForm):
         model = DistributionCreateRequests
         fields = get_translated_fields_list(
             ["version", "url", "changelog", "platforms"]) + [
-            "virustotal_url", "lunabox_type", "lunabox_path", "package_family_name", "dependencies"]
+            "language", "is_default", "virustotal_url", "lunabox_type", "lunabox_path",
+            "package_family_name", "dependencies"]
         widgets = get_translated_widgets_dict(
             {
                 "version": forms.TextInput(
@@ -1191,7 +1246,8 @@ class DistributionEditForm(BaseDistributionForm):
         model = DistributionEditRequests
         fields = get_translated_fields_list(
             ["version", "url", "changelog", "platforms"]) + [
-            "virustotal_url", "lunabox_type", "lunabox_path", "package_family_name", "dependencies"]
+            "language", "is_default", "virustotal_url", "lunabox_type", "lunabox_path",
+            "package_family_name", "dependencies"]
         widgets = get_translated_widgets_dict(
             {
                 "version": forms.TextInput(

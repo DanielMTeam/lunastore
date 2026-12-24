@@ -22,6 +22,8 @@ def application_is_indexable(app: Application) -> bool:
         return False
     if app.is_under_dmca:
         return False
+    if app.parent_app_id is not None:
+        return False
     return True
 
 
