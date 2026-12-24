@@ -114,6 +114,12 @@ class CatalogPaginationAndAutoloadTests(TestCase):
         r_default = self.client.get(url)
         self.assertEqual(len(r_default.context["results"]), 10)
         self.assertNotContains(r_default, "catalog_show_all_link")
+        self.assertContains(r_default, 'data-autoload-enabled="0"')
+
+        self.client.force_login(self.user)
+        r_auth = self.client.get(url)
+        self.assertContains(r_auth, 'data-autoload-enabled="0"')
+        self.client.logout()
 
         r_all = self.client.get(f"{url}?per_page=all")
         self.assertEqual(len(r_all.context["results"]), 10)

@@ -150,7 +150,15 @@ def _build_query_string(params, exclude=()):
     return copy.urlencode()
 
 
-def _catalog_pagination_context(request, page_obj, per_page, *, extra_params=None, allow_show_all=True):
+def _catalog_pagination_context(
+    request,
+    page_obj,
+    per_page,
+    *,
+    extra_params=None,
+    allow_show_all=True,
+    allow_autoload=True,
+):
     base_params = request.GET.copy()
     for key in ("page", "partial"):
         if key in base_params:
@@ -168,7 +176,9 @@ def _catalog_pagination_context(request, page_obj, per_page, *, extra_params=Non
     show_all_params = no_per_page.copy()
     show_all_params["per_page"] = "all"
 
-    if request.user.is_authenticated:
+    if not allow_autoload:
+        catalog_autoload_enabled = False
+    elif request.user.is_authenticated:
         catalog_autoload_enabled = bool(getattr(request.user, "catalog_autoload", True))
     else:
         catalog_autoload_enabled = True
@@ -1065,7 +1075,7 @@ def search(request):
         "categories": categories,
         "platforms": Platform.objects.all(),
         "selected_platform": platform_code,
-        **_catalog_pagination_context(request, page_obj, per_page, allow_show_all=False),
+        **_catalog_pagination_context(request, page_obj, per_page, allow_show_all=False, allow_autoload=False),
     }
     return render(request, "search.html", context)
 

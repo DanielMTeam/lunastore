@@ -292,10 +292,12 @@
       }, SCROLL_THROTTLE_MS);
     }
 
-    addEvent(window, "scroll", onScroll);
-    addEvent(window, "resize", onResize);
-    if (autoEnabled && hasNext) {
-      setTimeout(checkScroll, 50);
+    if (autoEnabled) {
+      addEvent(window, "scroll", onScroll);
+      addEvent(window, "resize", onResize);
+      if (hasNext) {
+        setTimeout(checkScroll, 50);
+      }
     }
   }
 
