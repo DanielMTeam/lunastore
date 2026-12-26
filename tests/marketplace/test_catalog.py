@@ -1,4 +1,3 @@
-"""Consolidated marketplace catalog, home, collections, pagination, add-ons, and badge tests."""
 import io
 from unittest import mock
 from unittest.mock import patch
@@ -841,7 +840,7 @@ class ApplicationAddonsTests(MarketplaceTestCase):
         deleted_parent = make_app(self.owner, "Deleted Host", "Deleted parent", has_addons=True, platforms=(self.xp,))
         deleted_addon = make_app(self.owner, "Orphan Skin", "Addon of deleted parent", parent_app=deleted_parent, platforms=(self.xp,))
         deleted_dist = make_distribution(deleted_addon, self.xp, url="https://example.test/deleted-skin.zip", changelog="Deleted skin")
-        # Soft-delete parent without cascading to simulate stale/partial deletion state.
+        # soft-delete parent without cascade to simulate stale state
         Application.objects.filter(pk=deleted_parent.pk).update(deleted=dmca_parent.published)
 
         self.assertEqual(self.client.get(reverse("download_action", kwargs={"dist_pk": priv_dist.pk})).status_code, 403)

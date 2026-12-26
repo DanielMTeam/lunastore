@@ -1,4 +1,3 @@
-"""Consolidated marketplace moderation, trusted author, review/AI, bulk admin, and community proposal tests."""
 from unittest.mock import MagicMock, patch
 
 import pyotp

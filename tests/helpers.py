@@ -1,4 +1,3 @@
-"""Shared test bases, settings presets, and lightweight factories for LunaStore."""
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
@@ -35,8 +34,6 @@ MARKETPLACE_TEST_SETTINGS = {
 
 
 class RateLimitTestMixin:
-    """Isolate django-smart-ratelimit with a fresh in-memory backend per test."""
-
     def setUp(self):
         super().setUp()
         cache.clear()
@@ -49,7 +46,7 @@ class RateLimitTestMixin:
 
 @override_settings(**MARKETPLACE_TEST_SETTINGS)
 class MarketplaceTestCase(RateLimitTestMixin, TestCase):
-    """Standard DB-backed TestCase for marketplace web/service tests."""
+    pass
 
 
 def make_user(username, email=None, password=None, *, developer=False, **extra):
@@ -91,7 +88,6 @@ def make_distribution(app, platform, version="1.0", url="https://example.test/ap
 
 @contextmanager
 def mock_constance_config(**values):
-    """Patch constance.config with a MagicMock carrying the provided attributes."""
     mock_cfg = MagicMock()
     for key, value in values.items():
         setattr(mock_cfg, key, value)

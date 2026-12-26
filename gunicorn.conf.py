@@ -1,9 +1,7 @@
-"""Fork-safe Gunicorn configuration tuned for Copy-on-Write memory sharing."""
-
 import gc
 import os
 
-# Signal lunastore.wsgi to warm up URLConf pre-fork and defer Sentry to post_fork.
+# tell wsgi to preload urls before fork and init sentry in post_fork
 os.environ["_LUNASTORE_GUNICORN_PRELOAD"] = "1"
 
 preload_app = True
@@ -12,7 +10,7 @@ max_requests_jitter = int(os.getenv("GUNICORN_MAX_REQUESTS_JITTER", "100"))
 
 
 def when_ready(server):
-    # Freeze pre-fork objects so cyclic GC does not dirty shared CoW pages.
+    # freeze pre-fork objects so gc doesn't dirty cow pages
     gc.collect()
     gc.freeze()
 

@@ -1,4 +1,3 @@
-"""Consolidated API V2 tests, routing aliases, category icon contract, execute, and web upload token tests."""
 import logging
 from unittest.mock import patch
 

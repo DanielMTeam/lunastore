@@ -38,7 +38,7 @@ def process_login_notification(user_id, ip, user_agent):
     browser = ua.browser.family if ua.browser.family != "Other" else "Unknown"
     os_name = ua.os.family if ua.os.family != "Other" else "Unknown OS"
 
-    # find location by IP using the shared cached GeoIP2 reader
+    # find location by ip
     location = get_location_geoip(ip)
     if not location or location == "Unknown":
         location = "Неизвестная локация"

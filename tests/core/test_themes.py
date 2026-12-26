@@ -1,4 +1,3 @@
-"""Consolidated theme sanitizer security tests and custom themes integration tests."""
 import base64
 from io import BytesIO
 from unittest import mock

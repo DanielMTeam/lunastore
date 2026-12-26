@@ -1,4 +1,3 @@
-"""Consolidated Meilisearch indexing, resilience, fallback, swap, and concurrency tests."""
 from io import StringIO
 from queue import Queue
 from threading import Event, Thread

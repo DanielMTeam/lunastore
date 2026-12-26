@@ -1,4 +1,3 @@
-"""Consolidated marketplace distribution tests (Windows Phone, languages, community, platforms)."""
 from unittest.mock import patch
 
 import jwt

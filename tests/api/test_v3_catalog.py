@@ -1,4 +1,3 @@
-"""Consolidated API V3 catalog, batch, timeout, N+1, and OpenAPI schema contract tests."""
 from unittest.mock import patch
 
 from django.db import connection

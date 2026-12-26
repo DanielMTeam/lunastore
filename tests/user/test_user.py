@@ -1,4 +1,3 @@
-"""Consolidated user app tests: auth, noSpam, LunaPassport, admin redirect, usernames, safe-delete, built-in themes."""
 import os
 import ssl
 import tempfile

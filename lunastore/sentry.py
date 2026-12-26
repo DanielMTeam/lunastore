@@ -1,5 +1,3 @@
-"""Lazy, fork-safe Sentry/GlitchTip initialization."""
-
 import logging
 import os
 
@@ -9,10 +7,6 @@ _initialized = False
 
 
 def init_sentry() -> bool:
-    """Initialize Sentry SDK lazily when enabled and configured.
-
-    Returns True when initialized during this call or previously initialized.
-    """
     global _initialized
     if _initialized:
         return True

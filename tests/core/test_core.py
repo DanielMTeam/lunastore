@@ -1,4 +1,3 @@
-"""Consolidated core tests: sitemap/robots, TLS checks, tasks/worker, broadcast, GeoIP, CDN, rate limit, thumbnails, i18n."""
 import json
 import os
 import tempfile
@@ -517,7 +516,7 @@ class RateLimitMiddlewareTests(SimpleTestCase):
         local_cache.clear()
         middleware = RateLimitMiddleware(lambda request: HttpResponse("OK"))
         factory = RequestFactory()
-        # RATE_LIMIT_WINDOW is the request cap; RATE_LIMIT is the window duration in seconds.
+        # rate_limit_window = max requests, rate_limit = window in sec
         config = SimpleNamespace(RATE_LIMIT_WINDOW=3, RATE_LIMIT=35)
 
         with (

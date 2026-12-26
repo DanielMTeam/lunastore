@@ -1,4 +1,3 @@
-"""Consolidated ClickHouse analytics unit, buffering, flushing, config, and security tests."""
 from __future__ import annotations
 
 import concurrent.futures

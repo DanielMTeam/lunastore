@@ -1,4 +1,3 @@
-"""API V3 account, JWT, notifications, collections/likes, and reviews contract tests."""
 from unittest.mock import patch
 
 import jwt

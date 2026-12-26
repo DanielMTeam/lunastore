@@ -1,4 +1,3 @@
-"""Consolidated marketplace RBAC, TOCTOU, concurrency, security, and screenshot-form tests."""
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
