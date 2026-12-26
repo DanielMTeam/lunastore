@@ -1,0 +1,189 @@
+name: Deploy to Dev
+
+on:
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+    inputs:
+      reset_db:
+        description: "Drop & recreate dev PostgreSQL DB before startup and run reindex_search"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-deploy:
+    name: Build images & deploy to dev server
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository (with Git LFS and submodules)
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          submodules: recursive
+
+      - name: Set image metadata
+        run: |
+          REPO_LOWER="${GITHUB_REPOSITORY,,}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "LUNASTORE_IMAGE=ghcr.io/${REPO_LOWER}/lunastore" >> "$GITHUB_ENV"
+          echo "LUNASPIRE_IMAGE=ghcr.io/${REPO_LOWER}/lunaspire" >> "$GITHUB_ENV"
+          echo "IMAGE_TAG=dev" >> "$GITHUB_ENV"
+          echo "SHA_TAG=sha-${SHORT_SHA}" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push lunastore image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.LUNASTORE_IMAGE }}:${{ env.IMAGE_TAG }}
+            ${{ env.LUNASTORE_IMAGE }}:${{ env.SHA_TAG }}
+          cache-from: type=gha,scope=lunastore
+          cache-to: type=gha,mode=max,scope=lunastore
+
+      - name: Build and push lunaspire image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./lunaspire
+          push: true
+          tags: |
+            ${{ env.LUNASPIRE_IMAGE }}:${{ env.IMAGE_TAG }}
+            ${{ env.LUNASPIRE_IMAGE }}:${{ env.SHA_TAG }}
+          cache-from: type=gha,scope=lunaspire
+          cache-to: type=gha,mode=max,scope=lunaspire
+
+      - name: Deploy to dev server over SSH
+        env:
+          SSH_HOST: ${{ secrets.DEV_SSH_HOST }}
+          SSH_USER: ${{ secrets.DEV_SSH_USER }}
+          SSH_KEY: ${{ secrets.DEV_SSH_KEY }}
+          SSH_PORT: ${{ secrets.DEV_SSH_PORT || '22' }}
+          DEPLOY_DIR: ${{ vars.DEV_DEPLOY_DIR || '/opt/lunastore-dev' }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RESET_DB: ${{ inputs.reset_db || false }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${SSH_HOST}" ] || [ -z "${SSH_USER}" ] || [ -z "${SSH_KEY}" ]; then
+            echo "ERROR: Missing required secrets (DEV_SSH_HOST, DEV_SSH_USER, DEV_SSH_KEY)."
+            exit 1
+          fi
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "${SSH_KEY}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+
+          SSH_OPTS=(-i ~/.ssh/id_ed25519 -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new -o BatchMode=yes)
+          SCP_OPTS=(-i ~/.ssh/id_ed25519 -P "${SSH_PORT}" -o StrictHostKeyChecking=accept-new -o BatchMode=yes)
+
+          # Ensure target directories exist and copy compose/config files.
+          ssh "${SSH_OPTS[@]}" "${SSH_USER}@${SSH_HOST}" "mkdir -p '${DEPLOY_DIR}' '${DEPLOY_DIR}/clickhouse/config.d'"
+          scp "${SCP_OPTS[@]}" docker-compose.selfhost.yml "${SSH_USER}@${SSH_HOST}:${DEPLOY_DIR}/docker-compose.selfhost.yml"
+          if [ -f clickhouse/config.d/system_logs.xml ]; then
+            scp "${SCP_OPTS[@]}" clickhouse/config.d/system_logs.xml "${SSH_USER}@${SSH_HOST}:${DEPLOY_DIR}/clickhouse/config.d/system_logs.xml"
+          fi
+
+          # Verify required server-side files before logging in or pulling.
+          ssh "${SSH_OPTS[@]}" "${SSH_USER}@${SSH_HOST}" bash -s -- "${DEPLOY_DIR}" <<'CHECK_EOF'
+          set -euo pipefail
+          DEPLOY_DIR="$1"
+          cd "$DEPLOY_DIR"
+          if [ ! -f docker-compose.override.yml ]; then
+            echo "ERROR: ${DEPLOY_DIR}/docker-compose.override.yml not found."
+            exit 1
+          fi
+          if [ ! -f .env ]; then
+            echo "ERROR: ${DEPLOY_DIR}/.env not found."
+            exit 1
+          fi
+          CHECK_EOF
+
+          # Pass GHCR token via stdin so it never appears in process args or logs.
+          printf '%s' "${GHCR_TOKEN}" | ssh "${SSH_OPTS[@]}" "${SSH_USER}@${SSH_HOST}" \
+            "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
+
+          ssh "${SSH_OPTS[@]}" "${SSH_USER}@${SSH_HOST}" bash -s -- "${DEPLOY_DIR}" "${RESET_DB}" "${IMAGE_TAG}" <<'DEPLOY_EOF'
+          set -euo pipefail
+          DEPLOY_DIR="$1"
+          RESET_DB="$2"
+          IMAGE_TAG="$3"
+
+          cleanup() {
+            docker logout ghcr.io >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          cd "$DEPLOY_DIR"
+          COMPOSE="docker compose -f docker-compose.selfhost.yml -f docker-compose.override.yml"
+
+          export IMAGE_TAG
+          $COMPOSE pull
+
+          if [ "$RESET_DB" = "true" ]; then
+            read_env_var() {
+              key="$1"
+              default="$2"
+              val="$(grep -E "^[[:space:]]*${key}=" .env | tail -n 1 | cut -d '=' -f 2- || true)"
+              val="${val%$'\r'}"
+              val="${val#\"}"
+              val="${val%\"}"
+              val="${val#\'}"
+              val="${val%\'}"
+              if [ -z "$val" ]; then
+                printf '%s' "$default"
+              else
+                printf '%s' "$val"
+              fi
+            }
+
+            DB_NAME="$(read_env_var DB_NAME lunastore)"
+            DB_USER="$(read_env_var DB_USER postgres)"
+
+            if ! printf '%s' "$DB_NAME" | grep -Eq '^[a-zA-Z0-9_]+$'; then
+              echo "ERROR: Invalid DB_NAME value: '${DB_NAME}'"
+              exit 1
+            fi
+            if ! printf '%s' "$DB_USER" | grep -Eq '^[a-zA-Z0-9_]+$'; then
+              echo "ERROR: Invalid DB_USER value: '${DB_USER}'"
+              exit 1
+            fi
+
+            echo "Resetting dev PostgreSQL database '${DB_NAME}'..."
+            $COMPOSE stop lunastore lunastore-worker lunaspire || true
+            $COMPOSE up -d --wait db
+            $COMPOSE exec -T db psql -U "$DB_USER" -d postgres -v ON_ERROR_STOP=1 \
+              -c "DROP DATABASE IF EXISTS \"${DB_NAME}\" WITH (FORCE);" \
+              -c "CREATE DATABASE \"${DB_NAME}\";"
+
+            $COMPOSE up -d --no-build --remove-orphans --wait
+            echo "Running Meilisearch reindex..."
+            $COMPOSE exec -T lunastore python manage.py reindex_search
+          else
+            $COMPOSE up -d --no-build --remove-orphans
+          fi
+
+          docker image prune -f
+          DEPLOY_EOF
