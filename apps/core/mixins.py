@@ -1,3 +1,5 @@
+import time
+
 import jwt
 from django.conf import settings
 from django.core.cache import cache
@@ -61,7 +63,8 @@ class CDNTokenValidationMixin:
             "type": "cdn-info",
             "search_field": "id",
             "search_values": [str(file_id)],
-            "send": fields  # <-- dynamic parameter
+            "send": fields,  # <-- dynamic parameter
+            "exp": int(time.time()) + 60,
         }
         token = jwt.encode(
             payload,
