@@ -18,8 +18,11 @@ application = get_wsgi_application()
 if os.environ.get("_LUNASTORE_GUNICORN_PRELOAD") == "1":
     from django.urls import get_resolver
 
+    from lunastore.sentry import preload_sentry
+
     # warm up urlconf in master before gc.freeze() and fork()
     _ = get_resolver().url_patterns
+    preload_sentry()
 else:
     from lunastore.sentry import init_sentry
 
