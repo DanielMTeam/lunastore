@@ -136,8 +136,8 @@ services:
             redis:
                 condition: service_healthy
         volumes:
-            - ./lunaspire/public:/root/public
-            - /mnt/data/lunaspire/storage:/root/storage
+            - ./lunaspire/public:/app/public
+            - /mnt/data/lunaspire/storage:/app/storage
         ports:
             - "6080:8080"
         command: >
