@@ -2,6 +2,7 @@ FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV MALLOC_ARENA_MAX=2
 
 WORKDIR /app
 
@@ -26,4 +27,4 @@ ENV DJANGO_SETTINGS_MODULE=lunastore.settings
 
 EXPOSE 8000
 
-CMD ["gunicorn", "lunastore.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
+CMD ["gunicorn", "-c", "gunicorn.conf.py", "lunastore.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]

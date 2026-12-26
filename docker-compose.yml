@@ -23,9 +23,9 @@ x-lunastore-template: &lunastore_base
         - /opt/lunastore/certs:/app/certs:ro
     command: >
         sh -c "python manage.py collectstatic --noinput && (
-               DJANGO_ROOT_URLCONF=lunastore.urls_api      gunicorn lunastore.wsgi:application --bind 0.0.0.0:7088 --workers 5 &
-               DJANGO_ROOT_URLCONF=lunastore.urls_private  gunicorn lunastore.wsgi:application --bind 0.0.0.0:8088 --workers 5 &
-               DJANGO_ROOT_URLCONF=lunastore.urls          gunicorn lunastore.wsgi:application --bind 0.0.0.0:9088 --workers 5 &
+               DJANGO_ROOT_URLCONF=lunastore.urls_api      gunicorn -c gunicorn.conf.py lunastore.wsgi:application --bind 0.0.0.0:7088 --workers 5 &
+               DJANGO_ROOT_URLCONF=lunastore.urls_private  gunicorn -c gunicorn.conf.py lunastore.wsgi:application --bind 0.0.0.0:8088 --workers 5 &
+               DJANGO_ROOT_URLCONF=lunastore.urls          gunicorn -c gunicorn.conf.py lunastore.wsgi:application --bind 0.0.0.0:9088 --workers 5 &
                wait
                )"
     healthcheck:
@@ -181,7 +181,7 @@ services:
         volumes:
             - /opt/lunastore/media:/app/media
             - /opt/lunastore/certs:/app/certs:ro
-        command: python manage.py run_tasks_worker --continuous --interval 1.0
+        command: python manage.py run_tasks_worker --continuous --interval 1.0 --max-tasks 1000
 
 networks:
     storenetwork:

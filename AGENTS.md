@@ -75,6 +75,12 @@ The compatibility alias `/method/v2/` is mounted on all three services. The dedi
 - Meilisearch suggestion IDs are checked against current database visibility; displayed titles/usernames and media URLs come from the database, not stale index documents.
 - API V2 and V3 catalog searches use limit/offset pagination.
 
+### 9. Testing conventions
+- All tests live in the top-level `tests/` package organized by domain: `tests/marketplace/`, `tests/core/`, `tests/api/`, `tests/user/`, `tests/test_analytics.py`, `tests/test_terms.py`, and `tests/themes.test.cjs`. Do **not** place `test_*.py` files inside `apps/*/`.
+- Add new tests to the matching existing domain module instead of creating a new `test_*.py` file per feature or PR, and reuse shared helpers/bases in `tests/helpers.py`.
+- Avoid trivial tests (ORM field defaults, `__str__`, `@login_required`), brittle copy/CSS/whitespace assertions, source-file `read_text()` scraping, and mocking `cache.add` when the real test cache works. Use `SimpleTestCase` when no database access is needed and `subTest` for tabular cases.
+- Run JS tests with `npm test` (also enforced in CI).
+
 ---
 
 ## Useful commands (cheatsheet)

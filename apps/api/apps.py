@@ -7,4 +7,7 @@ class APIConfig(AppConfig):
     verbose_name = 'API'
 
     def ready(self):
-        from . import schema  # noqa: F401
+        from django.conf import settings
+
+        if "drf_spectacular" in settings.INSTALLED_APPS:
+            from . import schema  # noqa: F401
