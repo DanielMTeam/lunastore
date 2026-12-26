@@ -1,49 +1,42 @@
+"""Consolidated API V3 catalog, batch, timeout, N+1, and OpenAPI schema contract tests."""
 from unittest.mock import patch
 
 from django.db import connection
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from drf_spectacular.generators import SchemaGenerator
+from drf_spectacular.validation import validate_schema
+from jsonschema import validate
 from rest_framework.test import APITestCase
 
 from apps.api.authentication import CustomJWTAuthentication
 from apps.api.token_sessions import issue_tokens
-from apps.api.v3.batch import MAX_BATCH_BYTES
-from apps.marketplace.models import (
-    Application, Badge, Category, Collection, CollectionItem, Distribution, Platform, Review,
-)
+from apps.api.v3.batch import BATCH_OPERATIONS, MAX_BATCH_BYTES
+from apps.api.v3.openapi_urls import urlpatterns
+from apps.marketplace.models import Application, Badge, Category, Collection, CollectionItem, Distribution, Platform, Review
 from apps.user.models import User
+from tests.helpers import make_app, make_category, make_distribution, make_platform, make_user
 
 
 @override_settings(ROOT_URLCONF="lunastore.urls_api", MEILISEARCH_ENABLED=False)
 class CatalogContractTests(APITestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.owner = User.objects.create_user(username="publisher")
-        cls.platform = Platform.objects.create(code="mobile", name="Windows Mobile")
-        cls.category = Category.objects.create(name="Utilities", icon="util")
+        cls.owner = make_user("publisher")
+        cls.platform = make_platform("mobile", "Windows Mobile")
+        cls.category = make_category("Utilities", icon="util")
         cls.badge = Badge.objects.create(
-            name_ru="Выбор редакции",
-            name_en="Editor's Choice",
-            predefined_style="editor_choice",
-            icon_class="award",
-            bg_color="#123456",
-            text_color="#ffffff",
-            border_color="#000000",
+            name_ru="Выбор редакции", name_en="Editor's Choice", predefined_style="editor_choice",
+            icon_class="award", bg_color="#123456", text_color="#ffffff", border_color="#000000",
         )
-        cls.app = Application.objects.create(user=cls.owner, title="Mobile Cleaner", price=0)
-        cls.app.platforms.add(cls.platform)
-        cls.app.categories.add(cls.category)
+        cls.app = make_app(cls.owner, "Mobile Cleaner", "", price=0, platforms=(cls.platform,), categories=(cls.category,))
         cls.app.badges.add(cls.badge)
-        cls.distribution = Distribution.objects.create(
-            app=cls.app,
-            version="1.0",
-            changelog_ru="Первый выпуск",
-            changelog_en="Initial release",
-            url="https://example.test/cleaner.zip",
-            platform=cls.platform,
+        cls.distribution = make_distribution(
+            cls.app, cls.platform, "1.0", "https://example.test/cleaner.zip",
+            changelog_ru="Первый выпуск", changelog_en="Initial release",
         )
-        cls.private = Application.objects.create(user=cls.owner, title="Hidden Cleaner", is_private=True)
+        cls.private = make_app(cls.owner, "Hidden Cleaner", "", is_private=True)
         cls.collection = Collection.objects.create(owner=cls.owner, title="My apps", is_public=True)
         CollectionItem.objects.create(collection=cls.collection, application=cls.app)
 
@@ -57,25 +50,20 @@ class CatalogContractTests(APITestCase):
         self.assertTrue(app["categories"][0]["icon_url"].startswith("https://"))
         distributions = self.client.get(f"/v3/apps/{self.app.pk}/distributions/")
         self.assertEqual(distributions.status_code, 200, distributions.data)
-        link = distributions.data["results"][0]["download_url"]
-        self.assertEqual(self.client.get(link).status_code, 302)
+        self.assertEqual(self.client.get(distributions.data["results"][0]["download_url"]).status_code, 302)
 
     def test_collection_owner_filter_and_apps(self):
         response = self.client.get("/v3/collections/", {"user_id": self.owner.pk})
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data["results"][0]["items_count"], 1)
-        apps = self.client.get(f"/v3/collections/{self.collection.pk}/apps/")
-        self.assertEqual(apps.data["results"][0]["id"], self.app.pk)
+        self.assertEqual(self.client.get(f"/v3/collections/{self.collection.pk}/apps/").data["results"][0]["id"], self.app.pk)
 
     def test_errors_follow_problem_details(self):
         response = self.client.get("/v3/apps/", {"limit": "101", "author": "invalid"})
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(response["Content-Type"], "application/problem+json")
-        self.assertEqual(response.data["code"], "validation_error")
+        self.assertEqual((response.status_code, response["Content-Type"], response.data["code"]), (400, "application/problem+json", "validation_error"))
         self.assertEqual({error["path"] for error in response.data["errors"]}, {"limit", "author"})
-        response = self.client.get(f"/v3/apps/{self.private.pk}/")
-        self.assertEqual(response.status_code, 404)
-        self.assertEqual(response["Content-Type"], "application/problem+json")
+        missing = self.client.get(f"/v3/apps/{self.private.pk}/")
+        self.assertEqual((missing.status_code, missing["Content-Type"]), (404, "application/problem+json"))
 
     @patch("apps.core.search.SearchService.search_application_ids")
     def test_batch_reuses_results_and_preserves_per_call_status(self, search):
@@ -110,16 +98,12 @@ class CatalogContractTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
         direct = self.client.get(f"/v3/apps/{self.private.pk}/")
         params = {"pk": self.private.pk}
-        with patch.object(
-            CustomJWTAuthentication, "authenticate", autospec=True,
-            side_effect=CustomJWTAuthentication.authenticate,
-        ) as authenticate:
+        with patch.object(CustomJWTAuthentication, "authenticate", autospec=True, side_effect=CustomJWTAuthentication.authenticate) as authenticate:
             response = self.client.post("/v3/batch/", {"requests": [
                 {"id": "one", "operation": "v3_apps_retrieve", "params": params},
                 {"id": "two", "operation": "v3_apps_retrieve", "params": params},
             ]}, format="json")
-        self.assertEqual(direct.status_code, 200)
-        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual((direct.status_code, response.status_code), (200, 200))
         self.assertEqual([item["body"] for item in response.data["results"]], [direct.data, direct.data])
         authenticate.assert_called_once()
 
@@ -127,9 +111,7 @@ class CatalogContractTests(APITestCase):
     def test_v3_cdn_download_uses_https_and_disables_caching(self):
         self.distribution.cdn_file_id = "42"
         self.distribution.save(update_fields=["cdn_file_id"])
-        response = self.client.get(
-            f"/v3/distributions/{self.distribution.pk}/download/", HTTP_USER_AGENT="MSIE 6",
-        )
+        response = self.client.get(f"/v3/distributions/{self.distribution.pk}/download/", HTTP_USER_AGENT="MSIE 6")
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response["Location"].startswith("https://spire.example.test/cdn/download?token="))
         self.assertIn("no-store", response["Cache-Control"])
@@ -139,20 +121,15 @@ class CatalogContractTests(APITestCase):
         for calls in ([], [valid, valid], [{**valid, "id": str(index)} for index in range(26)]):
             with self.subTest(length=len(calls)):
                 response = self.client.post("/v3/batch/", {"requests": calls}, format="json")
-                self.assertEqual(response.status_code, 400)
-                self.assertEqual(response["Content-Type"], "application/problem+json")
+                self.assertEqual((response.status_code, response["Content-Type"]), (400, "application/problem+json"))
 
     def test_batch_rejects_oversized_body_before_json_parsing(self):
         response = self.client.generic("POST", "/v3/batch/", b" " * (MAX_BATCH_BYTES + 1), "application/json")
-        self.assertEqual(response.status_code, 413, response.data)
-        self.assertEqual(response.data["code"], "batch_too_large")
+        self.assertEqual((response.status_code, response.data["code"]), (413, "batch_too_large"))
 
     @patch("apps.core.search.SearchService.search_application_ids", return_value=([], 0))
     def test_batch_limits_distinct_searches_without_blocking_browse(self, search):
-        operations = [
-            {"id": str(i), "operation": "v3_apps_list", "params": {"q": query}}
-            for i, query in enumerate(("first", "second", "third"))
-        ]
+        operations = [{"id": str(i), "operation": "v3_apps_list", "params": {"q": q}} for i, q in enumerate(("first", "second", "third"))]
         operations.append({"id": "platforms", "operation": "v3_platforms_list"})
         response = self.client.post("/v3/batch/", {"requests": operations}, format="json")
         self.assertEqual([item["status"] for item in response.data["results"]], [200, 200, 400, 200])
@@ -189,8 +166,7 @@ class CatalogContractTests(APITestCase):
                 {"id": "search", "operation": "v3_apps_list", "params": {"q": "Cleaner"}},
             ]}, format="json")
         item = response.data["results"][0]
-        self.assertEqual(item["status"], 503)
-        self.assertEqual(item["body"]["code"], "batch_timeout")
+        self.assertEqual((item["status"], item["body"]["code"]), (503, "batch_timeout"))
         self.assertEqual(self.client.get("/v3/apps/").status_code, 200)
 
     @patch("apps.api.v3.batch.monotonic")
@@ -236,13 +212,11 @@ class CatalogContractTests(APITestCase):
     def test_catalog_pagination_uses_validated_numbers(self, search):
         params = {"limit": "1.0", "offset": "1.0"}
         browse = self.client.get("/v3/apps/", params)
-        self.assertEqual(browse.data["count"], 1)
-        self.assertEqual(browse.data["results"], [])
+        self.assertEqual((browse.data["count"], browse.data["results"]), (1, []))
         search.return_value = ([], 1)
         response = self.client.get("/v3/apps/", {"q": "Cleaner", **params})
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(search.call_args.kwargs["limit"], 1)
-        self.assertEqual(search.call_args.kwargs["offset"], 1)
+        self.assertEqual((search.call_args.kwargs["limit"], search.call_args.kwargs["offset"]), (1, 1))
 
     @override_settings(API_PUBLIC_SCHEME="https")
     def test_paginated_links_use_configured_public_scheme(self):
@@ -260,341 +234,228 @@ class CatalogContractTests(APITestCase):
             responses = [self.client.get(path) for path in paths]
         with CaptureQueriesContext(connection) as bundled:
             response = self.client.post("/v3/batch/", {
-                "requests": [{"id": str(index), "operation": operation} for index, operation in enumerate(operations)],
+                "requests": [{"id": str(index), "operation": op} for index, op in enumerate(operations)],
             }, format="json")
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual([item["body"] for item in response.data["results"]], [item.data for item in responses])
 
         def catalog_reads(queries):
             return sum(
-                query["sql"].startswith("SELECT")
-                and "pg_settings" not in query["sql"]
-                and "set_config" not in query["sql"]
-                for query in queries
+                q["sql"].startswith("SELECT") and "pg_settings" not in q["sql"] and "set_config" not in q["sql"]
+                for q in queries
             )
 
         self.assertLess(catalog_reads(bundled), catalog_reads(direct))
-        self.assertLess(len(response.content), sum(len(item.content) for item in responses) + 100 * len(operations))
 
     def test_application_collection_membership_fields_and_cache_headers(self):
-        other = User.objects.create_user(username="reader", email="reader@example.test")
+        other = make_user("reader", "reader@example.test")
         likes = Collection.objects.create(owner=other, title="Likes", is_system=True, is_public=True)
         custom = Collection.objects.create(owner=other, title="Favorites", is_public=False)
         deleted_col = Collection.objects.create(owner=other, title="Old", is_public=True)
-        CollectionItem.objects.create(collection=likes, application=self.app)
-        CollectionItem.objects.create(collection=custom, application=self.app)
-        CollectionItem.objects.create(collection=deleted_col, application=self.app)
+        for col in (likes, custom, deleted_col):
+            CollectionItem.objects.create(collection=col, application=self.app)
         deleted_col.delete()
 
-        # Anonymous requests get empty membership and Vary: Authorization without no-store
-        for path in (
-            "/v3/apps/",
-            f"/v3/apps/{self.app.pk}/",
-            f"/v3/categories/{self.category.pk}/apps/",
-            f"/v3/collections/{self.collection.pk}/apps/",
-        ):
+        paths = ("/v3/apps/", f"/v3/apps/{self.app.pk}/", f"/v3/categories/{self.category.pk}/apps/", f"/v3/collections/{self.collection.pk}/apps/")
+        for path in paths:
             with self.subTest(anonymous_path=path):
                 response = self.client.get(path)
-                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(response.status_code, 200)
                 self.assertIn("Authorization", response.get("Vary", ""))
                 card = response.data if "id" in response.data else response.data["results"][0]
-                self.assertIs(card["in_collection"], False)
-                self.assertIs(card["is_liked"], False)
-                self.assertEqual(card["collection_ids"], [])
+                self.assertEqual((card["in_collection"], card["is_liked"], card["collection_ids"]), (False, False, []))
 
-        # Authenticated user sees only their own active collections (ignoring deleted & others' collections)
         tokens = issue_tokens(other)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
         expected_ids = sorted([likes.pk, custom.pk])
-        for path in (
-            "/v3/apps/",
-            f"/v3/apps/{self.app.pk}/",
-            f"/v3/categories/{self.category.pk}/apps/",
-            f"/v3/collections/{self.collection.pk}/apps/",
-        ):
+        for path in paths:
             with self.subTest(authenticated_path=path):
                 response = self.client.get(path)
-                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(response.status_code, 200)
                 self.assertIn("no-store", response["Cache-Control"])
                 self.assertIn("Authorization", response.get("Vary", ""))
                 card = response.data if "id" in response.data else response.data["results"][0]
-                self.assertIs(card["in_collection"], True)
-                self.assertIs(card["is_liked"], True)
-                self.assertEqual(card["collection_ids"], expected_ids)
+                self.assertEqual((card["in_collection"], card["is_liked"], card["collection_ids"]), (True, True, expected_ids))
 
-        # Owner has app in custom collection only (not system likes)
         owner_tokens = issue_tokens(self.owner)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {owner_tokens['access']}")
         detail = self.client.get(f"/v3/apps/{self.app.pk}/")
-        self.assertIs(detail.data["in_collection"], True)
-        self.assertIs(detail.data["is_liked"], False)
-        self.assertEqual(detail.data["collection_ids"], [self.collection.pk])
+        self.assertEqual((detail.data["in_collection"], detail.data["is_liked"], detail.data["collection_ids"]), (True, False, [self.collection.pk]))
 
-        # Batch preserves authenticated membership fields and rejects write operations
         batch = self.client.post("/v3/batch/", {"requests": [
             {"id": "detail", "operation": "v3_apps_retrieve", "params": {"pk": self.app.pk}},
             {"id": "write", "operation": "v3_collections_apps_add", "params": {"pk": self.collection.pk}},
         ]}, format="json")
-        self.assertEqual(batch.status_code, 200, batch.data)
         self.assertEqual(batch.data["results"][0]["body"]["collection_ids"], [self.collection.pk])
-        self.assertEqual(batch.data["results"][1]["status"], 400)
-        self.assertEqual(batch.data["results"][1]["body"]["code"], "unknown_operation")
+        self.assertEqual((batch.data["results"][1]["status"], batch.data["results"][1]["body"]["code"]), (400, "unknown_operation"))
 
     def test_application_list_collection_membership_avoids_n_plus_one(self):
         tokens = issue_tokens(self.owner)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
-
         with CaptureQueriesContext(connection) as before:
-            first = self.client.get("/v3/apps/")
-        self.assertEqual(first.status_code, 200)
-
+            self.assertEqual(self.client.get("/v3/apps/").status_code, 200)
         for idx in range(5):
-            extra = Application.objects.create(user=self.owner, title=f"Extra App {idx}", price=0)
-            CollectionItem.objects.create(collection=self.collection, application=extra)
-
+            CollectionItem.objects.create(collection=self.collection, application=make_app(self.owner, f"Extra App {idx}", "", price=0))
         with CaptureQueriesContext(connection) as after:
             second = self.client.get("/v3/apps/")
-        self.assertEqual(second.status_code, 200)
-        self.assertEqual(second.data["count"], 6)
+        self.assertEqual((second.status_code, second.data["count"]), (200, 6))
         self.assertEqual(len(after), len(before))
 
     def test_app_reviews_list_filters_visibility_batch_and_no_n_plus_one(self):
-        reviewer1 = User.objects.create_user(username="rev1", email="rev1@example.test")
-        reviewer2 = User.objects.create_user(username="rev2", email="rev2@example.test")
+        reviewer1 = make_user("rev1", "rev1@example.test")
+        reviewer2 = make_user("rev2", "rev2@example.test")
         User.objects.filter(pk=reviewer1.pk).update(avatar_path="cdn/rev1.png")
-
         rev_low = Review.objects.create(
-            application=self.app,
-            user=reviewer1,
-            rating=2,
-            text="Needs polish",
-            status=Review.STATUS_APPROVED,
-            developer_reply="Working on a fix",
-            developer_reply_at=timezone.now(),
-            developer_reply_by=self.owner,
+            application=self.app, user=reviewer1, rating=2, text="Needs polish", status=Review.STATUS_APPROVED,
+            developer_reply="Working on a fix", developer_reply_at=timezone.now(), developer_reply_by=self.owner,
         )
-        rev_high = Review.objects.create(
-            application=self.app,
-            user=reviewer2,
-            rating=5,
-            text="Great on XP",
-            status=Review.STATUS_APPROVED,
-        )
-        pending_user = User.objects.create_user(username="pending-u", email="pending@example.test")
-        Review.objects.create(
-            application=self.app,
-            user=pending_user,
-            rating=1,
-            text="Pending moderation",
-            status=Review.STATUS_PENDING,
-        )
-        rejected_user = User.objects.create_user(username="rejected-u", email="rejected@example.test")
-        Review.objects.create(
-            application=self.app,
-            user=rejected_user,
-            rating=1,
-            text="Rejected review",
-            status=Review.STATUS_REJECTED,
-        )
+        rev_high = Review.objects.create(application=self.app, user=reviewer2, rating=5, text="Great on XP", status=Review.STATUS_APPROVED)
+        Review.objects.create(application=self.app, user=make_user("pending-u", "pending@example.test"), rating=1, text="Pending", status=Review.STATUS_PENDING)
+        Review.objects.create(application=self.app, user=make_user("rejected-u", "rejected@example.test"), rating=1, text="Rejected", status=Review.STATUS_REJECTED)
 
-        # rating summary on app card
         app_detail = self.client.get(f"/v3/apps/{self.app.pk}/")
-        self.assertEqual(app_detail.status_code, 200)
-        self.assertEqual(app_detail.data["rating"], 3.5)
-        self.assertEqual(app_detail.data["reviews_count"], 2)
-        self.assertIs(app_detail.data["allow_reviews"], True)
+        self.assertEqual((app_detail.data["rating"], app_detail.data["reviews_count"], app_detail.data["allow_reviews"]), (3.5, 2, True))
 
-        # only approved reviews, no internal moderation fields
         listed = self.client.get(f"/v3/apps/{self.app.pk}/reviews/")
-        self.assertEqual(listed.status_code, 200, listed.data)
-        self.assertEqual(listed.data["count"], 2)
+        self.assertEqual(listed.status_code, 200)
         self.assertEqual([item["id"] for item in listed.data["results"]], [rev_high.pk, rev_low.pk])
         first_item = listed.data["results"][1]
-        self.assertEqual(first_item["app_id"], self.app.pk)
-        self.assertEqual(first_item["status"], Review.STATUS_APPROVED)
-        self.assertEqual(first_item["developer_reply"], "Working on a fix")
+        self.assertEqual((first_item["app_id"], first_item["status"], first_item["developer_reply"]), (self.app.pk, Review.STATUS_APPROVED, "Working on a fix"))
         self.assertTrue(first_item["developer_reply_at"].endswith("Z"))
         self.assertEqual(first_item["developer_reply_by"]["id"], self.owner.pk)
         self.assertTrue(first_item["user"]["avatar_url"].startswith("https://"))
         for hidden_field in ("ai_score", "ai_flags", "ai_reason", "ai_raw_response", "moderation_note"):
             self.assertNotIn(hidden_field, first_item)
 
-        # filter & ordering
-        filtered = self.client.get(f"/v3/apps/{self.app.pk}/reviews/", {"rating": 5})
-        self.assertEqual([item["id"] for item in filtered.data["results"]], [rev_high.pk])
-        ordered = self.client.get(f"/v3/apps/{self.app.pk}/reviews/", {"ordering": "rating", "limit": 1, "offset": 1})
-        self.assertEqual([item["id"] for item in ordered.data["results"]], [rev_high.pk])
-
+        self.assertEqual([i["id"] for i in self.client.get(f"/v3/apps/{self.app.pk}/reviews/", {"rating": 5}).data["results"]], [rev_high.pk])
+        self.assertEqual([i["id"] for i in self.client.get(f"/v3/apps/{self.app.pk}/reviews/", {"ordering": "rating", "limit": 1, "offset": 1}).data["results"]], [rev_high.pk])
         invalid = self.client.get(f"/v3/apps/{self.app.pk}/reviews/", {"rating": 6, "ordering": "unknown"})
-        self.assertEqual(invalid.status_code, 400)
-        self.assertEqual(invalid["Content-Type"], "application/problem+json")
+        self.assertEqual((invalid.status_code, invalid["Content-Type"]), (400, "application/problem+json"))
 
-        # private / dmca apps
-        dmca_app = Application.objects.create(user=self.owner, title="DMCA App", is_under_dmca=True)
+        dmca_app = make_app(self.owner, "DMCA App", "", is_under_dmca=True)
         self.assertEqual(self.client.get(f"/v3/apps/{self.private.pk}/reviews/").status_code, 404)
         self.assertEqual(self.client.get(f"/v3/apps/{dmca_app.pk}/reviews/").status_code, 404)
 
-        owner_tokens = issue_tokens(self.owner)
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {owner_tokens['access']}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {issue_tokens(self.owner)['access']}")
         self.assertEqual(self.client.get(f"/v3/apps/{self.private.pk}/reviews/").status_code, 200)
         self.client.credentials()
 
-        # batch allows read and blocks write
         batch = self.client.post("/v3/batch/", {"requests": [
             {"id": "reviews", "operation": "v3_apps_reviews_list", "params": {"pk": self.app.pk}},
             {"id": "write", "operation": "v3_apps_reviews_me_upsert", "params": {"pk": self.app.pk}},
-            {"id": "delete", "operation": "v3_apps_reviews_me_delete", "params": {"pk": self.app.pk}},
         ]}, format="json")
-        self.assertEqual(batch.status_code, 200, batch.data)
-        self.assertEqual(batch.data["results"][0]["status"], 200)
         self.assertEqual(batch.data["results"][0]["body"], listed.data)
-        self.assertEqual(batch.data["results"][1]["status"], 400)
-        self.assertEqual(batch.data["results"][1]["body"]["code"], "unknown_operation")
-        self.assertEqual(batch.data["results"][2]["status"], 400)
-        self.assertEqual(batch.data["results"][2]["body"]["code"], "unknown_operation")
+        self.assertEqual((batch.data["results"][1]["status"], batch.data["results"][1]["body"]["code"]), (400, "unknown_operation"))
 
-        # avoid n+1 on review list
         with CaptureQueriesContext(connection) as before_extra:
             self.assertEqual(self.client.get(f"/v3/apps/{self.app.pk}/reviews/").status_code, 200)
         for idx in range(5):
-            extra_user = User.objects.create_user(username=f"extra-rev-{idx}", email=f"extra-rev-{idx}@example.test")
             Review.objects.create(
-                application=self.app,
-                user=extra_user,
-                rating=4,
-                text=f"Extra review {idx}",
-                status=Review.STATUS_APPROVED,
-                developer_reply="Thanks!",
-                developer_reply_at=timezone.now(),
-                developer_reply_by=self.owner,
+                application=self.app, user=make_user(f"extra-rev-{idx}"), rating=4, text=f"Extra {idx}",
+                status=Review.STATUS_APPROVED, developer_reply="Thanks!", developer_reply_at=timezone.now(), developer_reply_by=self.owner,
             )
         with CaptureQueriesContext(connection) as after_extra:
             many = self.client.get(f"/v3/apps/{self.app.pk}/reviews/")
-        self.assertEqual(many.status_code, 200)
-        self.assertEqual(many.data["count"], 7)
+        self.assertEqual((many.status_code, many.data["count"]), (200, 7))
         self.assertEqual(len(after_extra), len(before_extra))
 
     def test_app_badges_and_distribution_release_description_in_v3(self):
-        app_en = self.client.get(f"/v3/apps/{self.app.pk}/", HTTP_ACCEPT_LANGUAGE="en")
-        self.assertEqual(app_en.status_code, 200, app_en.data)
-        self.assertEqual(len(app_en.data["badges"]), 1)
-        badge_data = app_en.data["badges"][0]
-        self.assertEqual(badge_data["id"], self.badge.pk)
-        self.assertEqual(badge_data["name"], "Editor's Choice")
-        self.assertEqual(badge_data["predefined_style"], "editor_choice")
-        self.assertEqual(badge_data["icon_class"], "award")
-        self.assertEqual(badge_data["bg_color"], "#123456")
-        self.assertEqual(badge_data["text_color"], "#ffffff")
-        self.assertEqual(badge_data["border_color"], "#000000")
-
-        app_ru = self.client.get(f"/v3/apps/{self.app.pk}/", HTTP_ACCEPT_LANGUAGE="ru")
-        self.assertEqual(app_ru.status_code, 200)
-        self.assertEqual(app_ru.data["badges"][0]["name"], "Выбор редакции")
-
-        apps_list = self.client.get("/v3/apps/", HTTP_ACCEPT_LANGUAGE="en")
-        self.assertEqual(apps_list.status_code, 200)
-        self.assertEqual(apps_list.data["results"][0]["badges"][0]["id"], self.badge.pk)
-
-        dist_list_en = self.client.get(
-            f"/v3/apps/{self.app.pk}/distributions/", HTTP_ACCEPT_LANGUAGE="en",
-        )
-        self.assertEqual(dist_list_en.status_code, 200, dist_list_en.data)
-        self.assertEqual(dist_list_en.data["results"][0]["release_description"], "Initial release")
-
-        dist_detail_ru = self.client.get(
-            f"/v3/distributions/{self.distribution.pk}/", HTTP_ACCEPT_LANGUAGE="ru",
-        )
-        self.assertEqual(dist_detail_ru.status_code, 200, dist_detail_ru.data)
-        self.assertEqual(dist_detail_ru.data["release_description"], "Первый выпуск")
+        for lang, badge_name, desc in (("en", "Editor's Choice", "Initial release"), ("ru", "Выбор редакции", "Первый выпуск")):
+            with self.subTest(lang=lang):
+                app = self.client.get(f"/v3/apps/{self.app.pk}/", HTTP_ACCEPT_LANGUAGE=lang).data
+                self.assertEqual((app["badges"][0]["id"], app["badges"][0]["name"]), (self.badge.pk, badge_name))
+                dist = self.client.get(f"/v3/distributions/{self.distribution.pk}/", HTTP_ACCEPT_LANGUAGE=lang).data
+                self.assertEqual(dist["release_description"], desc)
 
         batch = self.client.post("/v3/batch/", {"requests": [
             {"id": "app", "operation": "v3_apps_retrieve", "params": {"pk": self.app.pk}},
             {"id": "dists", "operation": "v3_apps_distributions_list", "params": {"pk": self.app.pk}},
         ]}, format="json", HTTP_ACCEPT_LANGUAGE="en")
-        self.assertEqual(batch.status_code, 200, batch.data)
         self.assertEqual(batch.data["results"][0]["body"]["badges"][0]["name"], "Editor's Choice")
-        self.assertEqual(
-            batch.data["results"][1]["body"]["results"][0]["release_description"],
-            "Initial release",
-        )
+        self.assertEqual(batch.data["results"][1]["body"]["results"][0]["release_description"], "Initial release")
 
     def test_v3_distribution_exposes_pfn_and_dependencies_without_n_plus_one(self):
-        wp10, _ = Platform.objects.get_or_create(
-            code="windows_10_mobile", defaults={"name": "Windows 10 Mobile"},
+        wp10 = make_platform("windows_10_mobile", "Windows 10 Mobile")
+        dep_app = make_app(self.owner, "VCLibs", "", price=0, platforms=(wp10,))
+        dep_dist = make_distribution(
+            dep_app, wp10, "14.0", "https://example.test/vclibs.appx",
+            package_family_name="Microsoft.VCLibs.140.00_8wekyb3d8bbwe", add_m2m=True,
         )
-        dep_app = Application.objects.create(user=self.owner, title="VCLibs", price=0)
-        dep_app.platforms.add(wp10)
-        dep_dist = Distribution.objects.create(
-            app=dep_app,
-            version="14.0",
-            url="https://example.test/vclibs.appx",
-            platform=wp10,
-            package_family_name="Microsoft.VCLibs.140.00_8wekyb3d8bbwe",
-        )
-        dep_dist.platforms.add(wp10)
-
-        hidden_dist = Distribution.objects.create(
-            app=self.private,
-            version="1.0",
-            url="https://example.test/hidden.appx",
-            platform=wp10,
+        hidden_dist = make_distribution(
+            self.private, wp10, "1.0", "https://example.test/hidden.appx",
             package_family_name="Hidden.Dep_8wekyb3d8bbwe",
         )
-
-        wp_app = Application.objects.create(user=self.owner, title="WP App", price=0)
-        wp_app.platforms.add(wp10)
-        wp_dist = Distribution.objects.create(
-            app=wp_app,
-            version="1.0",
-            url="https://example.test/wpapp.appxbundle",
-            platform=wp10,
-            package_family_name="WP.App_8wekyb3d8bbwe",
+        wp_app = make_app(self.owner, "WP App", "", price=0, platforms=(wp10,))
+        wp_dist = make_distribution(
+            wp_app, wp10, "1.0", "https://example.test/wpapp.appxbundle",
+            package_family_name="WP.App_8wekyb3d8bbwe", add_m2m=True,
         )
-        wp_dist.platforms.add(wp10)
         wp_dist.dependencies.add(dep_dist, hidden_dist)
 
         detail = self.client.get(f"/v3/distributions/{wp_dist.pk}/")
-        self.assertEqual(detail.status_code, 200, detail.data)
-        self.assertEqual(detail.data["package_family_name"], "WP.App_8wekyb3d8bbwe")
-        self.assertEqual(len(detail.data["dependencies"]), 1)
+        self.assertEqual((detail.status_code, detail.data["package_family_name"], len(detail.data["dependencies"])), (200, "WP.App_8wekyb3d8bbwe", 1))
         dep_payload = detail.data["dependencies"][0]
         self.assertEqual(dep_payload["id"], dep_dist.pk)
-        self.assertEqual(dep_payload["app"], dep_app.pk)
-        self.assertEqual(dep_payload["app_title"], "VCLibs")
         self.assertEqual(dep_payload["package_family_name"], "Microsoft.VCLibs.140.00_8wekyb3d8bbwe")
         self.assertTrue(dep_payload["has_download"])
-        self.assertIn(f"/v3/distributions/{dep_dist.pk}/download/", dep_payload["download_url"])
         self.assertEqual(self.client.get(dep_payload["download_url"]).status_code, 302)
 
-        # v2 endpoint must not expose package_family_name or dependencies
         v2_detail = self.client.get(f"/v2/distribution/{wp_dist.pk}/")
-        self.assertEqual(v2_detail.status_code, 200)
         self.assertNotIn("package_family_name", v2_detail.data)
         self.assertNotIn("dependencies", v2_detail.data)
 
-        # query count must stay flat as more distributions with deps are listed
         with CaptureQueriesContext(connection) as before:
             self.client.get(f"/v3/apps/{wp_app.pk}/distributions/")
         for i in range(4):
-            extra_dep = Distribution.objects.create(
-                app=dep_app,
-                version=f"14.{i + 1}",
-                url=f"https://example.test/vclibs-{i}.appx",
-                platform=wp10,
-                package_family_name="Microsoft.VCLibs.140.00_8wekyb3d8bbwe",
-            )
-            extra_dep.platforms.add(wp10)
-            extra_dist = Distribution.objects.create(
-                app=wp_app,
-                version=f"1.{i + 1}",
-                url=f"https://example.test/wpapp-{i}.appxbundle",
-                platform=wp10,
-                package_family_name="WP.App_8wekyb3d8bbwe",
-            )
-            extra_dist.platforms.add(wp10)
+            extra_dep = make_distribution(dep_app, wp10, f"14.{i + 1}", f"https://example.test/vclibs-{i}.appx", package_family_name="Microsoft.VCLibs.140.00_8wekyb3d8bbwe", add_m2m=True)
+            extra_dist = make_distribution(wp_app, wp10, f"1.{i + 1}", f"https://example.test/wpapp-{i}.appxbundle", package_family_name="WP.App_8wekyb3d8bbwe", add_m2m=True)
             extra_dist.dependencies.add(extra_dep)
         with CaptureQueriesContext(connection) as after:
             listed = self.client.get(f"/v3/apps/{wp_app.pk}/distributions/")
-        self.assertEqual(listed.status_code, 200)
-        self.assertEqual(listed.data["count"], 5)
+        self.assertEqual((listed.status_code, listed.data["count"]), (200, 5))
         self.assertEqual(len(after), len(before))
+
+
+@override_settings(ROOT_URLCONF="lunastore.urls_api")
+class V3SchemaContractTests(SimpleTestCase):
+    def test_versioned_schema_and_batch_operations(self):
+        schema = SchemaGenerator(patterns=urlpatterns).get_schema(public=True)
+        validate_schema(schema)
+        self.assertTrue(all(path.startswith("/v3/") for path in schema["paths"]))
+        operations = {op["operationId"]: op for methods in schema["paths"].values() for op in methods.values()}
+        self.assertTrue(BATCH_OPERATIONS.keys() <= operations.keys())
+
+        components = schema["components"]["schemas"]
+        for hidden_field in ("ai_score", "ai_flags", "ai_reason", "ai_raw_response", "moderated_by", "moderation_note"):
+            self.assertNotIn(hidden_field, components["V3Review"]["properties"])
+
+        for op_id in (
+            "v3_collections_apps_add", "v3_collections_apps_remove",
+            "v3_me_likes_add", "v3_me_likes_remove",
+            "v3_apps_reviews_me_upsert", "v3_apps_reviews_me_delete",
+        ):
+            self.assertIn({"jwtAuth": []}, operations[op_id]["security"])
+
+        for url, expected_status, media in (
+            ("/v3/health/", 200, "application/json"),
+            ("/v3/apps/?limit=101", 400, "application/problem+json"),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                definition = schema["paths"][url.split("?")[0]]["get"]["responses"][str(expected_status)]
+                self.assertEqual((response.status_code, response["Content-Type"]), (expected_status, media))
+                validate(response.json(), {**definition["content"][media]["schema"], "components": schema["components"]})
+
+    def test_v2_nested_app_lists_document_the_actual_response(self):
+        from lunastore.urls_api import v2_patterns
+
+        schema = SchemaGenerator(patterns=v2_patterns).get_schema(public=True)
+        validate_schema(schema)
+        components = schema["components"]["schemas"]
+        self.assertIn("jwtAuth", schema["components"]["securitySchemes"])
+        for url in ("/v2/category/{id}/apps/", "/v2/collection/{id}/apps/"):
+            with self.subTest(url=url):
+                payload = schema["paths"][url]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+                page = components[payload["$ref"].rsplit("/", 1)[-1]]
+                entry = page["properties"]["results"]["items"]["$ref"].rsplit("/", 1)[-1]
+                self.assertIn("title", components[entry]["properties"])

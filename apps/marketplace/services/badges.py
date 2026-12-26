@@ -17,9 +17,19 @@ from django.conf import settings
 from django.core.cache import cache
 from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 
-from apps.marketplace.services.wp_manifest import normalize_spire_url
-
 logger = logging.getLogger(__name__)
+
+
+def normalize_spire_url(raw_url: str | None = None) -> str:
+    url = (raw_url or getattr(settings, "LUNASPIRE_URL", "") or "").strip()
+    if not url:
+        return ""
+    if url.startswith("//"):
+        url = f"https:{url}"
+    elif not url.startswith(("http://", "https://")):
+        url = f"https://{url}"
+    return url.rstrip("/")
+
 
 RENDERER_VERSION = "v2"
 BADGE_HEIGHT = 80

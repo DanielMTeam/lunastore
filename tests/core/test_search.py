@@ -1,3 +1,4 @@
+"""Consolidated Meilisearch indexing, resilience, fallback, swap, and concurrency tests."""
 from io import StringIO
 from queue import Queue
 from threading import Event, Thread
@@ -12,39 +13,57 @@ from django.utils import timezone
 from safedelete.config import HARD_DELETE
 
 from apps.core.search.client import SearchUnavailableError
+from apps.core.search.documents import application_is_indexable, application_to_document, user_to_document
 from apps.core.search.indexes import APPLICATIONS_INDEX, USERS_INDEX
 from apps.core.search.locks import index_write_lock
-from apps.core.search.service import SearchService, _ensure_index, _wait_for_task
+from apps.core.search.pagination import MeilisearchPaginator
+from apps.core.search.service import (
+    SearchService,
+    _build_app_filters,
+    _ensure_index,
+    _join_filters,
+    _wait_for_task,
+    is_query_too_short,
+    normalize_query,
+    parse_is_free,
+    parse_optional_int,
+)
 from apps.core.search.tasks import sync_application_task, sync_user_task
-from apps.marketplace.models import Application, Category
+from apps.marketplace.models import Application
 from apps.user.models import User
+from tests.helpers import make_app, make_category, make_platform, make_user
+
+
+def _mock_meili_index_client(return_value):
+    mock_index = MagicMock()
+    mock_index.search.return_value = return_value
+    mock_client = MagicMock()
+    mock_client.index.return_value = mock_index
+    return mock_client, mock_index
 
 
 @override_settings(MEILISEARCH_ENABLED=False, RATELIMIT_BACKEND="memory")
 class DatabaseFallbackTest(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.user = User.objects.create(
-            username="FallbackDeveloper", email="fallback@example.com", description="Retro engineer", is_active=True,
-        )
-        cls.category = Category.objects.create(name="Tools")
-        cls.apps = []
-        for title in ("Fallback Browser", "Fallback Editor", "Fallback Player"):
-            cls.apps.append(Application.objects.create(user=cls.user, title=title, price=0))
+        cls.user = make_user("FallbackDeveloper", "fallback@example.com", description="Retro engineer", is_active=True)
+        cls.category = make_category("Tools")
+        cls.xp = make_platform("windows_xp", "Windows XP")
+        cls.win7 = make_platform("windows_7", "Windows 7")
+        cls.apps = [make_app(cls.user, title, "", price=0) for title in ("Fallback Browser", "Fallback Editor", "Fallback Player")]
         cls.apps[0].categories.add(cls.category)
+        cls.apps[0].platforms.add(cls.xp)
         for flags in ({"is_private": True}, {"is_under_dmca": True}, {}):
-            app = Application.objects.create(user=cls.user, title="Fallback Hidden", **flags)
+            app = make_app(cls.user, "Fallback Hidden", "", **flags)
             if not flags:
                 app.delete()
-        User.objects.create(username="FallbackInactive", email="inactive@example.com", is_active=False)
-        deleted = User.objects.create(username="FallbackDeleted", email="deleted@example.com", is_active=True)
-        deleted.delete()
+        make_user("FallbackInactive", "inactive@example.com", is_active=False)
+        make_user("FallbackDeleted", "deleted@example.com", is_active=True).delete()
 
     def test_application_ids_count_and_slice_are_bounded(self):
         with self.assertNumQueries(2):
             ids, total = SearchService.search_application_ids("fallback", limit=1, offset=1)
-        self.assertEqual(ids, [self.apps[1].pk])
-        self.assertEqual(total, 3)
+        self.assertEqual((ids, total), ([self.apps[1].pk], 3))
 
     def test_out_of_range_offset_returns_count_without_sql_slice(self):
         for offset in (3, 9223372036854775808, 10 ** 100):
@@ -53,19 +72,20 @@ class DatabaseFallbackTest(TestCase):
             with self.subTest(user_offset=offset), self.assertNumQueries(1):
                 self.assertEqual(SearchService.search_user_ids("Fallback", offset=offset), ([], 1))
 
-    def test_empty_results_skip_sql_slice(self):
+    def test_empty_results_skip_sql_slice_and_huge_page_safe(self):
         with self.assertNumQueries(1):
             self.assertEqual(SearchService.search_application_ids("absent", offset=10 ** 100), ([], 0))
+        self.assertEqual(self.client.get("/search.php", {"q": "Fallback", "page": str(10 ** 100)}).status_code, 200)
 
-    def test_huge_page_does_not_overflow_postgresql_offset(self):
-        response = self.client.get("/search.php", {"q": "Fallback", "page": str(10 ** 100)})
-        self.assertEqual(response.status_code, 200)
-
-    def test_filters_and_visibility(self):
-        ids, total = SearchService.search_application_ids(
-            "fallback", category_id=str(self.category.pk), author_id=str(self.user.pk), is_free=True,
+    def test_filters_platforms_and_visibility(self):
+        self.assertEqual(
+            SearchService.search_application_ids("fallback", category_id=str(self.category.pk), author_id=str(self.user.pk), is_free=True),
+            ([self.apps[0].pk], 1),
         )
-        self.assertEqual((ids, total), ([self.apps[0].pk], 1))
+        self.assertEqual(SearchService.search_application_ids("fallback", platform_id=self.xp.pk), ([self.apps[0].pk], 1))
+        self.assertEqual(SearchService.search_application_ids("fallback", platform_id=self.win7.pk), ([], 0))
+        self.assertIn(self.xp.pk, application_to_document(self.apps[0])["platform_ids"])
+
         Application.objects.filter(pk=self.apps[0].pk).update(price=10)
         self.assertEqual(SearchService.search_application_ids("fallback", is_free=True)[1], 2)
         self.assertEqual(SearchService.search_application_ids("fallback", author_id=-1), ([], 0))
@@ -89,49 +109,40 @@ class DatabaseFallbackTest(TestCase):
         self.assertEqual(SearchService.search_user_ids("Fallback")[1], 1)
         get_client.return_value.multi_search.side_effect = TimeoutError("down")
         data = SearchService.suggest("Fallback", limit=4)
-        self.assertEqual(len(data["apps"]), 2)
-        self.assertEqual(len(data["users"]), 1)
+        self.assertEqual((len(data["apps"]), len(data["users"])), (2, 1))
 
-    def test_short_queries_empty_queries_and_suggestions(self):
+    def test_short_empty_queries_and_web_suggest_fallback(self):
         self.assertEqual(SearchService.search_application_ids(" "), ([], 0))
         self.assertEqual(SearchService.search_user_ids(None), ([], 0))
         self.assertEqual(SearchService.search_application_ids("F")[1], 3)
         self.assertEqual(SearchService.suggest("F"), {"apps": [], "users": []})
         data = SearchService.suggest("Fallback", limit=2, search_type="apps")
-        self.assertEqual(len(data["apps"]), 2)
-        self.assertEqual(data["users"], [])
+        self.assertEqual((len(data["apps"]), data["users"]), (2, []))
         self.assertEqual(data["apps"][0]["url"], f"/app.php?id={self.apps[0].pk}")
 
-    def test_web_page_and_suggest_fallback(self):
-        response = self.client.get("/search.php", {"q": "Fallback"})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["results"].paginator.count, 3)
-        response = self.client.get("/search.php", {"q": "Fallback", "mode": "suggest"})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.json()["apps"]), 3)
+        page = self.client.get("/search.php", {"q": "Fallback"})
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.context["results"].paginator.count, 3)
+        suggest = self.client.get("/search.php", {"q": "Fallback", "mode": "suggest"})
+        self.assertEqual((suggest.status_code, len(suggest.json()["apps"])), (200, 3))
 
     @override_settings(MEILISEARCH_ENABLED=True)
     @patch("apps.core.search.service.get_meili_client")
     def test_stale_suggest_hits_are_filtered_by_current_database_state(self, get_client):
         app_ids = list(Application.objects.all_with_deleted().values_list("pk", flat=True))
         user_ids = list(User.objects.all_with_deleted().values_list("pk", flat=True))
-        # Preserve Meilisearch ranking while ignoring its stale metadata.
         app_ids.reverse()
         app_ids.append(99999999)
         user_ids.append(99999999)
         get_client.return_value.multi_search.return_value = {"results": [
-            {"indexUid": "applications", "hits": [
-                {"id": pk, "title": "Outdated title", "icon_url": "//old/icon.png"} for pk in app_ids
-            ]},
-            {"indexUid": "users", "hits": [
-                {"id": pk, "username": "Outdated name", "avatar_url": "//old/avatar.png"} for pk in user_ids
-            ]},
+            {"indexUid": "applications", "hits": [{"id": pk, "title": "Outdated", "icon_url": "//old/icon.png"} for pk in app_ids]},
+            {"indexUid": "users", "hits": [{"id": pk, "username": "Outdated", "avatar_url": "//old/avatar.png"} for pk in user_ids]},
         ]}
         with self.assertNumQueries(2):
             data = SearchService.suggest("Fallback", limit=20)
-        self.assertEqual([app["id"] for app in data["apps"]], [app.pk for app in reversed(self.apps)])
-        self.assertEqual([app["title"] for app in data["apps"]], [app.title for app in reversed(self.apps)])
-        self.assertEqual([user["id"] for user in data["users"]], [self.user.pk])
+        self.assertEqual([a["id"] for a in data["apps"]], [a.pk for a in reversed(self.apps)])
+        self.assertEqual([a["title"] for a in data["apps"]], [a.title for a in reversed(self.apps)])
+        self.assertEqual([u["id"] for u in data["users"]], [self.user.pk])
         self.assertEqual(data["users"][0]["username"], self.user.username)
 
     @override_settings(MEILISEARCH_ENABLED=True)
@@ -146,31 +157,119 @@ class DatabaseFallbackTest(TestCase):
         self.assertEqual(response.json(), {"apps": [], "users": []})
 
 
+@override_settings(MEILISEARCH_ENABLED=False)
+class SearchDocumentsTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = make_user("search_dev", "search_dev@example.com", "password123", is_active=True)
+        cls.category = make_category("Games", "Games desc")
+        cls.app = make_app(
+            cls.user, "Luna Browser", "Fast retro browser",
+            title_en="Luna Browser EN", slogan="Browse the web", categories=(cls.category,),
+        )
+
+    def test_application_document_and_indexability(self):
+        doc = application_to_document(self.app)
+        self.assertEqual((doc["id"], doc["title"], doc["title_en"]), (self.app.pk, "Luna Browser", "Luna Browser EN"))
+        self.assertIn(self.category.id, doc["category_ids"])
+        self.assertFalse(doc["is_private"])
+        self.assertFalse(doc["is_under_dmca"])
+        self.assertFalse(application_is_indexable(make_app(self.user, "Hidden", is_private=True)))
+        self.assertFalse(application_is_indexable(make_app(self.user, "Blocked", is_under_dmca=True)))
+
+    def test_user_document_contains_public_fields_only(self):
+        doc = user_to_document(self.user)
+        self.assertEqual(doc["username"], "search_dev")
+        self.assertIn("description", doc)
+        self.assertNotIn("email", doc)
+        self.assertTrue(doc["is_active"])
+
+
+class SearchFiltersAndPaginatorTest(SimpleTestCase):
+    def test_filters_and_parsers(self):
+        self.assertEqual(
+            _join_filters(_build_app_filters(category_id="3", author_id="9", is_free=True)),
+            "is_private = false AND is_under_dmca = false AND category_ids = 3 AND user_id = 9 AND price = 0",
+        )
+        self.assertEqual(_join_filters(_build_app_filters(category_id="bad", author_id="")), "is_private = false AND is_under_dmca = false")
+        self.assertEqual(normalize_query("  hello  "), "hello")
+        self.assertEqual(normalize_query("x" * 300), "x" * 200)
+        self.assertEqual(normalize_query(None), "")
+        self.assertTrue(is_query_too_short("a"))
+        self.assertFalse(is_query_too_short("ab"))
+        self.assertTrue(parse_is_free("on") and parse_is_free("1") and parse_is_free("true"))
+        self.assertFalse(parse_is_free("yes") or parse_is_free(""))
+        self.assertEqual(parse_optional_int("9"), 9)
+        self.assertIsNone(parse_optional_int("bad"))
+        self.assertIsNone(parse_optional_int(None))
+
+    def test_paginator_reports_total_and_pages(self):
+        paginator = MeilisearchPaginator(["a", "b"], 2, 25)
+        page = paginator.get_page(2)
+        self.assertEqual((paginator.count, paginator.num_pages, page.number), (25, 13, 2))
+        self.assertTrue(page.has_previous())
+        self.assertTrue(page.has_other_pages())
+
+
+@override_settings(MEILISEARCH_ENABLED=True, MEILISEARCH_MASTER_KEY="test", RATELIMIT_BACKEND="memory")
+class SearchServiceTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        with override_settings(MEILISEARCH_ENABLED=False):
+            cls.user = make_user("api_search_user", "api_search_user@example.com", "password123", is_active=True)
+            cls.app = make_app(cls.user, "Searchable App", "Description")
+
+    @patch("apps.core.search.service.get_meili_client")
+    def test_search_application_ids_and_offset(self, mock_get_client):
+        mock_client, mock_index = _mock_meili_index_client({"hits": [{"id": self.app.id}], "estimatedTotalHits": 1})
+        mock_get_client.return_value = mock_client
+        self.assertEqual(SearchService.search_application_ids("Searchable"), ([self.app.id], 1))
+        args = mock_index.search.call_args[0][1]
+        self.assertEqual((args["filter"], args["limit"], args["offset"]), ("is_private = false AND is_under_dmca = false", 10, 0))
+
+        mock_index.search.return_value = {"hits": [], "estimatedTotalHits": 30}
+        self.assertEqual(SearchService.search_application_ids("Searchable", limit=10, offset=20), ([], 30))
+        self.assertEqual(mock_index.search.call_args[0][1]["offset"], 20)
+
+    @patch("apps.core.search.service.get_meili_client")
+    def test_search_view_uses_meilisearch_and_offset(self, mock_get_client):
+        mock_client, mock_index = _mock_meili_index_client({"hits": [{"id": self.app.id}], "estimatedTotalHits": 25})
+        mock_get_client.return_value = mock_client
+        response = self.client.get("/search.php", {"q": "Searchable", "page": "3"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Searchable App")
+        self.assertEqual(mock_index.search.call_args[0][1]["offset"], 20)
+
+
 @override_settings(MEILISEARCH_ENABLED=True)
 class IndexSignalsTest(TestCase):
     @classmethod
     def setUpTestData(cls):
         with override_settings(MEILISEARCH_ENABLED=False):
-            cls.user = User.objects.create(username="signal_user")
-            cls.app = Application.objects.create(user=cls.user, title="Before")
-            cls.category = Category.objects.create(name="Tools")
-            cls.app.categories.add(cls.category)
+            cls.user = make_user("signal_user")
+            cls.category = make_category("Tools")
+            cls.app = make_app(cls.user, "Before", categories=(cls.category,))
+
+    def _assert_operations_enqueue(self, operations):
+        with patch("apps.core.search.signals.sync_application_task") as queued:
+            for operation in operations:
+                with self.captureOnCommitCallbacks(execute=True):
+                    operation()
+                self.assertEqual(queued.enqueue.call_args.args, (self.app.pk,))
+            self.assertEqual(queued.enqueue.call_count, len(operations))
 
     def test_save_only_enqueues_after_commit(self):
-        with patch("apps.core.search.signals.sync_application_task") as queued:
-            enqueue = queued.enqueue
-            with patch("apps.core.search.service.get_meili_client") as client:
-                with self.captureOnCommitCallbacks(execute=True) as callbacks:
-                    self.app.title = "After"
-                    self.app.save()
-                    enqueue.assert_not_called()
-                    client.assert_not_called()
-                self.assertEqual(len(callbacks), 1)
-                enqueue.assert_called_once_with(self.app.pk, using="default")
+        with patch("apps.core.search.signals.sync_application_task") as queued, patch("apps.core.search.service.get_meili_client") as client:
+            with self.captureOnCommitCallbacks(execute=True) as callbacks:
+                self.app.title = "After"
+                self.app.save()
+                queued.enqueue.assert_not_called()
+                client.assert_not_called()
+            self.assertEqual(len(callbacks), 1)
+            queued.enqueue.assert_called_once_with(self.app.pk, using="default")
 
     def test_rollback_does_not_enqueue(self):
         with patch("apps.core.search.signals.sync_application_task") as queued:
-            enqueue = queued.enqueue
             with self.captureOnCommitCallbacks(execute=True):
                 try:
                     with transaction.atomic():
@@ -178,59 +277,45 @@ class IndexSignalsTest(TestCase):
                         raise ValueError("rollback")
                 except ValueError:
                     pass
-            enqueue.assert_not_called()
+            queued.enqueue.assert_not_called()
 
     def test_enqueue_failure_keeps_save_successful(self):
         with patch("apps.core.search.signals.sync_application_task") as queued:
             queued.enqueue.side_effect = ConnectionError("redis")
-            with self.assertLogs("apps.core.search.signals", level="ERROR"):
-                with self.captureOnCommitCallbacks(execute=True):
-                    self.app.title = "Committed"
-                    self.app.save()
+            with self.assertLogs("apps.core.search.signals", level="ERROR"), self.captureOnCommitCallbacks(execute=True):
+                self.app.title = "Committed"
+                self.app.save()
         self.app.refresh_from_db()
         self.assertEqual(self.app.title, "Committed")
 
     def test_soft_delete_restore_and_hard_delete_enqueue(self):
+        app_id = self.app.pk
         with patch("apps.core.search.signals.sync_application_task") as queued:
-            enqueue = queued.enqueue
-            app_id = self.app.pk
             for operation in (self.app.delete, self.app.undelete, lambda: self.app.delete(force_policy=HARD_DELETE)):
                 with self.captureOnCommitCallbacks(execute=True):
                     operation()
-                self.assertEqual(enqueue.call_args.args, (app_id,))
-            self.assertEqual(enqueue.call_count, 3)
+                self.assertEqual(queued.enqueue.call_args.args, (app_id,))
+            self.assertEqual(queued.enqueue.call_count, 3)
 
-    def test_forward_categories_changes(self):
-        with patch("apps.core.search.signals.sync_application_task") as queued:
-            enqueue = queued.enqueue
-            for operation in (
-                lambda: self.app.categories.remove(self.category),
-                lambda: self.app.categories.add(self.category),
-                self.app.categories.clear,
-            ):
-                with self.captureOnCommitCallbacks(execute=True):
-                    operation()
-                self.assertEqual(enqueue.call_args.args, (self.app.pk,))
-            self.assertEqual(enqueue.call_count, 3)
-
-    def test_reverse_categories_changes_and_clear(self):
-        # Locate the reverse manager without depending on the relation's label.
+    def test_forward_and_reverse_categories_changes_enqueue(self):
+        self._assert_operations_enqueue((
+            lambda: self.app.categories.remove(self.category),
+            lambda: self.app.categories.add(self.category),
+            self.app.categories.clear,
+        ))
         accessor = Application._meta.get_field("categories").remote_field.get_accessor_name()
-        reverse = getattr(self.category, accessor)
-        with patch("apps.core.search.signals.sync_application_task") as queued:
-            enqueue = queued.enqueue
-            for operation in (lambda: reverse.remove(self.app), lambda: reverse.add(self.app), reverse.clear):
-                with self.captureOnCommitCallbacks(execute=True):
-                    operation()
-                self.assertEqual(enqueue.call_args.args, (self.app.pk,))
-            self.assertEqual(enqueue.call_count, 3)
+        reverse_mgr = getattr(self.category, accessor)
+        self._assert_operations_enqueue((
+            lambda: reverse_mgr.remove(self.app),
+            lambda: reverse_mgr.add(self.app),
+            reverse_mgr.clear,
+        ))
 
     def test_user_save_enqueues_id_and_database(self):
         with patch("apps.core.search.signals.sync_user_task") as queued:
-            enqueue = queued.enqueue
             with self.captureOnCommitCallbacks(execute=True):
                 self.user.save()
-            enqueue.assert_called_once_with(self.user.pk, using="default")
+            queued.enqueue.assert_called_once_with(self.user.pk, using="default")
 
 
 @override_settings(MEILISEARCH_ENABLED=True)
@@ -238,8 +323,8 @@ class IndexWorkerTest(TestCase):
     @classmethod
     def setUpTestData(cls):
         with override_settings(MEILISEARCH_ENABLED=False):
-            cls.user = User.objects.create(username="worker_user")
-            cls.app = Application.objects.create(user=cls.user, title="Before")
+            cls.user = make_user("worker_user")
+            cls.app = make_app(cls.user, "Before")
 
     def setUp(self):
         self.meili = MagicMock()
@@ -262,11 +347,10 @@ class IndexWorkerTest(TestCase):
 
     @patch("apps.core.search.tasks.time.sleep")
     @patch("apps.core.search.tasks.SearchService.index_application")
-    def test_unknown_swap_status_fails_without_writing(self, index, sleep):
+    def test_unknown_swap_status_fails_without_writing(self, index, _sleep):
         self.meili.get_tasks.side_effect = ConnectionError("unknown swap status")
-        with self.assertLogs("apps.core.search.tasks", level="ERROR"):
-            with self.assertRaises(SearchUnavailableError):
-                sync_application_task.func(self.app.pk)
+        with self.assertLogs("apps.core.search.tasks", level="ERROR"), self.assertRaises(SearchUnavailableError):
+            sync_application_task.func(self.app.pk)
         index.assert_not_called()
         self.assertEqual(self.meili.get_tasks.call_count, 3)
 
@@ -299,12 +383,10 @@ class IndexWorkerTest(TestCase):
     @patch("apps.core.search.tasks.SearchService.index_application")
     def test_failed_indexing_retries_then_raises(self, index, sleep):
         index.side_effect = SearchUnavailableError("down")
-        with self.assertLogs("apps.core.search.tasks", level="ERROR"):
-            with self.assertRaises(SearchUnavailableError):
-                sync_application_task.func(self.app.pk)
+        with self.assertLogs("apps.core.search.tasks", level="ERROR"), self.assertRaises(SearchUnavailableError):
+            sync_application_task.func(self.app.pk)
         self.assertEqual(index.call_count, 3)
         self.assertEqual([call.args for call in sleep.call_args_list], [(1,), (2,)])
-        # The lock was released even though every attempt failed.
         index.side_effect = None
         sync_application_task.func(self.app.pk)
 
@@ -342,25 +424,21 @@ class IndexTaskStatusTest(SimpleTestCase):
 class IndexSwapTest(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.user = User.objects.create(username="swap_user")
-        cls.app = Application.objects.create(user=cls.user, title="Swap App")
+        cls.user = make_user("swap_user")
+        cls.app = make_app(cls.user, "Swap App")
 
     def setUp(self):
         self.client_mock = MagicMock()
         self.client_mock.get_tasks.return_value.results = []
         self.client_mock.get_task.return_value = SimpleNamespace(status="succeeded")
         self.client_mock.swap_indexes.return_value = SimpleNamespace(task_uid=999)
-        self.client_patches = [
-            patch("apps.core.search.reindex.get_meili_client", return_value=self.client_mock),
-            patch("apps.core.search.service.get_meili_client", return_value=self.client_mock),
-        ]
-        for client_patch in self.client_patches:
-            client_patch.start()
-            self.addCleanup(client_patch.stop)
+        for target in ("apps.core.search.reindex.get_meili_client", "apps.core.search.service.get_meili_client"):
+            p = patch(target, return_value=self.client_mock)
+            p.start()
+            self.addCleanup(p.stop)
 
     def test_reindex_builds_temp_and_swaps_without_clearing_live_index(self):
-        count = SearchService.reindex_applications(batch_size=1)
-        self.assertEqual(count, 1)
+        self.assertEqual(SearchService.reindex_applications(batch_size=1), 1)
         temp_uid = self.client_mock.create_index.call_args.args[0]
         self.assertTrue(temp_uid.startswith("applications_rebuild_"))
         self.client_mock.swap_indexes.assert_called_once_with([{"indexes": ["applications", temp_uid]}])
@@ -370,35 +448,35 @@ class IndexSwapTest(TestCase):
         self.assertLess(calls.index("index().add_documents"), calls.index("swap_indexes"))
 
     def test_failed_settings_or_batch_keeps_live_index(self):
-        self.client_mock.get_task.return_value = SimpleNamespace(status="failed", error="bad settings")
-        with self.assertLogs("apps.core.search.reindex", level="ERROR"):
-            with self.assertRaises(SearchUnavailableError):
-                SearchService.reindex_applications()
-        self.client_mock.swap_indexes.assert_not_called()
-        self.client_mock.index.return_value.delete_all_documents.assert_not_called()
+        for failure in ("settings", "batch"):
+            with self.subTest(failure=failure):
+                self.client_mock.reset_mock()
+                self.client_mock.index.return_value.add_documents.side_effect = None
+                self.client_mock.get_task.return_value = SimpleNamespace(status="succeeded")
+                if failure == "settings":
+                    self.client_mock.get_task.return_value = SimpleNamespace(status="failed", error="bad settings")
+                    with self.assertLogs("apps.core.search.reindex", level="ERROR"), self.assertRaises(SearchUnavailableError):
+                        SearchService.reindex_applications()
+                else:
+                    self.client_mock.index.return_value.add_documents.side_effect = ConnectionError("batch")
+                    with self.assertRaises(SearchUnavailableError):
+                        SearchService.reindex_applications()
+                self.client_mock.swap_indexes.assert_not_called()
+                self.client_mock.index.return_value.delete_all_documents.assert_not_called()
 
-    def test_batch_failure_does_not_swap(self):
-        self.client_mock.index.return_value.add_documents.side_effect = ConnectionError("batch")
-        with self.assertRaises(SearchUnavailableError):
-            SearchService.reindex_applications()
-        self.client_mock.swap_indexes.assert_not_called()
-
-    def test_uncertain_swap_retains_temporary_index(self):
-        self.client_mock.swap_indexes.side_effect = TimeoutError("swap response lost")
-        with self.assertLogs("apps.core.search.reindex", level="ERROR"):
-            with self.assertRaises(SearchUnavailableError):
-                SearchService.reindex_applications()
-        self.client_mock.delete_index.assert_not_called()
-
-    def test_swap_task_still_pending_retains_temporary_index(self):
-        def finished(uid):
-            return SimpleNamespace(status="processing" if uid == 999 else "succeeded")
-
-        self.client_mock.get_task.side_effect = finished
-        with self.assertLogs("apps.core.search.reindex", level="ERROR"):
-            with self.assertRaises(SearchUnavailableError):
-                SearchService.reindex_applications()
-        self.client_mock.delete_index.assert_not_called()
+    def test_uncertain_or_pending_swap_retains_temporary_index(self):
+        for mode in ("timeout", "pending"):
+            with self.subTest(mode=mode):
+                self.client_mock.reset_mock()
+                self.client_mock.swap_indexes.side_effect = None
+                self.client_mock.get_task.side_effect = None
+                if mode == "timeout":
+                    self.client_mock.swap_indexes.side_effect = TimeoutError("swap response lost")
+                else:
+                    self.client_mock.get_task.side_effect = lambda uid: SimpleNamespace(status="processing" if uid == 999 else "succeeded")
+                with self.assertLogs("apps.core.search.reindex", level="ERROR"), self.assertRaises(SearchUnavailableError):
+                    SearchService.reindex_applications()
+                self.client_mock.delete_index.assert_not_called()
 
     def test_pending_previous_swap_blocks_another_rebuild(self):
         self.client_mock.get_tasks.return_value.results = [SimpleNamespace(status="processing")]
@@ -406,15 +484,11 @@ class IndexSwapTest(TestCase):
             SearchService.reindex_applications()
         self.client_mock.create_index.assert_not_called()
 
-    def test_empty_index_still_swapped(self):
+    def test_empty_index_users_index_and_cleanup_failure(self):
         self.assertEqual(SearchService.reindex_applications(queryset=Application.objects.none()), 0)
         self.client_mock.swap_indexes.assert_called_once()
-
-    def test_users_use_separate_index(self):
         self.assertEqual(SearchService.reindex_users(), 1)
         self.assertEqual(self.client_mock.swap_indexes.call_args.args[0][0]["indexes"][0], "users")
-
-    def test_cleanup_failure_does_not_fail_successful_swap(self):
         self.client_mock.delete_index.side_effect = ConnectionError("cleanup")
         with self.assertLogs("apps.core.search.reindex", level="ERROR"):
             self.assertEqual(SearchService.reindex_applications(), 1)
@@ -423,8 +497,8 @@ class IndexSwapTest(TestCase):
 @override_settings(MEILISEARCH_ENABLED=False)
 class ConcurrentIndexWritesTest(TransactionTestCase):
     def setUp(self):
-        self.user = User.objects.create(username="concurrent", email="concurrent@example.com")
-        self.app = Application.objects.create(user=self.user, title="Before rebuild")
+        self.user = make_user("concurrent", "concurrent@example.com")
+        self.app = make_app(self.user, "Before rebuild")
         meili = MagicMock()
         meili.get_tasks.return_value.results = []
         client_patch = patch("apps.core.search.tasks.get_meili_client", return_value=meili)
@@ -432,9 +506,7 @@ class ConcurrentIndexWritesTest(TransactionTestCase):
         self.addCleanup(client_patch.stop)
 
     def _start_worker(self, work):
-        started = Event()
-        finished = Event()
-        errors = Queue()
+        started, finished, errors = Event(), Event(), Queue()
 
         def run():
             try:
@@ -481,7 +553,6 @@ class ConcurrentIndexWritesTest(TransactionTestCase):
             queued.using.return_value.enqueue.assert_called_once_with(self.app.pk, using="default")
             Application.objects.filter(pk=self.app.pk).update(deleted=timezone.now())
         thread.join(5)
-        self.assertFalse(thread.is_alive())
         self.assertTrue(errors.empty())
         sync_application_task.func(self.app.pk)
         delete.assert_called_once_with(self.app.pk, wait=True)

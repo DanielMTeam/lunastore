@@ -1,6 +1,6 @@
 import time
-from datetime import timedelta
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -20,10 +20,10 @@ from rest_framework_simplejwt.exceptions import InvalidToken
 
 from apps.api.authentication import CustomJWTAuthentication
 from apps.api.token_sessions import issue_tokens, rotate_tokens
+from apps.core.utils import get_ip_limit_key
 from apps.user.admin import UserAdmin
 from apps.user.auth import OIDCModel
 from apps.user.models import APISession, OIDCIdentity, User, UserBan
-from apps.core.utils import get_ip_limit_key
 from apps.user.services.bans import is_ip_banned
 from apps.user.services.login_security import allow_password_attempt, verify_totp
 
@@ -40,9 +40,7 @@ class LoginSecurityTests(SimpleTestCase):
 
     @override_settings(TRUSTED_PROXIES=["127.0.0.1/32"])
     def test_untrusted_peer_cannot_spoof_rate_limit_key(self):
-        request = RequestFactory().get(
-            "/", REMOTE_ADDR="192.0.2.1", HTTP_X_FORWARDED_FOR="203.0.113.5",
-        )
+        request = RequestFactory().get("/", REMOTE_ADDR="192.0.2.1", HTTP_X_FORWARDED_FOR="203.0.113.5")
         self.assertEqual(get_ip_limit_key(request), "unresolved:ip:192.0.2.1")
 
     def test_totp_is_single_use(self):
@@ -67,10 +65,12 @@ class LoginSecurityTests(SimpleTestCase):
                 request = RequestFactory().post("/", HTTP_HOST=host)
                 request.user = actor
                 request.session = {"_auth_user_backend": "django.contrib.auth.backends.ModelBackend"}
-                with patch.object(model_admin, "get_object", return_value=target), \
-                        patch.object(model_admin, "log_change"), \
-                        patch("apps.user.admin.active_bans") as bans, \
-                        patch("django.contrib.auth.login") as login:
+                with (
+                    patch.object(model_admin, "get_object", return_value=target),
+                    patch.object(model_admin, "log_change"),
+                    patch("apps.user.admin.active_bans") as bans,
+                    patch("django.contrib.auth.login") as login,
+                ):
                     bans.return_value.filter.return_value.exists.return_value = False
                     response = model_admin.login_as_user(request, object_id="2")
                 self.assertRedirects(response, destination, fetch_redirect_response=False)
@@ -81,16 +81,13 @@ class LoginSecurityTests(SimpleTestCase):
 
 class AccountSecurityTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(
-            username="alice", email="alice@example.test", password="original-password",
-        )
+        self.user = User.objects.create_user(username="alice", email="alice@example.test", password="original-password")
 
     def test_expired_ip_ban_and_profile_read_have_no_side_effects(self):
         self.user.is_active = False
         self.user.save(update_fields=["is_active"])
         ban = UserBan.objects.create(
-            user=self.user, ip="192.0.2.1", ban_by_ip=True,
-            expires_at=timezone.now() - timedelta(seconds=1), reason="test",
+            user=self.user, ip="192.0.2.1", ban_by_ip=True, expires_at=timezone.now() - timedelta(seconds=1), reason="test",
         )
         cache.set("banned_ips_list", {"192.0.2.1"}, timeout=60)
         self.assertFalse(is_ip_banned("192.0.2.1"))
@@ -103,16 +100,12 @@ class AccountSecurityTests(TestCase):
         from rest_framework_simplejwt.tokens import RefreshToken
 
         refresh = RefreshToken.for_user(self.user)
-        response = APIClient().post(
-            "/method/v2/auth/token/refresh/", {"refresh": str(refresh)}, format="json",
-        )
+        response = APIClient().post("/method/v2/auth/token/refresh/", {"refresh": str(refresh)}, format="json")
         self.assertEqual(response.status_code, 401)
 
     def test_profile_post_cannot_change_credentials(self):
         self.client.force_login(self.user)
-        self.client.post(reverse("settings"), {
-            "form_type": "profile", "username": "alice", "email": "other@example.test",
-        })
+        self.client.post(reverse("settings"), {"form_type": "profile", "username": "alice", "email": "other@example.test"})
         self.client.post(reverse("settings"), {
             "form_type": "password", "current_password": "original-password",
             "new_password": "replacement-password", "confirm_password": "replacement-password",
@@ -155,10 +148,7 @@ class AccountSecurityTests(TestCase):
         staff_url = reverse("admin:user_user_login_as_user", args=[staff.pk])
 
         with patch("constance.config", wraps=config, ALLOW_MODERATOR_LOGIN_AS_USER=False):
-            self.assertRedirects(
-                self.client.get(regular_url), reverse("admin:user_user_change", args=[self.user.pk]),
-                fetch_redirect_response=False,
-            )
+            self.assertRedirects(self.client.get(regular_url), reverse("admin:user_user_change", args=[self.user.pk]), fetch_redirect_response=False)
 
         with patch("constance.config", wraps=config, ALLOW_MODERATOR_LOGIN_AS_USER=True):
             self.assertEqual(self.client.get(staff_url).status_code, 403)
@@ -186,11 +176,8 @@ class AccountSecurityTests(TestCase):
 
         with self.settings(ROOT_URLCONF="lunastore.urls"):
             page = client.get(response.url)
-            self.assertEqual(page.status_code, 200)
-            self.assertEqual(page.wsgi_request.user.pk, self.user.pk)
-            response = client.post(reverse("revert_impersonation"), {
-                "csrfmiddlewaretoken": client.cookies[settings.CSRF_COOKIE_NAME].value,
-            })
+            self.assertEqual((page.status_code, page.wsgi_request.user.pk), (200, self.user.pk))
+            response = client.post(reverse("revert_impersonation"), {"csrfmiddlewaretoken": client.cookies[settings.CSRF_COOKIE_NAME].value})
         self.assertRedirects(response, changelist, fetch_redirect_response=False)
         self.assertEqual(int(client.session["_auth_user_id"]), actor.pk)
         self.assertNotIn("impersonated_by", client.session)
@@ -204,17 +191,9 @@ class AccountSecurityTests(TestCase):
         credentials = {"username": self.user.username, "password": "original-password"}
         with patch("apps.user.services.login_security.time.time", return_value=1_800_000_000):
             code = pyotp.TOTP(self.user.totp_secret).generate_otp(1_800_000_000 // 30)
-            self.assertRedirects(
-                self.client.post(reverse("login"), credentials), reverse("two_factor_attempt"),
-                fetch_redirect_response=False,
-            )
-            self.assertRedirects(
-                self.client.post(reverse("two_factor_attempt"), {"2fa-code": code}), reverse("home"),
-                fetch_redirect_response=False,
-            )
-            response = APIClient().post(
-                "/method/v2/auth/token/", {**credentials, "totp_code": code}, format="json",
-            )
+            self.assertRedirects(self.client.post(reverse("login"), credentials), reverse("two_factor_attempt"), fetch_redirect_response=False)
+            self.assertRedirects(self.client.post(reverse("two_factor_attempt"), {"2fa-code": code}), reverse("home"), fetch_redirect_response=False)
+            response = APIClient().post("/method/v2/auth/token/", {**credentials, "totp_code": code}, format="json")
         notification_task.enqueue.assert_called_once()
         self.assertEqual(response.status_code, 401)
         self.assertFalse(APISession.objects.filter(user=self.user).exists())
@@ -252,8 +231,7 @@ class AccountSecurityTests(TestCase):
     @override_settings(
         OIDC_EXPECTED_ISSUER="https://issuer.example.test", OIDC_REQUIRED_ROLE="staff",
         OIDC_RP_CLIENT_ID="lunastore", OIDC_OP_TOKEN_ENDPOINT="https://issuer.example.test/token",
-        OIDC_OP_USER_ENDPOINT="https://issuer.example.test/userinfo",
-        OIDC_OP_JWKS_ENDPOINT="https://issuer.example.test/jwks",
+        OIDC_OP_USER_ENDPOINT="https://issuer.example.test/userinfo", OIDC_OP_JWKS_ENDPOINT="https://issuer.example.test/jwks",
     )
     def test_oidc_requires_role_and_manual_binding(self):
         backend = OIDCModel()
@@ -261,10 +239,7 @@ class AccountSecurityTests(TestCase):
         backend.request.session = {}
         self.user.is_staff = True
         self.user.save(update_fields=["is_staff"])
-        payload = {
-            "iss": "https://issuer.example.test", "sub": "account", "aud": "lunastore",
-            "exp": int(time.time()) + 60,
-        }
+        payload = {"iss": "https://issuer.example.test", "sub": "account", "aud": "lunastore", "exp": int(time.time()) + 60}
         with patch.object(backend, "get_userinfo", return_value={"sub": "account", "groups": ["staff"]}):
             with self.assertRaises(SuspiciousOperation):
                 backend.get_or_create_user("access", "id", payload)

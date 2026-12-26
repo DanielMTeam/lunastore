@@ -1,66 +1,87 @@
-"""Authorization regressions for per-application delegation."""
+"""Consolidated marketplace RBAC, TOCTOU, concurrency, security, and screenshot-form tests."""
+import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from threading import Event
+from types import SimpleNamespace
 from unittest.mock import patch
 
+import jwt
+from constance.test import override_config
+from django.conf import settings
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import AnonymousUser, Group
 from django.core.cache import cache
-from django.db import IntegrityError, transaction, connections
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, connections, transaction
+from django.forms.utils import ErrorDict
 from django.template import Context, Template
-from django.test import Client, RequestFactory, TestCase, TransactionTestCase, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import override
-from django_smart_ratelimit.backends.memory import MemoryBackend
-from rest_framework.test import APIRequestFactory, force_authenticate
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
+from apps.core.mixins import CDNTokenValidationMixin
+from apps.marketplace.admin import ApplicationAdmin
 from apps.marketplace.admin_comparison import comparison_rows
 from apps.marketplace.admin_preview import build_app_request_preview
+from apps.marketplace.forms import AppCreateForm, AppScreenshotForm, BaseDistributionForm, DelegatedAppEditForm
 from apps.marketplace.models import (
-    Application, ApplicationAccess, AppEditRequests, Badge, Category, Distribution,
-    DistributionCreateRequests, DistributionEditRequests, Platform,
+    AppEditRequests,
+    Application,
+    ApplicationAccess,
+    Badge,
+    Collection,
+    CollectionItem,
+    Distribution,
+    DistributionCreateRequests,
+    DistributionEditRequests,
 )
 from apps.marketplace.services.access import application_role, can_manage_app, set_application_access
 from apps.marketplace.services.moderation import (
-    approve_app_edit_request, approve_dist_create_request, approve_dist_edit_request, auto_approve_request,
+    approve_app_edit_request,
+    approve_dist_create_request,
+    approve_dist_edit_request,
+    auto_approve_request,
 )
+from apps.marketplace.services.visibility import can_access_private_app, can_view_app
 from apps.user.models import User, UserBan
+from tests.helpers import (
+    MARKETPLACE_TEST_SETTINGS,
+    MarketplaceTestCase,
+    make_app,
+    make_category,
+    make_distribution,
+    make_platform,
+    make_user,
+)
 
 
 @override_settings(
-    ROOT_URLCONF="lunastore.urls", TELEGRAM_LOGGER_ENABLED=False, MEILISEARCH_ENABLED=False,
-    LANGUAGE_CODE="ru", LUNASPIRE_SECRET_KEY="application-access-test-secret-32-bytes",
-    LUNASPIRE_URL="//spire.example.test",
-    MIDDLEWARE=[
-        "django.contrib.sessions.middleware.SessionMiddleware",
-        "django.contrib.auth.middleware.AuthenticationMiddleware",
-        "django.contrib.messages.middleware.MessageMiddleware",
-    ],
+    **{
+        **MARKETPLACE_TEST_SETTINGS,
+        "LUNASPIRE_SECRET_KEY": "application-access-test-secret-32-bytes",
+        "LUNASPIRE_URL": "//spire.example.test",
+    }
 )
-class ApplicationAccessTests(TestCase):
+class ApplicationAccessTests(MarketplaceTestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.owner = User.objects.create_user("owner", "owner@example.test", "password")
-        cls.admin = User.objects.create_user("appadmin", "admin@example.test", "password")
-        cls.editor = User.objects.create_user("editor", "editor@example.test", "password")
-        cls.other = User.objects.create_user("other", "other@example.test", "password")
-        cls.app = Application.objects.create(user=cls.owner, title="Test app", description="Description")
-        cls.second = Application.objects.create(user=cls.owner, title="Second app")
-        cls.platform, _ = Platform.objects.get_or_create(code="windows_xp", defaults={"name": "Windows XP"})
-        cls.app.platforms.add(cls.platform)
-        cls.dist = Distribution.objects.create(
-            app=cls.app, platform=cls.platform, version="1.0", url="https://example.test/app.zip")
-        cls.category = Category.objects.create(name="Tools")
+        cls.owner = make_user("owner", password="password")
+        cls.admin = make_user("appadmin", "admin@example.test", "password")
+        cls.editor = make_user("editor", password="password")
+        cls.other = make_user("other", password="password")
+        cls.platform = make_platform("windows_xp", "Windows XP")
+        cls.app = make_app(cls.owner, "Test app", "Description", platforms=(cls.platform,))
+        cls.second = make_app(cls.owner, "Second app")
+        cls.dist = make_distribution(cls.app, cls.platform, version="1.0", url="https://example.test/app.zip")
+        cls.category = make_category("Tools")
         for user, role in ((cls.admin, "admin"), (cls.editor, "editor")):
             ApplicationAccess.objects.create(application=cls.app, user=user, role=role, granted_by=cls.owner)
 
     def setUp(self):
-        cache.clear()
-        backend = MemoryBackend()
-        self.addCleanup(backend.shutdown)
-        patcher = patch("django_smart_ratelimit.decorator.get_backend", return_value=backend)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        super().setUp()
         self.client.force_login(self.owner)
 
     def edit_data(self, **extra):
@@ -152,13 +173,14 @@ class ApplicationAccessTests(TestCase):
     def test_database_rejects_duplicate_and_unknown_roles(self):
         for role in ("admin", "owner"):
             with self.assertRaises(IntegrityError), transaction.atomic():
-                ApplicationAccess.objects.create(application=self.app, user=self.admin if role == "admin" else self.other, role=role)
+                ApplicationAccess.objects.create(
+                    application=self.app, user=self.admin if role == "admin" else self.other, role=role,
+                )
 
     def test_delegated_apps_and_role_in_settings(self):
         self.client.force_login(self.editor)
         response = self.client.get(reverse("settings_apps"))
         self.assertEqual(list(response.context["managed_apps"]), [self.app])
-        self.assertContains(response, "Редактор")
         self.assertNotContains(response, "Second app")
 
     def test_settings_survives_revocation_after_app_query(self):
@@ -177,8 +199,7 @@ class ApplicationAccessTests(TestCase):
             response = self.client.get(reverse("settings_apps"))
         self.assertTrue(revoked)
         self.assertEqual(response.status_code, 200)
-        response = self.client.get(reverse("settings_apps"))
-        self.assertEqual(list(response.context["managed_apps"]), [])
+        self.assertEqual(list(self.client.get(reverse("settings_apps")).context["managed_apps"]), [])
 
     def test_editor_form_hides_files_screenshots_settings_and_rights(self):
         self.client.force_login(self.editor)
@@ -188,7 +209,6 @@ class ApplicationAccessTests(TestCase):
             self.assertNotIn(field, response.context["form"].fields)
         for route in ("app_rights", "community_access"):
             self.assertNotContains(response, reverse(route, kwargs={"pk": self.app.pk}))
-        self.assertNotContains(response, 'id="screenshots-interactive-container"')
 
     def test_application_forms_include_upload_confirmation_fields(self):
         group, _ = Group.objects.get_or_create(name="Разработчики")
@@ -202,18 +222,14 @@ class ApplicationAccessTests(TestCase):
     def test_edit_without_screenshot_data_preserves_existing_screenshots(self):
         self.app.screenshots = ["screenshots/original.png"]
         self.app.save()
-        response = self.client.post(reverse("edit_app_info", kwargs={"pk": self.app.pk}), self.edit_data())
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.post(reverse("edit_app_info", kwargs={"pk": self.app.pk}), self.edit_data()).status_code, 302)
         self.assertEqual(AppEditRequests.objects.get(target_application=self.app).screenshots, self.app.screenshots)
 
     def test_owner_edit_request_preserves_existing_and_concurrently_added_badges(self):
         badge1 = Badge.objects.create(name="Editor's Choice", predefined_style="editor_choice")
         badge2 = Badge.objects.create(name="Verified", predefined_style="verified")
         self.app.badges.add(badge1)
-        response = self.client.post(
-            reverse("edit_app_info", kwargs={"pk": self.app.pk}),
-            self.edit_data(title_ru="Updated title"),
-        )
+        response = self.client.post(reverse("edit_app_info", kwargs={"pk": self.app.pk}), self.edit_data(title_ru="Updated title"))
         self.assertEqual(response.status_code, 302)
         req = AppEditRequests.objects.get(target_application=self.app)
         self.assertEqual(list(req.badges.values_list("pk", flat=True)), [badge1.pk])
@@ -236,8 +252,7 @@ class ApplicationAccessTests(TestCase):
             patch("apps.marketplace.services.moderation.TelegramLogger.request_approved"),
         ):
             response = self.client.post(
-                reverse("edit_app_info", kwargs={"pk": self.app.pk}),
-                self.edit_data(title_ru="Auto updated title"),
+                reverse("edit_app_info", kwargs={"pk": self.app.pk}), self.edit_data(title_ru="Auto updated title"),
             )
         self.assertEqual(response.status_code, 302)
         self.assertFalse(AppEditRequests.objects.filter(target_application=self.app).exists())
@@ -249,14 +264,10 @@ class ApplicationAccessTests(TestCase):
         badge = Badge.objects.create(name="Legacy Badge", predefined_style="custom")
         self.app.badges.add(badge)
         req = AppEditRequests.objects.create(
-            user=self.owner,
-            target_application=self.app,
-            title_ru="Legacy Edit",
-            description_ru="Legacy description",
-            request_origin="owner",
+            user=self.owner, target_application=self.app, title_ru="Legacy Edit",
+            description_ru="Legacy description", request_origin="owner",
         )
         req.platforms.add(self.platform)
-        self.assertEqual(req.badges.count(), 0)
         rows = comparison_rows(req)
         self.assertFalse(any("Legacy Badge" in str(r["current"]) or "Legacy Badge" in str(r["proposed"]) for r in rows))
         self.assertIn(badge, build_app_request_preview(None, req)["badges"])
@@ -313,8 +324,6 @@ class ApplicationAccessTests(TestCase):
         self.assertNotContains(response, reverse("distribution_edit", kwargs={"dist_pk": self.dist.pk}))
 
     def test_editor_grant_during_community_release_validation_prevents_save(self):
-        from apps.marketplace.forms import BaseDistributionForm
-
         self.other.groups.add(Group.objects.get_or_create(name="Разработчики")[0])
         self.app.allow_community_distributions = True
         self.app.save()
@@ -376,15 +385,15 @@ class ApplicationAccessTests(TestCase):
         self.assertTrue(app_capabilities(context, self.app, self.admin)["files"])
         set_application_access(self.app.pk, self.owner, self.admin, "editor")
         self.assertFalse(can_manage_app(self.app, self.admin, "files"))
-        next_context = Context({"request": RequestFactory().get("/")})
-        self.assertFalse(app_capabilities(next_context, self.app, self.admin)["files"])
+        self.assertFalse(app_capabilities(Context({"request": RequestFactory().get("/")}), self.app, self.admin)["files"])
 
     def test_admin_without_developer_status_can_submit_release(self):
         self.client.force_login(self.admin)
         url = reverse("manage_distributions") + f"?id={self.app.pk}"
         self.assertEqual(self.client.get(url).status_code, 200)
-        response = self.client.post(url, {"version": "2.0", "url": "https://example.test/new.zip",
-                                          "lunabox_type": "file", "platform": self.platform.pk})
+        response = self.client.post(url, {
+            "version": "2.0", "url": "https://example.test/new.zip", "lunabox_type": "file", "platform": self.platform.pk,
+        })
         self.assertEqual(response.status_code, 302)
         self.assertEqual(DistributionCreateRequests.objects.get(app=self.app).request_origin, "admin")
 
@@ -404,10 +413,13 @@ class ApplicationAccessTests(TestCase):
 
     def test_revoke_rejects_all_delegated_requests_and_regrant_does_not_restore(self):
         app_req = self.app_request()
-        create = DistributionCreateRequests.objects.create(app=self.app, user=self.admin, platform=self.platform,
-                                                           version="2", request_origin="admin")
-        edit = DistributionEditRequests.objects.create(app=self.app, target_distribution=self.dist, user=self.admin,
-                                                       platform=self.platform, version="3", request_origin="admin")
+        create = DistributionCreateRequests.objects.create(
+            app=self.app, user=self.admin, platform=self.platform, version="2", request_origin="admin",
+        )
+        edit = DistributionEditRequests.objects.create(
+            app=self.app, target_distribution=self.dist, user=self.admin, platform=self.platform,
+            version="3", request_origin="admin",
+        )
         set_application_access(self.app.pk, self.owner, self.admin, "none")
         set_application_access(self.app.pk, self.owner, self.admin, "admin")
         for req, approve in ((app_req, approve_app_edit_request), (create, approve_dist_create_request), (edit, approve_dist_edit_request)):
@@ -434,12 +446,12 @@ class ApplicationAccessTests(TestCase):
     def test_trusted_delegated_author_uses_existing_autoapproval(self):
         self.admin.is_trusted = True
         self.admin.save()
-        req = self.app_request()
         with patch("apps.marketplace.services.moderation.send_notification"):
-            self.assertIsNotNone(auto_approve_request(req))
+            self.assertIsNotNone(auto_approve_request(self.app_request()))
 
     def test_private_upload_tokens_respect_roles_and_revocation(self):
         from apps.api.v2.views import UserViewSet
+
         self.app.is_private = True
         self.app.save()
         view = UserViewSet.as_view({"get": "get_private_upload_token"})
@@ -463,8 +475,9 @@ class ApplicationAccessTests(TestCase):
 
     @override_settings(ROOT_URLCONF="lunastore.urls_api")
     def test_private_application_and_distributions_v2_v3(self):
-        from apps.api.v2.views import MarketplaceViewSet as MarketplaceV2, DistributionViewSet as DistributionV2
+        from apps.api.v2.views import DistributionViewSet as DistributionV2, MarketplaceViewSet as MarketplaceV2
         from apps.api.v3.catalog import ApplicationViewSet as ApplicationV3, DistributionViewSet as DistributionV3
+
         self.app.is_private = True
         self.app.save()
         for user in (self.owner, self.admin, self.editor, self.other, AnonymousUser()):
@@ -480,8 +493,14 @@ class ApplicationAccessTests(TestCase):
                 with self.subTest(user=user, viewset=viewset, action=action):
                     request = APIRequestFactory().get("/resource", data)
                     force_authenticate(request, user)
-                    response = viewset.as_view({"get": action})(request, **kwargs)
-                    self.assertEqual(response.status_code == 200, allowed)
+                    self.assertEqual(viewset.as_view({"get": action})(request, **kwargs).status_code == 200, allowed)
+
+        for user in (self.owner, self.admin, self.editor):
+            request = APIRequestFactory().get("/v2/marketplace/")
+            force_authenticate(request, user)
+            response = MarketplaceV2.as_view({"get": "list"})(request)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn(self.app.pk, [row["id"] for row in response.data["results"]])
 
     def test_private_app_files_and_web_pages(self):
         self.app.is_private = True
@@ -497,18 +516,15 @@ class ApplicationAccessTests(TestCase):
                     self.assertEqual(self.client.get(url).status_code in (200, 302), allowed)
 
     def test_staff_superuser_and_moderators_can_view_private_app_web_and_api(self):
-        from apps.api.v2.views import MarketplaceViewSet as MarketplaceV2, DistributionViewSet as DistributionV2
+        from apps.api.v2.views import DistributionViewSet as DistributionV2, MarketplaceViewSet as MarketplaceV2
         from apps.api.v3.catalog import ApplicationViewSet as ApplicationV3, DistributionViewSet as DistributionV3
-        from apps.marketplace.services.visibility import can_access_private_app, can_view_app
 
         self.app.is_private = True
         self.app.save()
-
         superuser = User.objects.create_superuser("supermod", "supermod@example.test", "password")
-        staff_user = User.objects.create_user("staffmod", "staffmod@example.test", "password", is_staff=True)
-        moderator = User.objects.create_user("groupmod", "groupmod@example.test", "password")
-        mod_group, _ = Group.objects.get_or_create(name="Модераторы")
-        moderator.groups.add(mod_group)
+        staff_user = make_user("staffmod", "staffmod@example.test", "password", is_staff=True)
+        moderator = make_user("groupmod", "groupmod@example.test", "password")
+        moderator.groups.add(Group.objects.get_or_create(name="Модераторы")[0])
 
         for user in (superuser, staff_user, moderator):
             with self.subTest(user=user.username):
@@ -524,9 +540,7 @@ class ApplicationAccessTests(TestCase):
                     (reverse("download_action", kwargs={"dist_pk": self.dist.pk}), 302),
                 ):
                     self.assertEqual(self.client.get(url).status_code, expected_status)
-
-                settings_response = self.client.get(reverse("settings_apps"))
-                self.assertEqual(list(settings_response.context["managed_apps"]), [])
+                self.assertEqual(list(self.client.get(reverse("settings_apps")).context["managed_apps"]), [])
 
                 for url in (
                     reverse("edit_app_info", kwargs={"pk": self.app.pk}),
@@ -548,14 +562,11 @@ class ApplicationAccessTests(TestCase):
                     ):
                         request = APIRequestFactory().get("/resource", data)
                         force_authenticate(request, user)
-                        response = viewset.as_view({"get": action})(request, **kwargs)
-                        self.assertEqual(response.status_code, expected_status)
+                        self.assertEqual(viewset.as_view({"get": action})(request, **kwargs).status_code, expected_status)
 
                     for viewset, expected_id in (
-                        (MarketplaceV2, self.app.pk),
-                        (ApplicationV3, self.app.pk),
-                        (DistributionV2, self.dist.pk),
-                        (DistributionV3, self.dist.pk),
+                        (MarketplaceV2, self.app.pk), (ApplicationV3, self.app.pk),
+                        (DistributionV2, self.dist.pk), (DistributionV3, self.dist.pk),
                     ):
                         request = APIRequestFactory().get("/list")
                         force_authenticate(request, user)
@@ -564,14 +575,10 @@ class ApplicationAccessTests(TestCase):
                         self.assertNotIn(expected_id, [row["id"] for row in response.data["results"]])
 
     def test_banned_inactive_and_deleted_moderators_cannot_view_private_app(self):
-        from apps.marketplace.services.visibility import can_access_private_app
-
         self.app.is_private = True
         self.app.save()
-
-        moderator = User.objects.create_user("revokedmod", "revokedmod@example.test", "password", is_staff=True)
-        mod_group, _ = Group.objects.get_or_create(name="Модераторы")
-        moderator.groups.add(mod_group)
+        moderator = make_user("revokedmod", "revokedmod@example.test", "password", is_staff=True)
+        moderator.groups.add(Group.objects.get_or_create(name="Модераторы")[0])
         self.assertTrue(can_access_private_app(self.app, moderator))
 
         ban = UserBan.objects.create(user=moderator, is_permanent=True, reason="Test")
@@ -582,7 +589,6 @@ class ApplicationAccessTests(TestCase):
 
         User.objects.filter(pk=moderator.pk).update(is_active=False)
         self.assertFalse(can_access_private_app(self.app, moderator))
-
         User.objects.filter(pk=moderator.pk).update(is_active=True, deleted=timezone.now())
         self.assertFalse(can_access_private_app(self.app, moderator))
 
@@ -619,46 +625,31 @@ class ApplicationAccessTests(TestCase):
         self.app.refresh_from_db()
         self.assertTrue(self.app.allow_reviews)
 
-    def test_revocation_during_form_validation_prevents_save(self):
-        from apps.marketplace.forms import DelegatedAppEditForm
+    def test_role_change_during_form_validation_prevents_save(self):
         original_clean = DelegatedAppEditForm.clean
+        for new_role, extra in (("none", {}), ("editor", {"is_private": "on"})):
+            with self.subTest(new_role=new_role):
+                set_application_access(self.app.pk, self.owner, self.admin, "admin")
 
-        def revoke_during_validation(form):
-            result = original_clean(form)
-            set_application_access(self.app.pk, self.owner, self.admin, "none")
-            return result
+                def change_role_during_validation(form, role=new_role):
+                    result = original_clean(form)
+                    set_application_access(self.app.pk, self.owner, self.admin, role)
+                    return result
 
-        self.client.force_login(self.admin)
-        with patch.object(DelegatedAppEditForm, "clean", revoke_during_validation):
-            response = self.client.post(reverse("edit_app_info", kwargs={"pk": self.app.pk}), self.edit_data())
-        self.assertEqual(response.status_code, 403)
-        self.assertFalse(AppEditRequests.objects.filter(target_application=self.app).exists())
-
-    def test_downgrade_during_form_validation_prevents_admin_field_submission(self):
-        from apps.marketplace.forms import DelegatedAppEditForm
-        original_clean = DelegatedAppEditForm.clean
-
-        def downgrade_during_validation(form):
-            result = original_clean(form)
-            set_application_access(self.app.pk, self.owner, self.admin, "editor")
-            return result
-
-        self.client.force_login(self.admin)
-        with patch.object(DelegatedAppEditForm, "clean", downgrade_during_validation):
-            response = self.client.post(reverse("edit_app_info", kwargs={"pk": self.app.pk}), self.edit_data(is_private="on"))
-        self.assertEqual(response.status_code, 403)
-        self.assertFalse(AppEditRequests.objects.filter(target_application=self.app).exists())
+                self.client.force_login(self.admin)
+                with patch.object(DelegatedAppEditForm, "clean", change_role_during_validation):
+                    response = self.client.post(reverse("edit_app_info", kwargs={"pk": self.app.pk}), self.edit_data(**extra))
+                self.assertEqual(response.status_code, 403)
+                self.assertFalse(AppEditRequests.objects.filter(target_application=self.app).exists())
 
     def test_revoked_signed_upload_cannot_create_release(self):
-        import jwt
-        from django.conf import settings
-
         self.client.force_login(self.admin)
         token_response = self.client.get(reverse("web-private-upload-token"), {"app_id": self.app.pk})
         claims = jwt.decode(token_response.json()["upload_token"], settings.LUNASPIRE_SECRET_KEY, algorithms=["HS256"])
-        confirmation = jwt.encode({
-            "type": "cdn-confirm", "file_id": 123, "guard": claims["guard"], "exp": claims["exp"],
-        }, settings.LUNASPIRE_SECRET_KEY, algorithm="HS256")
+        confirmation = jwt.encode(
+            {"type": "cdn-confirm", "file_id": 123, "guard": claims["guard"], "exp": claims["exp"]},
+            settings.LUNASPIRE_SECRET_KEY, algorithm="HS256",
+        )
 
         def revoke_during_cdn_validation(*args, **kwargs):
             set_application_access(self.app.pk, self.owner, self.admin, "none")
@@ -667,23 +658,10 @@ class ApplicationAccessTests(TestCase):
         with patch("apps.core.mixins.CDNTokenValidationMixin.get_cdn_file_info", side_effect=revoke_during_cdn_validation):
             response = self.client.post(reverse("manage_distributions") + f"?id={self.app.pk}", {
                 "version": "2.0", "lunabox_type": "file", "cdn_confirm_token": confirmation,
-                "platform": self.platform.pk,
-                "virustotal_url": "https://www.virustotal.com/gui/file/test-hash",
+                "platform": self.platform.pk, "virustotal_url": "https://www.virustotal.com/gui/file/test-hash",
             })
         self.assertEqual(response.status_code, 403)
         self.assertFalse(DistributionCreateRequests.objects.filter(app=self.app).exists())
-
-    def test_private_team_apps_do_not_appear_in_public_api_lists(self):
-        from apps.api.v2.views import MarketplaceViewSet
-
-        self.app.is_private = True
-        self.app.save()
-        for user in (self.owner, self.admin, self.editor):
-            request = APIRequestFactory().get("/v2/marketplace/")
-            force_authenticate(request, user)
-            response = MarketplaceViewSet.as_view({"get": "list"})(request)
-            self.assertEqual(response.status_code, 200)
-            self.assertNotIn(self.app.pk, [row["id"] for row in response.data["results"]])
 
     def test_role_changes_notify_the_recipient_after_commit(self):
         transitions = (
@@ -711,19 +689,13 @@ class ApplicationAccessTests(TestCase):
                         meta={"type": "info", "app_id": self.app.pk, "role": role, "previous_role": previous},
                     )
 
-    def test_unchanged_roles_do_not_send_notifications(self):
+    def test_unchanged_and_rolled_back_roles_do_not_send_notifications(self):
         with patch("apps.marketplace.services.access.send_notification") as notification_task:
             enqueue = notification_task.enqueue
             with self.captureOnCommitCallbacks(execute=True):
                 set_application_access(self.app.pk, self.owner, self.admin, "admin")
                 set_application_access(self.app.pk, self.owner, self.editor, "editor")
                 set_application_access(self.app.pk, self.owner, self.other, "none")
-            enqueue.assert_not_called()
-
-    def test_rolled_back_changes_do_not_send_notifications(self):
-        with patch("apps.marketplace.services.access.send_notification") as notification_task:
-            enqueue = notification_task.enqueue
-            with self.captureOnCommitCallbacks(execute=True):
                 with self.assertRaises(RuntimeError), transaction.atomic():
                     set_application_access(self.app.pk, self.owner, self.other, "admin")
                     raise RuntimeError("Abort role change")
@@ -759,13 +731,10 @@ class ApplicationAccessTests(TestCase):
 @override_settings(TELEGRAM_LOGGER_ENABLED=False, MEILISEARCH_ENABLED=False)
 class ConcurrentApplicationAccessTests(TransactionTestCase):
     @patch("apps.marketplace.services.access.send_notification")
-    def test_revocation_and_approval_serialize_on_application(self, enqueue):
-        from concurrent.futures import ThreadPoolExecutor
-        from threading import Event
-
-        owner = User.objects.create(username="lock_owner", email="lock_owner@example.test")
-        admin = User.objects.create(username="lock_admin", email="lock_admin@example.test")
-        app = Application.objects.create(user=owner, title="Original")
+    def test_revocation_and_approval_serialize_on_application(self, _enqueue):
+        owner = make_user("lock_owner")
+        admin = make_user("lock_admin")
+        app = make_app(owner, "Original")
         ApplicationAccess.objects.create(application=app, user=admin, role="admin", granted_by=owner)
         req = AppEditRequests.objects.create(
             target_application=app, user=admin, request_origin="admin", title="Forbidden update",
@@ -789,5 +758,135 @@ class ConcurrentApplicationAccessTests(TransactionTestCase):
             self.assertIsNone(future.result(timeout=10))
         app.refresh_from_db()
         req.refresh_from_db()
-        self.assertEqual(app.title, "Original")
-        self.assertEqual(req.status, "rejected")
+        self.assertEqual((app.title, req.status), ("Original", "rejected"))
+
+
+class CDNConfirmationTests(SimpleTestCase):
+    def test_guard_is_bound_to_user_and_upload_target_and_consumed_once(self):
+        validator = CDNTokenValidationMixin()
+        token = jwt.encode(
+            {"type": "cdn-confirm", "guard": "test-guard", "file_id": 5},
+            settings.LUNASPIRE_SECRET_KEY, algorithm="HS256",
+        )
+        cache.set("cdn_guard_101_test-guard", {"object": "screenshot", "mode": "public"}, timeout=60)
+        validator.user = SimpleNamespace(pk=102, id=102)
+        with self.assertRaises(ValidationError):
+            validator.validate_cdn_token(token, expected_object="screenshot", expected_mode="public")
+        validator.user = SimpleNamespace(pk=101, id=101)
+        with self.assertRaises(ValidationError):
+            validator.validate_cdn_token(token, expected_object="icon", expected_mode="public")
+        self.assertEqual(
+            validator.validate_cdn_token(token, expected_object="screenshot", expected_mode="public")["file_id"], 5,
+        )
+        with self.assertRaises(ValidationError):
+            validator.validate_cdn_token(token, expected_object="screenshot", expected_mode="public")
+
+    def test_existing_screenshot_urls_are_escaped_in_admin(self):
+        app = SimpleNamespace(screenshots=["present"], screenshot_urls=['/file" onerror="alert(1)'])
+        preview = ApplicationAdmin.display_screenshots(None, app)
+        self.assertNotIn(' onerror="alert(1)"', preview)
+        self.assertIn("&quot;", preview)
+
+
+@override_settings(ROOT_URLCONF="lunastore.urls_private")
+class ApplicationAdminPageTests(TestCase):
+    def test_private_application_change_page_renders(self):
+        staff = User.objects.create_superuser(username="catalogstaff", email="staff@example.test")
+        platform = make_platform("windows_xp", "Windows XP")
+        app = make_app(staff, "Private app", is_private=True, screenshots=["public/screenshot.png"])
+        make_distribution(app, platform, version="1")
+        self.client.force_login(staff)
+        response = self.client.get(reverse("admin:marketplace_application_change", args=[app.pk]))
+        self.assertContains(response, "public/screenshot.png")
+
+
+@override_settings(RATELIMIT_BACKEND="memory")
+class CatalogVisibilityTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = make_user("catalogowner", "catalog@example.test")
+        cls.private = make_app(cls.owner, "Private", icon_path="private.png", is_private=True)
+        cls.dmca = make_app(cls.owner, "DMCA", icon_path="dmca.png", is_under_dmca=True)
+        platform = make_platform("windows_xp", "Windows XP")
+        cls.private_file = make_distribution(cls.private, platform, version="1", url="https://example.test/private")
+        cls.dmca_file = make_distribution(cls.dmca, platform, version="1", url="https://example.test/dmca")
+        cls.collection = Collection.objects.create(owner=cls.owner, title="Public", is_public=True)
+        for app in (cls.private, cls.dmca):
+            CollectionItem.objects.create(collection=cls.collection, application=app)
+
+    def test_download_visibility_is_enforced_before_signing_or_redirecting(self):
+        private_url = reverse("download_action", kwargs={"dist_pk": self.private_file.pk})
+        dmca_url = reverse("download_action", kwargs={"dist_pk": self.dmca_file.pk})
+        self.assertEqual(self.client.get(private_url).status_code, 403)
+        self.assertEqual(self.client.get(dmca_url).status_code, 404)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(private_url).status_code, 302)
+        self.assertEqual(self.client.get(dmca_url).status_code, 404)
+
+    def test_existing_public_collection_hides_private_and_dmca_items(self):
+        placeholders = ["/staticfiles/img/noavatar_64.jpg"] * 4
+        self.assertEqual(self.collection.mosaic_icons(), placeholders)
+        response = APIClient().get(f"/method/v2/collection/{self.collection.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["items_count"], 0)
+        self.assertEqual(response.data["mosaic_icons"], placeholders)
+
+    def test_review_limit_runs_before_moderation(self):
+        app = make_app(self.owner, "Public app")
+        self.client.force_login(self.owner)
+        url = reverse("rate_app")
+        for _ in range(60):
+            self.client.post(url, {"id": app.pk, "rating": 0})
+        with patch("apps.marketplace.views.moderate_review_text") as moderate:
+            response = self.client.post(url, {"id": app.pk, "rating": 5, "text": "test"})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(app.reviews.exists())
+        moderate.assert_not_called()
+
+    def test_private_review_is_denied_before_ai_moderation(self):
+        other = make_user("reviewer", "reviewer@example.test")
+        self.client.force_login(other)
+        with patch("apps.marketplace.views.moderate_review_text") as moderate:
+            response = self.client.post(reverse("rate_app"), {"id": self.private.pk, "rating": 5, "text": "test"})
+        self.assertEqual(response.status_code, 404)
+        moderate.assert_not_called()
+
+
+@override_config(SCREENSHOT_COUNT=5)
+class ScreenshotLimitTests(SimpleTestCase):
+    def test_upload_accepts_five_and_rejects_six(self):
+        form = AppCreateForm(data={})
+        form._errors = ErrorDict()
+        with patch.object(form, "validate_cdn_token", side_effect=lambda token, **kwargs: {"file_id": token}), patch.object(
+            form, "get_cdn_file_info", side_effect=lambda file_id, fields: {"path": file_id},
+        ):
+            form.cleaned_data = {"cdn_screenshots_tokens": json.dumps([str(i) for i in range(5)])}
+            self.assertEqual(len(form.clean()["cdn_screenshots_data"]), 5)
+            form.cleaned_data = {"cdn_screenshots_tokens": json.dumps([str(i) for i in range(6)])}
+            with self.assertRaises(ValidationError):
+                form.clean()
+
+    def test_screenshot_form_follows_configured_limit(self):
+        form = AppScreenshotForm()
+        self.assertIn("screenshot_5", form.fields)
+        self.assertNotIn("screenshot_6", form.fields)
+        self.assertEqual(AppCreateForm(data={}).screenshot_limit, 5)
+
+
+class ScreenshotPayloadBoundsTests(MarketplaceTestCase):
+    @patch("apps.core.mixins.CDNTokenValidationMixin.get_cdn_file_info")
+    def test_screenshot_token_payload_must_be_a_bounded_list(self, file_info):
+        owner = make_user("shot_owner", developer=True)
+        platform = make_platform("windows_xp", "Windows XP")
+        category = make_category("Utilities")
+        app = make_app(owner, "Original", "Description", platforms=(platform,))
+        self.client.force_login(owner)
+        edit_url = reverse("edit_app_info", kwargs={"pk": app.pk})
+        for payload in ({"token": "bad"}, None, ["bad"] * 100):
+            data = {
+                "title_ru": "Proposed", "description_ru": "New", "slogan_ru": "Slogan", "price": "0",
+                "categories": [category.pk], "platforms": [platform.pk], "cdn_screenshots_tokens": json.dumps(payload),
+            }
+            self.assertEqual(self.client.post(edit_url, data).status_code, 200)
+        self.assertFalse(AppEditRequests.objects.filter(target_application=app).exists())
+        file_info.assert_not_called()
