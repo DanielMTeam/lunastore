@@ -693,6 +693,7 @@ class RuntimeMemoryConfigTests(SimpleTestCase):
         with override_settings(SENTRY_ENABLED=False, SENTRY_DSN=""), mock.patch.object(
             sentry_mod, "_initialized", False
         ):
+            self.assertFalse(sentry_mod.preload_sentry())
             self.assertFalse(sentry_mod.init_sentry())
 
     def test_gunicorn_config_hooks_run_safely(self):
@@ -709,6 +710,8 @@ class RuntimeMemoryConfigTests(SimpleTestCase):
             spec.loader.exec_module(conf)
             self.addCleanup(gc.unfreeze)
             self.assertTrue(conf.preload_app)
+            self.assertEqual(conf.worker_class, "gthread")
+            self.assertGreaterEqual(conf.threads, 1)
             self.assertGreater(conf.max_requests, 0)
             conf.when_ready(None)
             with mock.patch("lunastore.sentry.init_sentry") as mock_sentry, mock.patch(
@@ -718,3 +721,33 @@ class RuntimeMemoryConfigTests(SimpleTestCase):
             mock_db_close.assert_called_once()
             mock_cache_close.assert_called_once()
             mock_sentry.assert_called_once()
+
+
+class BannerCacheTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def test_random_banner_caches_and_invalidates_on_save_delete(self):
+        from apps.core.context_processors import ACTIVE_BANNERS_CACHE_KEY, random_banner
+        from apps.core.models import Banner
+
+        banner = Banner.objects.create(title="Promo", image="otherdata/promo.png", url="https://example.test", is_active=True)
+        with self.assertNumQueries(1):
+            first = random_banner(None)["sidebar_banner"]
+        self.assertEqual(first.pk, banner.pk)
+        with self.assertNumQueries(0):
+            second = random_banner(None)["sidebar_banner"]
+        self.assertEqual(second.pk, banner.pk)
+
+        banner.is_active = False
+        banner.save()
+        self.assertIsNone(cache.get(ACTIVE_BANNERS_CACHE_KEY))
+        self.assertIsNone(random_banner(None)["sidebar_banner"])
+
+        banner.is_active = True
+        banner.save()
+        self.assertIsNotNone(random_banner(None)["sidebar_banner"])
+        banner.delete()
+        self.assertIsNone(cache.get(ACTIVE_BANNERS_CACHE_KEY))
+        self.assertIsNone(random_banner(None)["sidebar_banner"])

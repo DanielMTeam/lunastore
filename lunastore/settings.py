@@ -28,7 +28,7 @@ SENTRY_CA_BUNDLE = os.getenv("SENTRY_CA_BUNDLE", "")
 SENTRY_TRACES_SAMPLE_RATE = float(
     os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.2"))
 SENTRY_PROFILES_SAMPLE_RATE = float(
-    os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.1"))
+    os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.0"))
 SENTRY_ENVIRONMENT = os.getenv("SENTRY_ENVIRONMENT", "production")
 
 # optional clickhouse analytics (disabled by default)
@@ -724,7 +724,7 @@ CONSTANCE_CONFIG = {
         float,
     ),
     "SENTRY_PROFILES_SAMPLE_RATE": (
-        float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.1")),
+        float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.0")),
         "Sentry profiles sample rate (требует перезагрузки)",
         float,
     ),
@@ -1253,6 +1253,9 @@ AUTH_USER_MODEL = "user.User"
 
 WHITENOISE_MANIFEST_STRICT = False
 
+_log_handlers = ["console", "file"] if DEBUG else ["console"]
+_app_log_level = "DEBUG" if DEBUG else "INFO"
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -1272,39 +1275,45 @@ LOGGING = {
             "class": "logging.StreamHandler",
             "formatter": "simple",
         },
-        "file": {
-            "level": "DEBUG",
-            "class": "logging.handlers.RotatingFileHandler",
-            "filename": "debug.log",
-            "maxBytes": 15 * 1024 * 1024,  # 15 MB
-            "backupCount": 5,
-            "formatter": "verbose",
-        },
+        **(
+            {
+                "file": {
+                    "level": "DEBUG",
+                    "class": "logging.handlers.RotatingFileHandler",
+                    "filename": "debug.log",
+                    "maxBytes": 15 * 1024 * 1024,  # 15 MB
+                    "backupCount": 5,
+                    "formatter": "verbose",
+                }
+            }
+            if DEBUG
+            else {}
+        ),
     },
     "loggers": {
         "django": {
-            "handlers": ["console", "file"],
+            "handlers": _log_handlers,
             "level": "INFO",
             "propagate": True,
         },
         "user": {
-            "handlers": ["console", "file"],
-            "level": "DEBUG",
+            "handlers": _log_handlers,
+            "level": _app_log_level,
             "propagate": False,
         },
         "marketplace": {
-            "handlers": ["console", "file"],
-            "level": "DEBUG",
+            "handlers": _log_handlers,
+            "level": _app_log_level,
             "propagate": False,
         },
         "core": {
-            "handlers": ["console", "file"],
-            "level": "DEBUG",
+            "handlers": _log_handlers,
+            "level": _app_log_level,
             "propagate": False,
         },
         "analytics": {
-            "handlers": ["console", "file"],
-            "level": "DEBUG",
+            "handlers": _log_handlers,
+            "level": _app_log_level,
             "propagate": False,
         },
     },

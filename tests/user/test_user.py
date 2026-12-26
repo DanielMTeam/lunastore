@@ -466,3 +466,40 @@ class MemoryLeakFixTests(TestCase):
             process_login_notification.func(user.id, "8.8.8.8", "Mozilla/5.0 Chrome/120.0.0.0")
         mock_geo.assert_called_once_with("8.8.8.8")
         self.assertEqual(mock_notify.call_args.kwargs["meta"]["device_info"]["location"], "Berlin, Germany")
+
+    def test_user_session_middleware_caches_ban_and_session_with_signal_invalidation(self):
+        from django.contrib.sessions.backends.db import SessionStore
+        from django.core.cache import cache
+        from django.http import HttpResponse
+        from apps.user.middleware import USER_SESSION_TOUCHED_CACHE_PREFIX, UserSessionMiddleware
+        from apps.user.models import UserBan, UserSession
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        user = make_user("sess_cache_user", "sesscache@example.com", "Pass12345!")
+        rf = RequestFactory()
+        session = SessionStore()
+        session["_auth_user_id"] = str(user.pk)
+        session["_auth_user_backend"] = "django.contrib.auth.backends.ModelBackend"
+        session.save()
+
+        def make_req():
+            req = rf.get("/")
+            req.user = user
+            req.session = session
+            return req
+
+        mw = UserSessionMiddleware(lambda r: HttpResponse("ok"))
+        mw(make_req())
+        with self.assertNumQueries(0):
+            mw(make_req())
+
+        us = UserSession.objects.get(session_key=session.session_key)
+        us.delete()
+        self.assertIsNone(cache.get(f"{USER_SESSION_TOUCHED_CACHE_PREFIX}{session.session_key}"))
+
+        with mock.patch("apps.user.signals.refresh_banned_ips_cache"):
+            UserBan.objects.create(user=user, reason="test")
+        req_after_ban = make_req()
+        mw(req_after_ban)
+        self.assertFalse(req_after_ban.user.is_authenticated)

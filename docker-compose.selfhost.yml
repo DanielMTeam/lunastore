@@ -2,7 +2,7 @@ services:
     redis:
         image: redis:7-alpine
         restart: always
-        command: redis-server --appendonly yes
+        command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy volatile-lru
         networks:
             - storenetwork
         healthcheck:
@@ -28,6 +28,7 @@ services:
         volumes:
             - clickhouse_data:/var/lib/clickhouse
             - ./clickhouse/config.d/system_logs.xml:/etc/clickhouse-server/config.d/system_logs.xml:ro
+            - ./clickhouse/config.d/memory.xml:/etc/clickhouse-server/config.d/memory.xml:ro
         healthcheck:
             test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping || exit 1"]
             interval: 10s
@@ -70,6 +71,8 @@ services:
             MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
             # Allows in-place DB upgrade when the Meilisearch image version changes.
             MEILI_UPGRADE_DB: "true"
+            MEILI_MAX_INDEXING_MEMORY: 256MiB
+            MEILI_MAX_INDEXING_THREADS: "2"
         volumes:
             - meili_data:/meili_data
         healthcheck:
@@ -136,9 +139,9 @@ services:
             sh -c "python manage.py collectstatic --noinput &&
                    python manage.py migrate --noinput &&
                    python manage.py createcachetable && (
-                   DJANGO_ROOT_URLCONF=lunastore.urls_api      gunicorn -c gunicorn.conf.py lunastore.wsgi:application --bind 0.0.0.0:7088 --workers 3 &
-                   DJANGO_ROOT_URLCONF=lunastore.urls_private  gunicorn -c gunicorn.conf.py lunastore.wsgi:application --bind 0.0.0.0:8088 --workers 2 &
-                   DJANGO_ROOT_URLCONF=lunastore.urls          gunicorn -c gunicorn.conf.py lunastore.wsgi:application --bind 0.0.0.0:9088 --workers 3 &
+                   DJANGO_ROOT_URLCONF=lunastore.urls_api      gunicorn -c gunicorn.conf.py lunastore.wsgi:application --bind 0.0.0.0:7088 --workers 2 --threads 4 &
+                   DJANGO_ROOT_URLCONF=lunastore.urls_private  gunicorn -c gunicorn.conf.py lunastore.wsgi:application --bind 0.0.0.0:8088 --workers 1 --threads 2 &
+                   DJANGO_ROOT_URLCONF=lunastore.urls          gunicorn -c gunicorn.conf.py lunastore.wsgi:application --bind 0.0.0.0:9088 --workers 2 --threads 4 &
                    wait
                    )"
 
