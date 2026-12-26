@@ -102,7 +102,7 @@ _ALLOWED_PROP_GROUPS = (
     "transition-duration", "transition-timing-function", "transition-delay",
     "animation", "animation-name", "animation-duration", "animation-timing-function",
     "animation-delay", "animation-iteration-count", "animation-direction", "animation-fill-mode",
-    "scrollbar-color", "scrollbar-width", "rotate",
+    "scrollbar-color", "scrollbar-width",
 )
 ALLOWED_CSS_PROPERTIES = frozenset(_ALLOWED_PROP_GROUPS)
 
@@ -116,7 +116,7 @@ SAFE_CSS_FUNCTIONS = frozenset({
     "cubic-bezier", "steps",
     "blur", "brightness", "contrast", "drop-shadow", "grayscale",
     "hue-rotate", "invert", "opacity", "saturate", "sepia",
-    "minmax", "repeat", "fit-content", "rotate", "rotatex", "rotatey", "rotatez", "rotate3d",
+    "minmax", "repeat", "fit-content",
 })
 
 _SAFE_FILTER_FUNCTIONS = frozenset({
