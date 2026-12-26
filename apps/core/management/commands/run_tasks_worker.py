@@ -1,3 +1,4 @@
+import gc
 import logging
 import signal
 import time
@@ -72,6 +73,10 @@ class Command(BaseCommand):
         # Set up signal handlers for graceful termination
         signal.signal(signal.SIGINT, self._signal_handler)
         signal.signal(signal.SIGTERM, self._signal_handler)
+
+        from lunastore.sentry import init_sentry
+
+        init_sentry()
 
         worker_id = executor._generate_worker_id()
 
@@ -174,6 +179,8 @@ class Command(BaseCommand):
 
             if result is not None:
                 tasks_processed += 1
+                if tasks_processed % 50 == 0:
+                    gc.collect()
                 status_style = (
                     self.style.SUCCESS
                     if result.status == "SUCCESSFUL"

@@ -136,9 +136,9 @@ services:
             sh -c "python manage.py collectstatic --noinput &&
                    python manage.py migrate --noinput &&
                    python manage.py createcachetable && (
-                   DJANGO_ROOT_URLCONF=lunastore.urls_api      gunicorn lunastore.wsgi:application --bind 0.0.0.0:7088 --workers 3 &
-                   DJANGO_ROOT_URLCONF=lunastore.urls_private  gunicorn lunastore.wsgi:application --bind 0.0.0.0:8088 --workers 2 &
-                   DJANGO_ROOT_URLCONF=lunastore.urls          gunicorn lunastore.wsgi:application --bind 0.0.0.0:9088 --workers 3 &
+                   DJANGO_ROOT_URLCONF=lunastore.urls_api      gunicorn -c gunicorn.conf.py lunastore.wsgi:application --bind 0.0.0.0:7088 --workers 3 &
+                   DJANGO_ROOT_URLCONF=lunastore.urls_private  gunicorn -c gunicorn.conf.py lunastore.wsgi:application --bind 0.0.0.0:8088 --workers 2 &
+                   DJANGO_ROOT_URLCONF=lunastore.urls          gunicorn -c gunicorn.conf.py lunastore.wsgi:application --bind 0.0.0.0:9088 --workers 3 &
                    wait
                    )"
 
@@ -171,7 +171,7 @@ services:
         volumes:
             - ./media:/app/media
             - ./certs:/app/certs:ro
-        command: python manage.py run_tasks_worker --continuous --interval 1.0
+        command: python manage.py run_tasks_worker --continuous --interval 1.0 --max-tasks 1000
 
 networks:
     storenetwork:

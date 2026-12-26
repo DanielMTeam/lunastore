@@ -685,3 +685,37 @@ class SpireThumbnailIntegrationTests(TestCase):
                 html = helper(None, obj)
                 self.assertIn(f'href="//spire.example.test/{full_path}"', html)
                 self.assertIn(f'src="//spire.example.test/img/{thumb}"', html)
+
+
+class RuntimeMemoryConfigTests(SimpleTestCase):
+    def test_init_sentry_disabled_skips_import(self):
+        from lunastore import sentry as sentry_mod
+
+        with override_settings(SENTRY_ENABLED=False, SENTRY_DSN=""), mock.patch.object(
+            sentry_mod, "_initialized", False
+        ):
+            self.assertFalse(sentry_mod.init_sentry())
+
+    def test_gunicorn_config_hooks_run_safely(self):
+        import gc
+        import importlib.util
+        import os
+        from pathlib import Path
+
+        spec = importlib.util.spec_from_file_location(
+            "gunicorn_conf", Path(__file__).resolve().parents[2] / "gunicorn.conf.py"
+        )
+        conf = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(os.environ, {}, clear=False):
+            spec.loader.exec_module(conf)
+            self.addCleanup(gc.unfreeze)
+            self.assertTrue(conf.preload_app)
+            self.assertGreater(conf.max_requests, 0)
+            conf.when_ready(None)
+            with mock.patch("lunastore.sentry.init_sentry") as mock_sentry, mock.patch(
+                "django.db.connections.close_all"
+            ) as mock_db_close, mock.patch("django.core.cache.caches.close_all") as mock_cache_close:
+                conf.post_fork(None, None)
+            mock_db_close.assert_called_once()
+            mock_cache_close.assert_called_once()
+            mock_sentry.assert_called_once()

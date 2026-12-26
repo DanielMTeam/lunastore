@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import base64
 import hashlib
 import io
@@ -9,13 +11,16 @@ import time
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
 import requests
 from django.conf import settings
 from django.core.cache import cache
-from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
+
+if TYPE_CHECKING:
+    from PIL import Image, ImageFont
 
 logger = logging.getLogger(__name__)
 
@@ -224,6 +229,8 @@ def _find_font_path(bold: bool) -> str | None:
 
 @lru_cache(maxsize=32)
 def _load_font_file(font_path: str | None, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    from PIL import ImageFont
+
     if font_path:
         try:
             return ImageFont.truetype(font_path, size=size)
@@ -332,6 +339,8 @@ def _load_raw_logo_bytes() -> bytes:
 
 @lru_cache(maxsize=16)
 def load_lunastore_logo_png(size: int) -> bytes:
+    from PIL import Image
+
     raw = _load_raw_logo_bytes()
     with Image.open(io.BytesIO(raw)) as img:
         rgba = img.convert("RGBA")
@@ -375,6 +384,8 @@ def _build_safe_icon_url(icon_path: str | None) -> tuple[str, str] | None:
 
 
 def _make_rounded_mask(size: int, radius: int) -> Image.Image:
+    from PIL import Image, ImageDraw
+
     ss = 4
     mask_hi = Image.new("L", (size * ss, size * ss), 0)
     draw = ImageDraw.Draw(mask_hi)
@@ -387,6 +398,8 @@ def _make_rounded_mask(size: int, radius: int) -> Image.Image:
 
 
 def _process_icon_bytes(raw_bytes: bytes, size: int, radius: int) -> bytes | None:
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
     try:
         with Image.open(io.BytesIO(raw_bytes)) as img:
             if img.width <= 0 or img.height <= 0:
@@ -518,6 +531,8 @@ def render_badge_png(
     is_app_icon: bool,
     scale: int = 1,
 ) -> bytes:
+    from PIL import Image, ImageDraw
+
     render_scale = _effective_render_scale("png", scale)
     canvas_w = layout.width * render_scale
     canvas_h = layout.height * render_scale

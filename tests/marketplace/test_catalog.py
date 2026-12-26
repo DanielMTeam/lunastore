@@ -1151,7 +1151,7 @@ class AppBadgeTests(TestCase):
             return real_image_open(*args, **kwargs)
 
         with mock.patch("apps.marketplace.services.badges.requests.get") as mock_get, mock.patch(
-            "apps.marketplace.services.badges.Image.open", side_effect=bomb_once,
+            "PIL.Image.open", side_effect=bomb_once,
         ):
             mock_get.return_value = _mock_http_response(200, chunks=[_make_png_bytes()])
             resp = self.client.get(url)

@@ -298,7 +298,7 @@ class EnglishUsernameFormAndModelTests(TestCase):
             User(username="РусскийНик", email="test_ru@example.com").clean()
 
         user = make_user("english_user", "en@gmail.com", "password123")
-        with mock.patch("apps.user.validators.dns.resolver.Resolver.resolve"):
+        with mock.patch("dns.resolver.Resolver.resolve"):
             bad = ProfileUpdateForm(data={"username": "РусскийНик", "email": "en@gmail.com"}, instance=user)
             self.assertFalse(bad.is_valid())
             self.assertIn("username", bad.errors)
@@ -431,3 +431,39 @@ class ThemePersistenceTests(TestCase):
         dark_html = settings_ui(self.request("get")).content.decode()
         self.assertIn('id="darkthm-css"', dark_html)
         self.assertNotIn('id="windows7-css"', dark_html)
+
+
+class MemoryLeakFixTests(TestCase):
+    def test_user_session_middleware_clears_thread_local_request(self):
+        from django.contrib.auth.models import AnonymousUser
+        from django.http import HttpResponse
+        from apps.core.local import get_current_request, set_current_request
+        from apps.user.middleware import UserSessionMiddleware
+
+        rf = RequestFactory()
+        set_current_request(None)
+
+        req = rf.get("/")
+        req.user = AnonymousUser()
+        middleware = UserSessionMiddleware(lambda r: HttpResponse("ok"))
+        self.assertEqual(middleware(req).status_code, 200)
+        self.assertIsNone(get_current_request())
+
+        def boom(r):
+            raise RuntimeError("boom")
+
+        failing_middleware = UserSessionMiddleware(boom)
+        with self.assertRaises(RuntimeError):
+            failing_middleware(req)
+        self.assertIsNone(get_current_request())
+
+    def test_process_login_notification_reuses_get_location_geoip(self):
+        from apps.user.tasks import process_login_notification
+
+        user = make_user("geo_login_user", "geologin@example.com", "Pass12345!")
+        with mock.patch("apps.user.tasks.get_location_geoip", return_value="Berlin, Germany") as mock_geo, mock.patch(
+            "apps.core.notifications.services.NotificationService.send_notification"
+        ) as mock_notify:
+            process_login_notification.func(user.id, "8.8.8.8", "Mozilla/5.0 Chrome/120.0.0.0")
+        mock_geo.assert_called_once_with("8.8.8.8")
+        self.assertEqual(mock_notify.call_args.kwargs["meta"]["device_info"]["location"], "Berlin, Germany")

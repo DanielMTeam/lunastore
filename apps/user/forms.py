@@ -18,7 +18,6 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from PIL import Image
 from apps.core.themes import THEME_CHOICES
 from apps.core.utils import get_client_ip
 

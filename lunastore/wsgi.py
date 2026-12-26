@@ -14,3 +14,13 @@ from django.core.wsgi import get_wsgi_application
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'lunastore.settings')
 
 application = get_wsgi_application()
+
+if os.environ.get("_LUNASTORE_GUNICORN_PRELOAD") == "1":
+    from django.urls import get_resolver
+
+    # Warm up URLConf in master before gc.freeze() and fork() for CoW sharing.
+    _ = get_resolver().url_patterns
+else:
+    from lunastore.sentry import init_sentry
+
+    init_sentry()
