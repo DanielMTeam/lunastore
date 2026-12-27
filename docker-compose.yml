@@ -140,6 +140,7 @@ services:
             - /mnt/data/lunaspire/storage:/app/storage
         ports:
             - "6080:8080"
+            - "127.0.0.1:6081:8081"
         command: >
             sh -c "./main"
         healthcheck:
