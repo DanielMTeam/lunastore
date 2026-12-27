@@ -3,8 +3,12 @@ import logging
 from constance.signals import config_updated
 from django.conf import settings
 from django.contrib.admin.models import ADDITION, LogEntry
-from django.db.models.signals import post_save
+from django.core.cache import cache
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
+
+from apps.core.context_processors import ACTIVE_BANNERS_CACHE_KEY
+from apps.core.models import Banner
 
 from apps.core.logger.config import (
     is_category_enabled,
@@ -84,3 +88,8 @@ def notify_on_constance_update(sender, key, old_value, new_value, **kwargs):
         old_value=old_value,
         new_value=new_value,
     )
+
+
+@receiver([post_save, post_delete], sender=Banner)
+def invalidate_active_banners_cache(sender, **kwargs):
+    cache.delete(ACTIVE_BANNERS_CACHE_KEY)

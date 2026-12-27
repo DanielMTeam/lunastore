@@ -45,7 +45,10 @@ class Command(BaseCommand):
                         'SENTRY_ENVIRONMENT',
                         'unknown')}"))
 
-        # step 2: check if sentry sdk client is active
+        # step 2: initialize lazily if needed and check if sentry sdk client is active
+        from lunastore.sentry import init_sentry
+
+        init_sentry()
         client = sentry_sdk.get_client()
         if not client.is_active():
             self.stderr.write(

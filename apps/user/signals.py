@@ -26,6 +26,7 @@ from .models import (
     DevRequestsModel,
     NoSpamRule,
     UserBan,
+    UserSession,
 )
 from .services.antispam import AntiSpamService
 from .tasks import refresh_banned_ips_cache
@@ -43,7 +44,10 @@ def update_ipban_cache(sender: type, **kwargs: Any) -> None:
     from .services.bans import active_bans
     from apps.core.utils import force_logout
 
+    from .middleware import USER_ACTIVE_BAN_CACHE_PREFIX
+
     ban = kwargs["instance"]
+    cache.delete(f"{USER_ACTIVE_BAN_CACHE_PREFIX}{ban.user_id}")
     if active_bans().filter(pk=ban.pk).exists():
         with transaction.atomic():
             UserModel.objects.all_with_deleted().select_for_update().get(pk=ban.user_id)
@@ -75,6 +79,14 @@ def kick_from_session_on_ban(
     if not created and not instance.is_active:
         from apps.core.utils import force_logout
         force_logout(instance)
+
+
+@receiver(post_delete, sender=UserSession)
+def clear_user_session_touch_cache(sender: type, instance: UserSession, **kwargs: Any) -> None:
+    if instance.session_key:
+        from .middleware import USER_SESSION_TOUCHED_CACHE_PREFIX
+
+        cache.delete(f"{USER_SESSION_TOUCHED_CACHE_PREFIX}{instance.session_key}")
 
 
 @receiver(user_logged_out)

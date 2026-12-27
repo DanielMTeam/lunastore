@@ -1,0 +1,11 @@
+<clickhouse>
+    <!-- cap memory and thread pools for single-node prod -->
+    <max_server_memory_usage>805306368</max_server_memory_usage>
+    <mark_cache_size>67108864</mark_cache_size>
+    <uncompressed_cache_size>0</uncompressed_cache_size>
+    <max_concurrent_queries>32</max_concurrent_queries>
+    <max_thread_pool_size>128</max_thread_pool_size>
+    <background_pool_size>4</background_pool_size>
+    <background_schedule_pool_size>8</background_schedule_pool_size>
+    <background_merges_mutations_concurrency_ratio>2</background_merges_mutations_concurrency_ratio>
+</clickhouse>

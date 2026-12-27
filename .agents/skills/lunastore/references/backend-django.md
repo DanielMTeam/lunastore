@@ -81,7 +81,7 @@ Statuses: `pending`, `approved`, `rejected`. Creating a request fires a Telegram
 
 ### 5. Analytics (`apps.analytics`)
 - Optional ClickHouse pipeline controlled by `ANALYTICS_ENABLED` (Constance / `.env`).
-- Management commands: `analytics_migrate`, `analytics_ping`, `seed_analytics`.
+- Management commands: `analytics_migrate`, `analytics_ping`, `analytics_flush`.
 - Compose service `clickhouse` uses profile `analytics`.
 
 ---

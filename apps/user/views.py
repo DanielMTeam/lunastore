@@ -20,7 +20,6 @@ from .models import (
 )
 import io
 import re
-from multiprocessing.process import active_children
 
 from constance import config
 from django.conf import settings
@@ -40,7 +39,6 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
-from PIL import Image
 from safedelete import HARD_DELETE
 from apps.core.notifications.services import NotificationService
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
@@ -48,7 +46,6 @@ from .tasks import process_login_notification
 from apps.core.tasks import send_notification
 from django_smart_ratelimit import ratelimit
 import pyotp
-import qrcode
 import base64
 import logging
 
@@ -1115,6 +1112,8 @@ def _get_2fa_setup_context(request):
         name=user.email,
         issuer_name="LunaStore"
     )
+
+    import qrcode
 
     qr = qrcode.make(totp_auth_url)
     buffered = io.BytesIO()

@@ -78,6 +78,14 @@ jobs:
           python-version: '3.13'
           cache: 'pip'
 
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run JS Tests
+        run: npm test
+
       - name: Create .env file
         run: |
           # prefer repo secret when present; otherwise write a minimal ci .env

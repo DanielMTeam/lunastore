@@ -7,9 +7,6 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.core.validators import validate_email
-import dns.resolver
-import dns.exception
-from disposable_email_domains import blocklist
 from django.core.cache import cache
 from django.utils.translation import gettext_lazy as _
 
@@ -81,6 +78,8 @@ def validate_email_mx(value):
 
     domain = domain.lower()
 
+    from disposable_email_domains import blocklist
+
     if domain in blocklist:
         raise ValidationError(_('ERROR_EMAIL_DISPOSABLE_DOMAIN'))
 
@@ -90,6 +89,9 @@ def validate_email_mx(value):
     has_mx = cache.get(cache_key)
 
     if has_mx is None:
+        import dns.exception
+        import dns.resolver
+
         try:
             # set hard timeouts
             resolver = dns.resolver.Resolver()

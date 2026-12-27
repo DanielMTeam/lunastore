@@ -1,7 +1,4 @@
 from datetime import timedelta
-from sentry_sdk.integrations.logging import LoggingIntegration
-import sentry_sdk
-import logging
 import os
 import sys
 from pathlib import Path
@@ -31,7 +28,7 @@ SENTRY_CA_BUNDLE = os.getenv("SENTRY_CA_BUNDLE", "")
 SENTRY_TRACES_SAMPLE_RATE = float(
     os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.2"))
 SENTRY_PROFILES_SAMPLE_RATE = float(
-    os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.1"))
+    os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.0"))
 SENTRY_ENVIRONMENT = os.getenv("SENTRY_ENVIRONMENT", "production")
 
 # optional clickhouse analytics (disabled by default)
@@ -67,22 +64,6 @@ MEILISEARCH_MASTER_KEY = os.getenv("MEILI_MASTER_KEY", "")
 MEILISEARCH_ENABLED = os.getenv("MEILISEARCH_ENABLED", "True") == "True"
 MEILISEARCH_TIMEOUT = int(os.getenv("MEILISEARCH_TIMEOUT", "5"))
 MEILISEARCH_TASK_TIMEOUT_MS = int(os.getenv("MEILISEARCH_TASK_TIMEOUT_MS", "300000"))
-
-if SENTRY_ENABLED and SENTRY_DSN:
-    _sentry_logging = LoggingIntegration(
-        level=logging.INFO,
-        event_level=logging.ERROR,
-    )
-    sentry_sdk.init(
-        dsn=SENTRY_DSN,
-        ca_certs=SENTRY_CA_BUNDLE or None,
-        traces_sample_rate=SENTRY_TRACES_SAMPLE_RATE,
-        profiles_sample_rate=SENTRY_PROFILES_SAMPLE_RATE,
-        send_default_pii=True,
-        environment=SENTRY_ENVIRONMENT,
-        release=os.getenv("VERSION", "2.1"),
-        integrations=[_sentry_logging],
-    )
 
 # PLEASE, do not change this, if you don't understand what you do
 VERSION = os.getenv("VERSION", "2.7")
@@ -217,6 +198,19 @@ ENABLE_DRM = os.getenv("ENABLE_DRM", "False")
 
 # Application definition
 
+ROOT_URLCONF = os.environ.get("DJANGO_ROOT_URLCONF", "lunastore.urls")
+
+_is_test = "test" in sys.argv
+_is_worker = "run_tasks_worker" in sys.argv
+_is_manage_cli = (
+    bool(sys.argv)
+    and os.path.basename(sys.argv[0]) == "manage.py"
+    and not _is_worker
+)
+_is_admin_service = ROOT_URLCONF == "lunastore.urls_private" or _is_test or _is_manage_cli
+_is_api_service = ROOT_URLCONF == "lunastore.urls_api" or _is_test or _is_manage_cli
+_is_web_service = ROOT_URLCONF == "lunastore.urls" or _is_test or _is_manage_cli
+
 FORM_RENDERER = 'django.forms.renderers.TemplatesSetting'
 
 INSTALLED_APPS = [
@@ -236,15 +230,17 @@ INSTALLED_APPS = [
     "apps.analytics.apps.AnalyticsConfig",
     "captcha",
     "constance",
-    "lunastore.admin_config.LunaAdminConfig",
+    "lunastore.admin_config.LunaAdminConfig"
+    if _is_admin_service
+    else "django.contrib.admin.apps.SimpleAdminConfig",
     "django_cleanup.apps.CleanupConfig",
     "django.contrib.postgres",
     "rest_framework",
     "apps.api.apps.APIConfig",
-    "drf_spectacular",
+    *(["drf_spectacular"] if _is_api_service else []),
     "corsheaders",
-    "django_extensions",
-    'django_user_agents',
+    *(["django_extensions"] if DEBUG else []),
+    *(["django_user_agents"] if _is_web_service else []),
     'django_tasks_redis',
     'rest_framework_simplejwt',
     'rest_framework_simplejwt.token_blacklist',
@@ -728,7 +724,7 @@ CONSTANCE_CONFIG = {
         float,
     ),
     "SENTRY_PROFILES_SAMPLE_RATE": (
-        float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.1")),
+        float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.0")),
         "Sentry profiles sample rate (требует перезагрузки)",
         float,
     ),
@@ -1165,7 +1161,7 @@ def custom_environment_callback(request):
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
-    "whitenoise.middleware.WhiteNoiseMiddleware",
+    *(["whitenoise.middleware.WhiteNoiseMiddleware"] if (_is_web_service or _is_admin_service) else []),
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -1173,13 +1169,11 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    'django_user_agents.middleware.UserAgentMiddleware',
+    *(["django_user_agents.middleware.UserAgentMiddleware"] if _is_web_service else []),
     "apps.user.middleware.UserSessionMiddleware",
     "apps.core.middleware.FallbackGeoRedirectMiddleware",
     *([] if not RATE_LIMIT_ENABLED else ["apps.core.middleware.RateLimitMiddleware"]),
 ]
-
-ROOT_URLCONF = os.environ.get("DJANGO_ROOT_URLCONF", "lunastore.urls")
 
 TEMPLATES = [
     {
@@ -1259,6 +1253,9 @@ AUTH_USER_MODEL = "user.User"
 
 WHITENOISE_MANIFEST_STRICT = False
 
+_log_handlers = ["console", "file"] if DEBUG else ["console"]
+_app_log_level = "DEBUG" if DEBUG else "INFO"
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -1278,39 +1275,45 @@ LOGGING = {
             "class": "logging.StreamHandler",
             "formatter": "simple",
         },
-        "file": {
-            "level": "DEBUG",
-            "class": "logging.handlers.RotatingFileHandler",
-            "filename": "debug.log",
-            "maxBytes": 15 * 1024 * 1024,  # 15 MB
-            "backupCount": 5,
-            "formatter": "verbose",
-        },
+        **(
+            {
+                "file": {
+                    "level": "DEBUG",
+                    "class": "logging.handlers.RotatingFileHandler",
+                    "filename": "debug.log",
+                    "maxBytes": 15 * 1024 * 1024,  # 15 MB
+                    "backupCount": 5,
+                    "formatter": "verbose",
+                }
+            }
+            if DEBUG
+            else {}
+        ),
     },
     "loggers": {
         "django": {
-            "handlers": ["console", "file"],
+            "handlers": _log_handlers,
             "level": "INFO",
             "propagate": True,
         },
         "user": {
-            "handlers": ["console", "file"],
-            "level": "DEBUG",
+            "handlers": _log_handlers,
+            "level": _app_log_level,
             "propagate": False,
         },
         "marketplace": {
-            "handlers": ["console", "file"],
-            "level": "DEBUG",
+            "handlers": _log_handlers,
+            "level": _app_log_level,
             "propagate": False,
         },
         "core": {
-            "handlers": ["console", "file"],
-            "level": "DEBUG",
+            "handlers": _log_handlers,
+            "level": _app_log_level,
             "propagate": False,
         },
         "analytics": {
-            "handlers": ["console", "file"],
-            "level": "DEBUG",
+            "handlers": _log_handlers,
+            "level": _app_log_level,
             "propagate": False,
         },
     },

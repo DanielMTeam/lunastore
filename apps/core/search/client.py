@@ -1,4 +1,5 @@
 import logging
+import threading
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -6,6 +7,7 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+_client_lock = threading.Lock()
 _client = None
 _timeout = ContextVar("meilisearch_request_timeout", default=None)
 
@@ -39,7 +41,9 @@ def get_meili_client():
     if request_timeout is not None:
         return _make_client(min(default_timeout, request_timeout))
     if _client is None:
-        _client = _make_client(default_timeout)
+        with _client_lock:
+            if _client is None:
+                _client = _make_client(default_timeout)
     return _client
 
 

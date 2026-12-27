@@ -16,7 +16,6 @@ import tinycss2
 from constance import config
 from django.conf import settings
 from django.contrib.staticfiles.storage import staticfiles_storage
-from PIL import Image, UnidentifiedImageError
 
 MAX_RAW_CSS_BYTES = 512 * 1024
 MAX_RULES = 3000
@@ -633,6 +632,8 @@ class _ThemeCSSSanitizer:
         if self.data_uri_total_bytes + len(raw_bytes) > MAX_TOTAL_DATA_URI_BYTES:
             self.warn("Суммарный размер inline data: URI превышает 512 КБ.")
             return None
+
+        from PIL import Image, UnidentifiedImageError
 
         try:
             with Image.open(BytesIO(raw_bytes)) as img:

@@ -2,6 +2,7 @@ import ipaddress
 import json
 import logging
 import re
+import threading
 from typing import Iterable, Optional
 from urllib.parse import urlsplit
 
@@ -101,6 +102,7 @@ def force_logout(user):
 
 
 # cached geoip reader; unavailable flag avoids retrying a broken mmdb every request
+_geoip_lock = threading.Lock()
 _geoip_reader: Optional[GeoIP2] = None
 _geoip_unavailable: bool = False
 
@@ -112,13 +114,18 @@ def _get_geoip() -> Optional[GeoIP2]:
         return None
     if _geoip_reader is not None:
         return _geoip_reader
-    try:
-        _geoip_reader = GeoIP2()
-        return _geoip_reader
-    except Exception as exc:
-        _geoip_unavailable = True
-        logger.warning("geoip database unavailable, lookups disabled: %s", exc)
-        return None
+    with _geoip_lock:
+        if _geoip_unavailable:
+            return None
+        if _geoip_reader is not None:
+            return _geoip_reader
+        try:
+            _geoip_reader = GeoIP2()
+            return _geoip_reader
+        except Exception as exc:
+            _geoip_unavailable = True
+            logger.warning("geoip database unavailable, lookups disabled: %s", exc)
+            return None
 
 
 def get_location_geoip(ip: str) -> str:

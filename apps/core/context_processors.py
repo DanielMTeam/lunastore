@@ -1,11 +1,16 @@
+import random
 from urllib.parse import urlsplit
 
 from constance import config
 from django.conf import settings
+from django.core.cache import cache
 
 from .models import Banner
 from apps.core.dynamic_settings import get_motd_list
 from apps.core.notifications.services import NotificationService
+
+ACTIVE_BANNERS_CACHE_KEY = "core:active_banners:v1"
+ACTIVE_BANNERS_CACHE_TTL = 300
 
 
 def is_lunastore_official_host(request) -> bool:
@@ -17,8 +22,11 @@ def is_lunastore_official_host(request) -> bool:
 
 
 def random_banner(request):
-    banner = Banner.objects.filter(is_active=True).order_by("?").first()
-    return {"sidebar_banner": banner}
+    banners = cache.get(ACTIVE_BANNERS_CACHE_KEY)
+    if banners is None:
+        banners = list(Banner.objects.filter(is_active=True))
+        cache.set(ACTIVE_BANNERS_CACHE_KEY, banners, timeout=ACTIVE_BANNERS_CACHE_TTL)
+    return {"sidebar_banner": random.choice(banners) if banners else None}
 
 
 def motd_processor(request):
