@@ -2674,3 +2674,70 @@ a.report_problem {
 .dontip {
   color: #999;
 }
+
+/* legal docs typography */
+.legal-doc-content h2 {
+  font-size: 16px;
+  font-weight: bold;
+  margin: 14px 0 6px 0;
+}
+
+.legal-doc-content h3 {
+  font-size: 14px;
+  font-weight: bold;
+  margin: 12px 0 5px 0;
+}
+
+.legal-doc-content h4 {
+  font-size: 12px;
+  font-weight: bold;
+  margin: 10px 0 4px 0;
+}
+
+.legal-doc-content p {
+  margin: 0 0 8px 0;
+  line-height: 1.45;
+}
+
+.legal-doc-content ul,
+.legal-doc-content ol {
+  margin: 6px 0 10px 22px;
+  padding: 0;
+}
+
+.legal-doc-content li {
+  margin-bottom: 3px;
+  line-height: 1.4;
+}
+
+.legal-doc-content blockquote {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-left: 3px solid #7aa0e6;
+  background: #f2f6fc;
+}
+
+.legal-doc-content hr {
+  border: 0;
+  border-top: 1px solid #cccccc;
+  height: 1px;
+  margin: 12px 0;
+}
+
+.legal-doc-content code,
+.legal-doc-content pre {
+  font-family: "Courier New", Courier, monospace;
+  font-size: 11px;
+  background: #f4f4f4;
+  border: 1px solid #dddddd;
+}
+
+.legal-doc-content code {
+  padding: 1px 3px;
+}
+
+.legal-doc-content pre {
+  padding: 6px 8px;
+  overflow: auto;
+  margin: 8px 0;
+}

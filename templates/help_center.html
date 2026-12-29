@@ -134,7 +134,7 @@
                 <h3>{% trans "PAGE_FAQ_PRIVACY_TITLE" %}</h3>
 
                 {% if privacy_doc %}
-                    <div class="privacy-text">{{ privacy_doc.content|safe }}</div>
+                    <div class="privacy-text legal-doc-content">{{ privacy_doc.content|safe }}</div>
                     <br /><br />
                     <i>{% trans "PAGE_FAQ_LAST_UPDATE" %}: {{ privacy_doc.last_updated|date:"d.m.Y" }}</i>
                 {% else %}
@@ -166,7 +166,7 @@
             {% elif current_page == 'rules' %}
                 <h3>{% trans "PAGE_FAQ_RULESTAB" %}</h3>
                 {% if rules_doc %}
-                    <div id="faq_content"><p>{{ rules_doc.content|safe }}</p></div>
+                    <div id="faq_content" class="legal-doc-content">{{ rules_doc.content|safe }}</div>
                 {% else %}
                     <p>{% trans "PAGE_FAQ_PRIVACY_EMPTY" %}</p>
                 {% endif %}

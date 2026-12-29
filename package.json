@@ -5,7 +5,7 @@
   "scripts": {
     "babel:build": "babel staticfiles/js/ --out-dir static/js/ --extensions .js --copy-files",
     "babel:watch": "babel staticfiles/js/ --out-dir static/js/ --extensions .js --copy-files --watch",
-    "test": "node --test tests/themes.test.cjs"
+    "test": "node --test tests/themes.test.cjs tests/legal_html_editor.test.cjs"
   },
   "devDependencies": {
     "@babel/cli": "^7",
