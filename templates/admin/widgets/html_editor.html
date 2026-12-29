@@ -1,0 +1,61 @@
+<div class="luna-html-editor" data-luna-html-editor>
+    <div class="luna-html-header">
+        <div class="luna-html-modes" role="tablist">
+            <button type="button" class="luna-html-mode-btn is-active" data-luna-mode="visual" role="tab" aria-selected="true">Визуальный</button>
+            <button type="button" class="luna-html-mode-btn" data-luna-mode="source" role="tab" aria-selected="false">HTML-код</button>
+            <button type="button" class="luna-html-mode-btn" data-luna-mode="preview" role="tab" aria-selected="false">Предпросмотр</button>
+        </div>
+        <span class="luna-html-status" data-luna-status></span>
+    </div>
+
+    <div class="luna-html-toolbar" data-luna-toolbar role="toolbar" style="display: none;">
+        <select class="luna-html-select" data-luna-block aria-label="Формат абзаца">
+            <option value="p">Обычный текст</option>
+            <option value="h2">Заголовок 2</option>
+            <option value="h3">Заголовок 3</option>
+            <option value="h4">Заголовок 4</option>
+            <option value="blockquote">Цитата</option>
+        </select>
+        <span class="luna-html-sep" aria-hidden="true"></span>
+        <button type="button" class="luna-html-btn" data-luna-cmd="bold" title="Жирный (Ctrl+B)"><b>B</b></button>
+        <button type="button" class="luna-html-btn" data-luna-cmd="italic" title="Курсив (Ctrl+I)"><i>I</i></button>
+        <button type="button" class="luna-html-btn" data-luna-cmd="underline" title="Подчёркнутый (Ctrl+U)"><u>U</u></button>
+        <button type="button" class="luna-html-btn" data-luna-cmd="strikeThrough" title="Зачёркнутый"><s>S</s></button>
+        <span class="luna-html-sep" aria-hidden="true"></span>
+        <button type="button" class="luna-html-btn" data-luna-cmd="insertUnorderedList" title="Маркированный список">&bull; Список</button>
+        <button type="button" class="luna-html-btn" data-luna-cmd="insertOrderedList" title="Нумерованный список">1. Список</button>
+        <span class="luna-html-sep" aria-hidden="true"></span>
+        <button type="button" class="luna-html-btn" data-luna-action="link" title="Вставить или изменить ссылку (Ctrl+K)">Ссылка</button>
+        <button type="button" class="luna-html-btn" data-luna-action="unlink" title="Убрать ссылку">Убрать ссылку</button>
+        <button type="button" class="luna-html-btn" data-luna-cmd="insertHorizontalRule" title="Горизонтальная линия">Линия</button>
+        <span class="luna-html-sep" aria-hidden="true"></span>
+        <button type="button" class="luna-html-btn" data-luna-cmd="removeFormat" title="Очистить форматирование">Очистить стиль</button>
+        <button type="button" class="luna-html-btn" data-luna-cmd="undo" title="Отменить (Ctrl+Z)">&#8630;</button>
+        <button type="button" class="luna-html-btn" data-luna-cmd="redo" title="Повторить (Ctrl+Y)">&#8631;</button>
+    </div>
+
+    <div class="luna-html-linkbar" data-luna-linkbar style="display: none;">
+        <div class="luna-html-linkbar-row">
+            <input type="text" class="luna-html-link-input" data-luna-link-url placeholder="https://example.com или /help_center.php?page=rules" aria-label="URL ссылки">
+            <input type="text" class="luna-html-link-input luna-html-link-text" data-luna-link-text placeholder="Текст ссылки (необязательно)" aria-label="Текст ссылки">
+            <button type="button" class="luna-html-btn luna-html-btn-primary" data-luna-link-apply>Применить</button>
+            <button type="button" class="luna-html-btn" data-luna-link-remove style="display: none;">Убрать</button>
+            <button type="button" class="luna-html-btn" data-luna-link-cancel>Отмена</button>
+        </div>
+        <div class="luna-html-link-error" data-luna-link-error style="display: none;"></div>
+    </div>
+
+    <div class="luna-html-source-bar" data-luna-source-bar style="display: none;">
+        <button type="button" class="luna-html-btn" data-luna-action="format-html">Отформатировать HTML</button>
+        <span class="luna-html-hint">Прямое редактирование HTML. Откройте «Предпросмотр», чтобы проверить отображение на сайте.</span>
+    </div>
+
+    <div class="luna-html-body">
+        <div class="luna-html-visual legal-doc-content" contenteditable="true" spellcheck="true" data-luna-visual style="display: none;"></div>
+        <textarea name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>{% if widget.value != None %}{{ widget.value }}{% endif %}</textarea>
+        <div class="luna-html-preview" data-luna-preview style="display: none;">
+            <div class="luna-html-preview-note">Так документ будет выглядеть на сайте (ссылки в предпросмотре открываются в новой вкладке)</div>
+            <div class="luna-html-preview-stage legal-doc-content" data-luna-preview-stage></div>
+        </div>
+    </div>
+</div>

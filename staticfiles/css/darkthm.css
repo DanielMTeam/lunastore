@@ -1199,3 +1199,24 @@ textarea:focus {
 .addon_add_editor .addon_actions_bar {
     border-top-color: #4a4a4a !important;
 }
+
+.legal-doc-content blockquote {
+    border-left-color: #777 !important;
+    background: #3d3d3d !important;
+    color: #eee !important;
+}
+
+.legal-doc-content hr {
+    border-top-color: #555 !important;
+}
+
+.legal-doc-content code,
+.legal-doc-content pre {
+    background: #2b2b2b !important;
+    border-color: #555 !important;
+    color: #f0f0f0 !important;
+}
+
+.privacy-text a {
+    color: #a9ceff !important;
+}
